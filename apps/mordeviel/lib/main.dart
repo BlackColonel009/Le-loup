@@ -11,6 +11,7 @@ import 'social/online_hub.dart';
 import 'social/admin_bot_launcher.dart';
 import 'store/collector_welcome.dart';
 import 'events/mere_grand_screen.dart';
+import 'events/mere_grand_teaser_button.dart';
 import 'coins/creator_gift.dart';
 import 'services/immersion_preferences.dart';
 import 'challenges/challenge_discovery.dart';
@@ -207,8 +208,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             final identity = Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                ChallengesHomeShortcut(onTap: _openChallenges),
-                const SizedBox(height: 12),
                 SizedBox(
                   height: wide ? 12 : (size.maxHeight * .04).clamp(12, 40),
                 ),
@@ -306,7 +305,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         label: const Text('Découvrir les cartes'),
                       ),
                       const SizedBox(height: 12),
-                      OutlinedButton.icon(
+                      MereGrandTeaserButton(
                         onPressed: () async {
                           ClassicAudio.instance.silence();
                           await Navigator.of(context).push(
@@ -316,8 +315,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                           );
                           if (mounted) ClassicAudio.instance.welcome();
                         },
-                        icon: const Icon(Icons.auto_stories_outlined),
-                        label: const Text('Soirée de Mère-Grand'),
                       ),
                       const SizedBox(height: 20),
                       const Row(
@@ -354,28 +351,43 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 const AppVersionLabel(),
               ],
             );
-            return Center(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.all(wide ? 48 : 24),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: wide ? 1080 : 480),
-                  child: wide
-                      ? Row(
-                          children: [
-                            Expanded(child: identity),
-                            const SizedBox(width: 64),
-                            Expanded(child: actions),
-                          ],
-                        )
-                      : Column(
-                          children: [
-                            identity,
-                            const SizedBox(height: 32),
-                            actions,
-                          ],
-                        ),
+            return Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 12, 24, 4),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 480),
+                    child: ChallengesHomeShortcut(onTap: _openChallenges),
+                  ),
                 ),
-              ),
+                Expanded(
+                  child: Center(
+                    child: SingleChildScrollView(
+                      padding: EdgeInsets.all(wide ? 48 : 24),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: wide ? 1080 : 480,
+                        ),
+                        child: wide
+                            ? Row(
+                                children: [
+                                  Expanded(child: identity),
+                                  const SizedBox(width: 64),
+                                  Expanded(child: actions),
+                                ],
+                              )
+                            : Column(
+                                children: [
+                                  identity,
+                                  const SizedBox(height: 32),
+                                  actions,
+                                ],
+                              ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             );
           },
         ),

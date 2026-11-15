@@ -67,6 +67,7 @@ class LobbyClient {
     String appearance = 'male',
     String? communityToken,
     String? communityNickname,
+    String? botAdmission,
   }) async {
     _accountToken = communityToken;
     _accountNickname = communityNickname;
@@ -200,6 +201,7 @@ class LobbyClient {
         'code': code.trim(),
         'nickname': nickname.trim(),
         'appearance': _appearance,
+        if (botAdmission != null) 'bot_admission': botAdmission,
         if (_accountNickname != null) 'account_nickname': _accountNickname,
         if (remote && _accountToken != null) 'account_token': _accountToken,
       }),

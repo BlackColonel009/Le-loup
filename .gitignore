@@ -16,3 +16,38 @@ backend/content/packs/
 **/.env
 !.env.example
 
+# Local renders, exports, archives and playable builds are kept on disk.
+/output/
+/archives/
+/media/
+/exports/
+
+# Keep Unity source code and project settings; large art stays local.
+/unity/**
+!/unity/**/
+!/unity/**/.gitignore
+!/unity/**/*.cs
+!/unity/**/*.cs.meta
+!/unity/**/*.asmdef
+!/unity/**/*.asmdef.meta
+!/unity/**/*.asmref
+!/unity/**/*.asmref.meta
+!/unity/**/*.shader
+!/unity/**/*.shader.meta
+!/unity/**/*.hlsl
+!/unity/**/*.hlsl.meta
+!/unity/**/*.compute
+!/unity/**/*.compute.meta
+!/unity/**/*.cginc
+!/unity/**/*.cginc.meta
+!/unity/**/ProjectSettings/*
+!/unity/**/Packages/manifest.json
+!/unity/**/Packages/packages-lock.json
+/unity/**/[Ll]ibrary/
+/unity/**/[Tt]emp/
+/unity/**/[Oo]bj/
+/unity/**/[Ll]ogs/
+/unity/**/[Uu]ser[Ss]ettings/
+/unity/**/[Bb]uild/
+/unity/**/[Bb]uilds/
+

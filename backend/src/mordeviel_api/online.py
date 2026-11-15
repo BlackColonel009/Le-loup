@@ -111,6 +111,9 @@ class Engine:
         self.reader = asyncio.create_task(self._read())
         self.token_hash = b""
         self.voice = None
+        self.daily_theme = None
+        self.daily_target = None
+        self.daily_ready_since = {}
 
     @classmethod
     async def create(cls, nickname):
@@ -145,7 +148,15 @@ class Engine:
                         self.voice.state_changed(self)
                     if self.snapshot.get('phase')=='lobby':
                         active={p['id'] for p in self.snapshot.get('players',[])}
+                        if self.daily_theme:
+                            from .daily_rooms import release_waiting
+                            for player, uid in self.accounts.items():
+                                if player not in active:
+                                    release_waiting(self, uid)
                         self.accounts={p:uid for p,uid in self.accounts.items() if p in active}
+                    if self.daily_theme:
+                        from .daily_rooms import observe
+                        observe(self)
                     if self.db and (not self.recent_saved or self.snapshot.get('phase') == 'ended'):
                         from .social import sync_match
                         try:
@@ -201,6 +212,9 @@ class Engine:
 
     async def _shutdown(self):
         self.closed = True
+        if self.daily_theme:
+            from .daily_rooms import close_entries
+            close_entries(self)
         self.process.stdin.close()
         with contextlib.suppress(BrokenPipeError, ConnectionResetError):
             await self.process.stdin.wait_closed()
@@ -243,7 +257,7 @@ class Rooms:
             async with self.lock:
                 for code, engine in list(self.engines.items()):
                     if (
-                        engine.expiry <= time.monotonic()
+                        engine.expiry <= time.monotonic() and not engine.daily_theme
                         or engine.process.returncode is not None
                     ):
                         self.engines.pop(code)
@@ -377,9 +391,10 @@ async def player_socket(socket: WebSocket, code: str):
         ) as upstream:
             account_id = None
             authenticated_join = False
+            reserved_account = None
 
             async def from_player():
-                nonlocal account_id, authenticated_join
+                nonlocal account_id, authenticated_join, reserved_account
                 timestamps = deque()
                 while True:
                     # Idle players remain connected; only the initial join is timed out.
@@ -411,6 +426,12 @@ async def player_socket(socket: WebSocket, code: str):
                                 raise ValueError('Reconnecte-toi avec le compte associé à cette place.')
                         elif account_id is not None and (account_id in engine.accounts.values() or account_id==engine.owner_id):
                             raise ValueError('Ce compte est déjà présent dans le salon.')
+                        if engine.daily_theme:
+                            from .daily_rooms import reserve
+                            if event.get('type') == 'room.resume' and resume_id not in engine.accounts:
+                                raise ValueError('Session quotidienne introuvable.')
+                            reserve(engine, account_id, resume=event.get('type') == 'room.resume')
+                            reserved_account = account_id
                         if account_id is not None and engine.owner_id:
                             from .social import blocked
                             with socket.app.state.community.db() as connection:
@@ -438,6 +459,9 @@ async def player_socket(socket: WebSocket, code: str):
                     event=json.loads(text)
                     if event.get('type') == 'room.snapshot':
                         event['match_id'] = engine.social_id
+                        if engine.daily_theme:
+                            from .daily_rooms import metadata
+                            event['auto_mdj'] = metadata(engine)
                         final_player_profiles(engine, event)
                         text = json.dumps(event)
                     if event.get('type')=='room.joined' and authenticated_join:
@@ -464,15 +488,20 @@ async def player_socket(socket: WebSocket, code: str):
                 for task in tasks:
                     task.cancel()
                 await asyncio.gather(*tasks, return_exceptions=True)
-    except (WebSocketDisconnect, ConnectionClosed, ValueError, TypeError, OSError):
+    except (WebSocketDisconnect, ConnectionClosed, ValueError, TypeError, OSError) as error:
         with contextlib.suppress(RuntimeError, WebSocketDisconnect):
             if engine.closed:
                 await socket.send_json({'type': 'room.closed', 'message': 'Le MDJ a fermé le salon.'})
                 await socket.close(code=4004, reason='Le MDJ a fermé le salon.')
             else:
+                if isinstance(error, ValueError):
+                    await socket.send_json({'type': 'error', 'message': str(error)})
                 await socket.close(code=1008)
     finally:
         engine.connections -= 1
+        if engine.daily_theme and 'reserved_account' in locals() and reserved_account is not None and reserved_account not in engine.accounts.values():
+            from .daily_rooms import release_waiting
+            release_waiting(engine, reserved_account)
 
 
 @router.websocket("/rooms/{code}/host")

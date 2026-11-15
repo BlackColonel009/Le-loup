@@ -318,6 +318,9 @@ extension _AdditionalRoles on NightGame {
   }
 
   void _kill(Map<String, String> primary) {
+    // Capture the attacking pack before any simultaneous death removes a wolf.
+    final pack = alive.where(_isWolf).toList();
+    final loneWhite = pack.length == 1 && _camp(pack.single) == 'white_wolf';
     final victims = <String, String>{
       for (final e in primary.entries)
         if (alive.contains(e.key)) e.key: e.value,
@@ -345,7 +348,15 @@ extension _AdditionalRoles on NightGame {
       }
       if (_isWolf(id)) _extra.packBroken = true;
       alive.remove(id);
-      _recordDeath(id, entry.value, victims.keys);
+      _recordDeath(
+        id,
+        entry.value,
+        victims.keys,
+        devourPredator:
+            entry.value == 'white_wolf' || entry.value == 'night' && loneWhite
+            ? 'white_wolf'
+            : null,
+      );
       if (!deaths.contains(id)) deaths.add(id);
       if (roles[id] == 'hunter' && _powerEnabled(id)) {
         if (_hunter == null) {

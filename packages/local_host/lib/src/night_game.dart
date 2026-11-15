@@ -189,14 +189,16 @@ class NightGame {
   void _recordDeath(
     String id,
     String cause,
-    Iterable<String> simultaneousDeaths,
-  ) {
+    Iterable<String> simultaneousDeaths, {
+    String? devourPredator,
+  }) {
     _log('death', {
       'target': id,
       'cause': cause,
       'role': roles[id],
       'edition': editionOf(id),
       'camp': _camp(id),
+      if (devourPredator != null) 'devour_predator': devourPredator,
       if (cause == 'night') 'pack_ids': alive.where(_isWolf).toList(),
       ...?_deathOrigins[id],
     });
@@ -208,6 +210,7 @@ class NightGame {
       'night': night,
       'was_mayor': _pendingMayor == id || _mayor == id,
       'batch': _deathBatch,
+      if (devourPredator != null) 'devour_predator': devourPredator,
       if (burnedCard != null) ...{
         'effect': 'sulfuron_fire',
         'sulfuron_card': burnedCard,
@@ -315,6 +318,10 @@ class NightGame {
   int _messageSequence = 0;
   Map<String, dynamic>? _voteSummary;
   bool chatOpen = true;
+  int _chatEpoch = 0;
+  bool get _councilChat =>
+      ['mayor_election', 'voting', 'mediation'].contains(phase);
+  bool get _publicChatAvailable => phase != 'ended';
   String _afterReactions = 'day';
   bool _dayComplete = false;
 
@@ -324,6 +331,11 @@ class NightGame {
     if (seconds < 15 || seconds > 600)
       throw ArgumentError('Durée entre 15 et 600 secondes.');
     _votes.clear();
+    // A fresh council starts here. Keep its discussion after the ballot and
+    // throughout the next night, until the next council is called.
+    _dayMessages.clear();
+    _chatEpoch++;
+    chatOpen = true;
     deaths = [];
     _deathBatch = 'vote-$night';
     _expanded.voteSeconds = seconds;
@@ -339,8 +351,7 @@ class NightGame {
   }
 
   void setChatOpen(bool value) {
-    if (!['day', 'mayor_election', 'voting', 'vote_result'].contains(phase))
-      throw StateError('Le chat général est réservé à la journée.');
+    if (!_publicChatAvailable) throw StateError('La partie est terminée.');
     chatOpen = value;
   }
 
@@ -420,8 +431,9 @@ class NightGame {
     'winner_ids': List<String>.of(_extra.winners),
     'village_powers_lost': _extra.villagePowersLost,
     'chat_open': chatOpen,
-    if (['day', 'mayor_election', 'voting', 'vote_result'].contains(phase))
-      'day_messages': [for (final message in _dayMessages) Map.of(message)],
+    'chat_epoch': _chatEpoch,
+    'chat_context': _councilChat ? 'council' : 'free',
+    'day_messages': [for (final message in _dayMessages) Map.of(message)],
     if (['day', 'mayor_election', 'voting', 'vote_result'].contains(phase))
       'reactions': _visibleReactions('day'),
     if (phase == 'voting') 'votes_received': _votes.length,
@@ -545,6 +557,15 @@ class NightGame {
   }
 
   Map<String, dynamic> get hostState => {
+    // Host-only scheduling information; never includes secret choices in public state.
+    'pending_action_ids': [
+      for (final id in roles.keys)
+        if (privateState(id)['can_vote'] == true &&
+                privateState(id)['vote_submitted'] != true ||
+            privateState(id)['can_act'] == true &&
+                (phase != 'wolves' || !_wolfChoices.containsKey(id)))
+          id,
+    ],
     ..._expandedHost,
     'confirmed_selections': [
       for (final id in roles.keys)
@@ -753,10 +774,6 @@ class NightGame {
 
   void _finish() {
     _resolveVictory();
-    if (winner == null && _afterReactions == 'day') {
-      _dayMessages.clear();
-      chatOpen = true;
-    }
     _enter(winner == null ? _afterReactions : 'ended');
   }
 
@@ -945,11 +962,18 @@ class NightGame {
     if (action['action'] == 'day.chat') {
       if (action['phase_revision'] != revision ||
           !alive.contains(id) ||
-          !['day', 'mayor_election', 'voting', 'vote_result'].contains(phase) ||
+          !_publicChatAvailable ||
+          paused ||
           !chatOpen) {
         throw StateError('Le chat général est fermé pour vous.');
       }
-      _chat(id, action['text'], _dayMessages, replyTo: action['reply_to']);
+      _chat(
+        id,
+        action['text'],
+        _dayMessages,
+        replyTo: action['reply_to'],
+        context: _councilChat ? 'council' : 'free',
+      );
       return;
     }
     if (!timed &&
@@ -1086,6 +1110,7 @@ class NightGame {
     dynamic text,
     List<Map<String, String>> messages, {
     dynamic replyTo,
+    String? context,
   }) {
     if (text is! String || text.trim().isEmpty || text.length > 300)
       throw ArgumentError('Message de 1 à 300 caractères.');
@@ -1107,6 +1132,7 @@ class NightGame {
       'id': 'message-${++_messageSequence}',
       'author': id,
       'text': text.trim(),
+      if (context != null) 'context': context,
       if (quoted != null) ...{
         'reply_id': quoted['id']!,
         'reply_author': quoted['author']!,

@@ -22,23 +22,33 @@ class VillageChannel {
     required bool isHost,
     required bool connected,
     int? bondRemaining,
+    bool publicOnly = false,
   }) {
     final phase = room['phase'], game = room['game'] as Map? ?? const {};
     final active =
         connected && game['paused'] != true && game['closed'] != true;
     final alive = own?['alive'] == true;
-    if (['day', 'mayor_election', 'voting', 'vote_result'].contains(phase)) {
+    if (publicOnly ||
+        ['day', 'mayor_election', 'voting', 'vote_result'].contains(phase)) {
       return VillageChannel(
         kind: 'day',
-        title: 'Discussion générale',
-        scope: 'day:${game['night'] ?? 0}',
+        title: game['chat_context'] == 'council'
+            ? 'Discussion du conseil'
+            : 'Discussion libre',
+        scope: 'day:${game['chat_epoch'] ?? game['night'] ?? 0}',
         description: game['paused'] == true
             ? 'Partie en pause · lecture des échanges.'
             : game['chat_open'] == true
-            ? 'Tout le village · le MDJ dirige le débat et le vote.'
+            ? 'Tout le village · nouvel échange à chaque ouverture du vote.'
             : 'Le MDJ a fermé la parole · les messages restent lisibles.',
         messages: game['day_messages'] as List? ?? const [],
-        writable: active && !isHost && alive && game['chat_open'] == true,
+        writable:
+            connected &&
+            game['paused'] != true &&
+            phase != 'ended' &&
+            !isHost &&
+            alive &&
+            game['chat_open'] == true,
       );
     }
     final bond = own?['bond_chat'] as Map?;
@@ -77,6 +87,15 @@ class VillageChannel {
                   const [])
             : ((own?['messages'] as List?) ?? const []),
         writable: active && !isHost && own?['can_act'] == true,
+      );
+    }
+    if (!['lobby', 'ended'].contains(phase)) {
+      return resolve(
+        room,
+        own,
+        isHost: isHost,
+        connected: connected,
+        publicOnly: true,
       );
     }
     return const VillageChannel(

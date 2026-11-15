@@ -19,8 +19,9 @@ class VillageChat extends StatefulWidget {
     required this.connected,
     required this.onSend,
     this.selfId,
+    this.publicOnly = false,
   });
-  final bool fullPage, isHost, connected;
+  final bool fullPage, isHost, connected, publicOnly;
   final Map<String, dynamic> room;
   final Map<String, dynamic>? privateState;
   final String? selfId;
@@ -52,10 +53,19 @@ class _VillageChatState extends State<VillageChat> {
     isHost: widget.isHost,
     connected: widget.connected,
     bondRemaining: _bondRemaining,
+    publicOnly: widget.publicOnly,
   );
-  bool get _canReact => (widget.room['features'] as List? ?? const []).contains(
-    'house_reactions',
-  );
+  bool get _canReact =>
+      (widget.room['features'] as List? ?? const []).contains(
+        'house_reactions',
+      ) &&
+      (_channel.kind == 'wolves' ||
+          [
+            'day',
+            'mayor_election',
+            'voting',
+            'vote_result',
+          ].contains(widget.room['phase']));
   @override
   void initState() {
     super.initState();
@@ -85,6 +95,7 @@ class _VillageChatState extends State<VillageChat> {
       old.privateState,
       isHost: old.isHost,
       connected: old.connected,
+      publicOnly: old.publicOnly,
     );
     if (previousChannel.scope != _channel.scope) {
       _text.clear();
@@ -297,7 +308,7 @@ class _VillageChatState extends State<VillageChat> {
                                       channel.writable
                                           ? channel.private
                                                 ? 'Votre échange commence ici.'
-                                                : 'Le conseil attend vos premiers mots.'
+                                                : 'Le village attend vos premiers mots.'
                                           : 'Aucun message pour le moment.',
                                       textAlign: TextAlign.center,
                                       style: const TextStyle(

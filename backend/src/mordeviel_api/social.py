@@ -437,11 +437,11 @@ def room_summary(engine):
         "theme": snapshot.get("pack_label", snapshot.get("visual_pack", "classic")),
         "environment": snapshot.get("visual_pack", "classic"),
         "players": count,
-        "capacity": 20,
+        "capacity": snapshot.get('capacity', 20),
         "phase": phase,
         "joinable": phase == "lobby"
         and not snapshot.get("locked", False)
-        and count < 20,
+        and count < snapshot.get('capacity', 20),
         "public": engine.public_room,
     }
 
@@ -458,6 +458,14 @@ def public_rooms(request: Request, *, user: User, db: Database):
                 and (not engine.owner_id or not blocked(c, user["id"], engine.owner_id))
             ):
                 result.append(room_summary(engine))
+                if getattr(engine, 'daily_theme', None):
+                    from .daily_rooms import entry, metadata
+                    daily = metadata(engine)
+                    used = entry(db, user['id'], engine.daily_theme)
+                    daily['available_today'] = not used or used['state'] == 'waiting'
+                    result[-1]['auto_mdj'] = daily
+                    if not daily['available_today']:
+                        result[-1]['joinable'] = False
     return {"rooms": result[:100]}
 
 

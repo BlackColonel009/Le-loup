@@ -59,6 +59,11 @@ async def lifespan(app):
     challenges.initialize(app.state.community)
     coins.initialize(app.state.community)
     app.state.rooms.db = app.state.community
+    from . import daily_rooms
+    daily_rooms.initialize(app.state.community)
+    daily_mdj = daily_rooms.DailyRooms(app.state.rooms)
+    app.state.rooms.daily = daily_mdj
+    daily_task = asyncio.create_task(daily_mdj.run())
     social_task = asyncio.create_task(social_scheduler.run(app.state.community, app.state.rooms))
     community_mail.initialize(app.state.community)
     mailer = asyncio.create_task(community_mail.run(app.state.community))
@@ -66,6 +71,9 @@ async def lifespan(app):
     try:
         yield
     finally:
+        daily_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await daily_task
         voice_task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await voice_task

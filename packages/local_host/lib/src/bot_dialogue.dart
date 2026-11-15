@@ -82,10 +82,58 @@ const botReplies = <String, List<String>>{
     'Je t’écoute. On essaie de démêler les pistes ensemble ?',
   ],
   'thanks': ['Avec plaisir ! Gardons les yeux ouverts. 🐺'],
+  'insult': [
+    '🤣 Toi, tu ne passeras sûrement pas la nuit ! Je te réserve aux loups parmi nous… je plaisante !',
+    '😂 Quelle répartie ! Garde cette énergie pour convaincre le village.',
+  ],
   'fallback': [
     'Je t’écoute, mais précise ton idée : tu accuses qui et pourquoi ?',
     'Intéressant… tu peux expliquer ce qui te fait penser ça ?',
     'Je suis {curieux} de connaître ton raisonnement.',
+  ],
+};
+
+const _freeReplies = <String, List<String>>{
+  'greeting': [
+    'Salut ! Ça fait plaisir de te voir au village 😄 Comment tu vas ?',
+    'Coucou ! Je suis {pret} pour l’aventure. Et toi, la forme ?',
+    'Bonsoir ! Installe-toi, on peut discuter en attendant nos appels.',
+  ],
+  'wellbeing': [
+    'Ça va bien, merci ! Un peu de suspense, mais je tiens le coup 😄 Et toi ?',
+    'Je suis {pret} pour la suite ! Tu passes une bonne soirée ?',
+  ],
+  'positive': [
+    'Tant mieux 😄 Qu’est-ce que tu préfères dans cette partie ?',
+    'Ça fait plaisir ! Profitons du calme tant qu’il dure 🐺',
+  ],
+  'negative': [
+    'Ah mince ! J’espère que la suite de la partie te changera les idées.',
+    'On reste ensemble au village 😄 Tu veux en parler ?',
+  ],
+  'laugh': ['😂 Ton rire est contagieux !', '🤣 On ne s’ennuie pas avec toi !'],
+  'thanks': ['Avec plaisir 😄', 'Pas de souci !'],
+  'why': [
+    'Je réagissais à ton message 😄 Dis-moi ce que tu aimerais que je précise.',
+    'Je cherche simplement à faire connaissance. Tu joues souvent ici ?',
+  ],
+  'why_teasing': [
+    'Je te taquine 😄 Aucun pouvoir de prédiction ici, les loups gardent leurs secrets.',
+    'C’était une plaisanterie ! Je suis {curieux} de savoir ce que tu en penses.',
+  ],
+  'counter': [
+    'Moi, un loup ? 😂 Tu me feras ta défense au conseil !',
+    'Tu commences déjà l’enquête ? Gardons les accusations pour le vote 😏',
+  ],
+  'me': ['Oui, toi 😄 Je te parlais !', 'Toi, bien sûr ! Comment tu vas ?'],
+  'deny': ['D’accord 😄 Je te taquinais seulement !'],
+  'insult': [
+    '🤣 Toi, tu ne passeras sûrement pas la nuit ! Je te réserve aux loups parmi nous… je te taquine !',
+    '😂 Tu me cherches ! Je vais demander aux loups de garder une place pour toi… pour le dîner du village, évidemment !',
+  ],
+  'fallback': [
+    'Je suis {curieux} : tu peux m’en dire un peu plus ?',
+    'Raconte 😄 Qu’est-ce que tu veux dire par là ?',
   ],
 };
 
@@ -241,30 +289,73 @@ String normalizeBotText(String text) {
 String botIntent(String text) {
   final t = normalizeBotText(text);
   bool has(String pattern) => RegExp(pattern).hasMatch(t);
-  if (has(r'\b(toi|tu|t.es)\b.{0,35}\bloup\b|\bloup\b.{0,20}\b(toi|tu)\b'))
+  if (has(
+    r'\b(con|conne|connard|connasse|idiot|idiote|imbecile|debile|nul|nulle|salaud|salope|stupide|abruti|abrutie|tg|ta gueule|ferme la)\b',
+  )) {
+    return 'insult';
+  }
+  if (has(r'\b(toi|tu|t.es)\b.{0,35}\bloup\b|\bloup\b.{0,20}\b(toi|tu)\b')) {
     return 'counter';
+  }
+  if (has(r'\b(pas bien|pas la forme|ca va pas|triste|fatigue|fatiguee|non)\b'))
+    return 'negative';
+  if (has(r'\b(ca va|comment vas|comment tu vas|la forme|et toi)\b'))
+    return 'wellbeing';
+  if (has(r'\b(oui|bien|super|nickel|tranquille|ca roule)\b'))
+    return 'positive';
+  if (has(r'\b(mdr|ptdr|lol|haha|hahaha)\b|😂|🤣')) return 'laugh';
   if (has(r'\b(pourquoi|preuve|preuves|explique|comment)\b')) return 'why';
   if (has(r'\b(pas moi|innocent|innocente|pas le loup)\b')) return 'deny';
   if (has(r'\bmoi\b')) return 'me';
-  if (has(r'\b(salut|bonjour|bonsoir|coucou)\b')) return 'greeting';
+  if (has(r'\b(salut|bonjour|bonsoir|coucou|cc|hello|hey)\b'))
+    return 'greeting';
   if (has(r'\bmerci\b')) return 'thanks';
   return 'fallback';
 }
 
 class BotConversation {
   BotConversation(this.persona, {Random? random})
+    : _council = _BotDialogueSession(persona, random: random),
+      _free = _BotDialogueSession(persona, random: random, free: true);
+  final BotPersona persona;
+  final _BotDialogueSession _council, _free;
+  String line(String intent) => _council.line(intent);
+  Map<String, dynamic>? next(
+    String id,
+    Map game,
+    Map own,
+    DateTime now, {
+    String? voteTarget,
+  }) {
+    final free = game['chat_context'] == 'free';
+    return (free ? _free : _council).next(
+      id,
+      game,
+      own,
+      now,
+      voteTarget: free ? null : voteTarget,
+    );
+  }
+}
+
+class _BotDialogueSession {
+  _BotDialogueSession(this.persona, {Random? random, this.free = false})
     : _random = random ?? Random();
+  final bool free;
   final BotPersona persona;
   final Random _random;
   final _seen = <String>{}, _announced = <String>{};
   final _lastLines = <String, String>{};
   final _turns = <String, int>{};
+  final _lastIntentByAuthor = <String, String>{};
   DateTime? _last;
   int _night = -1, _messages = 0;
   String line(String intent) {
-    final options =
-        _temperamentReplies[persona.temperament]?[intent] ??
-        botReplies[intent]!;
+    final options = free
+        ? (_freeReplies[intent] ?? _freeReplies['fallback']!)
+        : _temperamentReplies[persona.temperament]?[intent] ??
+              botReplies[intent] ??
+              botReplies['fallback']!;
     final choices = options.where((s) => s != _lastLines[intent]).toList();
     final text =
         (choices.isEmpty ? options : choices)[_random.nextInt(
@@ -317,26 +408,35 @@ class BotConversation {
     String? voteTarget,
   }) {
     if (game['paused'] == true ||
-        game['closed'] == true ||
         game['chat_open'] != true ||
         own['alive'] != true ||
         own['phase_revision'] != game['phase_revision'] ||
-        ![
-          'day',
-          'mayor_election',
-          'voting',
-          'vote_result',
-        ].contains(game['phase']))
+        game['phase'] == 'ended' ||
+        (!free &&
+            ![
+              'day',
+              'mayor_election',
+              'voting',
+              'mediation',
+              'vote_result',
+            ].contains(game['phase'])))
       return null;
     final messages = (game['day_messages'] as List? ?? [])
         .whereType<Map>()
+        .where(
+          (m) =>
+              m['context'] == null ||
+              m['context'] == (free ? 'free' : 'council'),
+        )
         .toList();
-    if (_night != game['night']) {
-      _night = game['night'] as int? ?? 0;
+    final epoch = game['chat_epoch'] as int? ?? game['night'] as int? ?? 0;
+    if (_night != epoch) {
+      _night = epoch;
       _messages = 0;
       _turns.clear();
+      _lastIntentByAuthor.clear();
     }
-    if (_messages >= 12 ||
+    if (_messages >= (free ? 30 : 12) ||
         (_last != null && now.difference(_last!).inMilliseconds < 3000))
       return null;
     final players = (game['players'] as List? ?? []).whereType<Map>().toList();
@@ -374,13 +474,34 @@ class BotConversation {
       final tagged =
           mentionedPlayers(text, players).contains(id) ||
           m['reply_author'] == id;
+      // Only one bot answers a greeting addressed to the whole village.
+      final greeters = bots.where(alive.contains).map((b) => '$b').toList()
+        ..sort();
+      final greeting =
+          free &&
+          !text.contains('@') &&
+          m['reply_author'] == null &&
+          (botIntent(text) == 'greeting' ||
+              RegExp(
+                r'\b(salut|bonjour|bonsoir|coucou|cc|hello|hey)\b',
+              ).hasMatch(normalizeBotText(text))) &&
+          greeters.isNotEmpty &&
+          greeters[_stableIndex(key, greeters.length)] == id;
       if (!bots.contains(author) &&
-          tagged &&
-          (_turns['$author'] ?? 0) < 5 &&
+          (tagged || greeting) &&
+          (_turns['$author'] ?? 0) < (free ? 10 : 5) &&
           !text.startsWith('[[sticker:')) {
         _turns['$author'] = (_turns['$author'] ?? 0) + 1;
+        final intent = botIntent(text);
+        final replyIntent =
+            free &&
+                intent == 'why' &&
+                _lastIntentByAuthor['$author'] == 'insult'
+            ? 'why_teasing'
+            : intent;
+        _lastIntentByAuthor['$author'] = intent;
         return say(
-          '@${name(author)} ${line(botIntent(text))}',
+          '@${name(author)} ${line(replyIntent)}',
           replyTo: m['id'] as String?,
         );
       }
@@ -402,6 +523,15 @@ class BotConversation {
             _announce('react:$messageId')) {
           return say(_reaction(), replyTo: messageId);
         }
+      }
+    }
+    if (free && burst < 3 && _announce('hello:$_night')) {
+      final humans = players
+          .where((p) => !bots.contains(p['id']) && alive.contains(p['id']))
+          .toList();
+      if (humans.isNotEmpty) {
+        final human = humans[_stableIndex(id, humans.length)];
+        return say('@${name(human['id'])} ${line('greeting')}');
       }
     }
     if (burst < 3 &&

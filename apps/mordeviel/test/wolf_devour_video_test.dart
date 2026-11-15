@@ -5,8 +5,48 @@ import 'package:mordeviel/cards/classic_role.dart';
 import 'package:mordeviel/village/wolf_devour_video.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 import 'coins_test.dart' show CoinVideoPlatform;
+import 'package:local_host/local_host.dart' show NightGame;
 
 void main() {
+  test(
+    'La chasse du dernier Loup Blanc est attribuée sans changer sa cause',
+    () {
+      for (final mixedPack in [false, true]) {
+        final game = NightGame({
+          'white': 'white_wolf',
+          if (mixedPack) 'wolf': 'werewolf',
+          'victim': 'villager',
+          'a': 'villager',
+          'b': 'villager',
+        });
+        game.startNight();
+        game.callNight('wolves');
+        for (final id in ['white', if (mixedPack) 'wolf']) {
+          game.act(id, {
+            'action': 'wolves.choose',
+            'phase_revision': game.revision,
+            'target': 'victim',
+          });
+        }
+        game.advance();
+        game.finishNight();
+        final event = (game.publicState['death_events'] as List)
+            .cast<Map>()
+            .singleWhere((e) => e['player'] == 'victim');
+        expect(event['cause'], 'night');
+        expect(event['devour_predator'], mixedPack ? isNull : 'white_wolf');
+        expect(
+          wolfDevourVideoFor(
+            cause: event['cause'] as String,
+            devourPredator: event['devour_predator'] as String?,
+            ambience: CardAmbience.horror,
+            role: 'villager',
+          ),
+          mixedPack ? wolfDevourVideoAsset : whiteWolfDevourVideoAsset,
+        );
+      }
+    },
+  );
   testWidgets('La vidéo attend le réaffichage après une interruption', (
     tester,
   ) async {
@@ -121,62 +161,69 @@ void main() {
     });
   }
 
-  test('La vidéo dépend du prédateur et de la carte dévorée', () {
-    expect(
-      wolfDevourVideoFor(
-        cause: 'night',
-        ambience: CardAmbience.horror,
-        role: 'seer',
-      ),
-      wolfDevourVideoAsset,
-    );
-    for (final role in [
-      'werewolf',
-      'alpha_wolf',
-      'wolf_father',
-      'white_wolf',
-    ]) {
+  test(
+    'Toute carte dévorée par le Loup Blanc en Horreur utilise sa finition',
+    () {
+      expect(
+        wolfDevourVideoFor(
+          cause: 'night',
+          ambience: CardAmbience.horror,
+          role: 'seer',
+        ),
+        wolfDevourVideoAsset,
+      );
+      for (final role in [...collectionCards.map((r) => r.id), 'sulfuron']) {
+        expect(
+          wolfDevourVideoFor(
+            cause: 'white_wolf',
+            ambience: CardAmbience.horror,
+            role: role,
+          ),
+          whiteWolfDevourVideoAsset,
+          reason: '$role doit employer la finition du Loup Blanc',
+        );
+        expect(
+          wolfDevourVideoFor(
+            cause: 'night',
+            ambience: CardAmbience.horror,
+            role: role,
+            devourPredator: 'white_wolf',
+          ),
+          whiteWolfDevourVideoAsset,
+        );
+      }
       expect(
         wolfDevourVideoFor(
           cause: 'white_wolf',
           ambience: CardAmbience.horror,
-          role: role,
+          role: 'seer',
         ),
         whiteWolfDevourVideoAsset,
-        reason: '$role doit employer la finition du Loup Blanc',
       );
-    }
-    expect(
-      wolfDevourVideoFor(
-        cause: 'white_wolf',
-        ambience: CardAmbience.horror,
-        role: 'seer',
-      ),
-      wolfDevourVideoAsset,
-    );
-    expect(
-      wolfDevourVideoFor(
-        cause: 'night',
-        ambience: CardAmbience.horror,
-        role: null,
-      ),
-      isNull,
-    );
-    expect(
-      wolfDevourVideoFor(
-        cause: 'night',
-        ambience: CardAmbience.classic,
-        role: 'seer',
-      ),
-      isNull,
-    );
-    expect(
-      wolfDevourVideoFor(
-        cause: 'vote',
-        ambience: CardAmbience.horror,
-        role: 'seer',
-      ),
-      isNull,
-    );
-  });
+      expect(
+        wolfDevourVideoFor(
+          cause: 'night',
+          ambience: CardAmbience.horror,
+          role: null,
+        ),
+        isNull,
+      );
+      expect(
+        wolfDevourVideoFor(
+          cause: 'night',
+          ambience: CardAmbience.classic,
+          role: 'seer',
+        ),
+        isNull,
+      );
+      expect(
+        wolfDevourVideoFor(
+          cause: 'vote',
+          ambience: CardAmbience.horror,
+          role: 'seer',
+        ),
+        isNull,
+      );
+    },
+  );
 }

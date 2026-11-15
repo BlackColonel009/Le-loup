@@ -366,6 +366,7 @@ Future<void> showElimination(
   required String name,
   String? role,
   required String cause,
+  String? devourPredator,
   String? effect,
   CardAmbience ambience = CardAmbience.classic,
   bool feminine = false,
@@ -382,6 +383,7 @@ Future<void> showElimination(
     cause: cause,
     ambience: ambience,
     role: role,
+    devourPredator: devourPredator,
   );
   String? videoPath;
   if (videoAsset != null && !MediaQuery.disableAnimationsOf(context)) {

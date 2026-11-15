@@ -1,5 +1,9 @@
 # La Soirée de Mère-grand — fonctionnement du jeu
 
+**Mise à jour du 13 novembre 2026 :** le [plan loups, mort et fantôme](soiree-de-mere-grand-plan-loups-mort-fantome.md) remplace les passages ci-dessous qui faisaient disparaître immédiatement le corps au profit d'os. Rubine reste grise et examinable pendant 60 secondes, puis devient un cadavre décomposé qui reste sur place ; le prélèvement unique de 25 % de pièces n'est possible que sur le corps frais. Le fantôme observe mais ne vote pas ; les joueurs vivants décident au puits.
+
+La [refonte du 11 novembre 2026](soiree-de-mere-grand-refonte-et-prompts.md) précise les nouvelles demandes concernant la maison, les tunnels, le marteau, la canne, les animations, l’éclairage et le conseil au puits. Elle actualise les anciennes propositions sur ces points.
+
 Document de conception du 3 novembre 2026, pour Mordeviel Legendary, par Roland DJAGBA, alias Logan.
 
 Mis à jour le 5 novembre 2026 : capuche enchantée, boosts, pièces de bronze, points de vie, Lance de canne et Loup Alpha. Ces règles remplacent les anciennes propositions de capture mortelle en un coup et de protection de Pèlerine à déterminer. Le mode reste au stade de conception.
@@ -116,10 +120,18 @@ Les pièges servent d’abord à **retarder le Loup**. Les types retenus sont :
 | Bain glacé | Gèle temporairement l’ennemi |
 | Bain chaud | Fait fuir l’ennemi en criant |
 | Frigo piégé dans une maison | Enferme le Loup ; appuis rapides sur la touche d’attaque pour s’en libérer. En cas d’échec, sortie dans un glaçon et perte d’un cœur |
+| Billes au sol dans la maison | Font glisser le Loup. La durée et la distance de glissade restent à définir. |
+| Porte piégée au feu | Enflamme le Loup. Il perd ½ cœur toutes les 2 secondes tant qu’il brûle. Courir en changeant de direction est le moyen le plus efficace d’éteindre le feu. |
 
 Le Loup possède une **immunité toute-puissante aux pièges**, au sens où leur effet principal est de le retarder plutôt que de lui infliger des dégâts à chaque déclenchement. **S’il subit trois pièges différents, il perd un demi-cœur.** Cette précision remplace la règle précédente des trois passages dans le même piège. La remise à zéro du compteur après ces dégâts reste à préciser.
 
-**Exception explicite :** l’échec de libération du frigo piégé inflige directement **un cœur** de dégâts, selon la règle particulière décrite ci-dessous. Le cumul éventuel avec le demi-cœur après trois pièges différents reste à décider.
+**Pièges qui infligent des dégâts directement.** L’échec de libération du frigo piégé retire **un cœur** au Loup. Une porte piégée au feu lui retire **un demi-cœur toutes les deux secondes** tant qu’il brûle. Le cumul éventuel avec le demi-cœur après trois pièges différents reste à décider.
+
+### Porte piégée au feu
+
+Rubine peut piéger une porte avec du feu. Si le piège enflamme le Loup, il perd **½ cœur toutes les 2 secondes** jusqu’à ce que le feu soit éteint. Le moyen le plus efficace de l’éteindre est de **courir en changeant de direction**.
+
+Le Loup hurle de douleur quand il brûle. Si le joueur reste sur place, le Loup sautille dans tous les sens. Les sautillements font partie de sa réaction à l’arrêt. Le déclenchement à la porte, le nombre de changements de direction nécessaires et l’interaction avec le boost Alpha restent à définir.
 
 ### Piège du frigo : enfermer le Loup
 
@@ -150,7 +162,7 @@ Les actions contextuelles doivent être nommées clairement : **Se cacher**, **S
 
 Les cartes comportent de nombreuses cachettes adaptées au décor. La liste inclut désormais explicitement les ajouts du 5 novembre 2026 :
 
-- **Dans les bâtiments :** armoires, frigos, dessous de tables, dessous de draps, passages derrière des rideaux et dessous de lits.
+- **Dans les bâtiments :** placards, armoires, frigos, dessous de tables, dessous de draps, passages derrière des rideaux et dessous de lits.
 - **Au sous-sol :** un sous-sol accessible dans la maison de Pèlerine, avec des emplacements de cachette à aménager. Le sous-sol est une zone de la carte ; ses abris utilisables doivent être identifiés explicitement.
 - **À l’extérieur :** buissons, tonneaux et troncs creux, ainsi que des abris adaptés aux autres décors.
 
@@ -166,6 +178,8 @@ Le délai avant le premier dégât, la fréquence et la quantité de vie perdue,
 
 L’entrée et la sortie utilisent une courte animation. Le joueur conserve un bouton de sortie accessible. Une place occupée ne doit pas se superposer physiquement avec un autre personnage.
 
+Dans la maison de Grand-mère, le Loup peut détruire en **5 coups de griffes** les éléments derrière ou dans lesquels Rubine se cache, notamment les rideaux, les placards, les armoires et les tables. Le comportement de Rubine si son abri est détruit pendant qu’elle l’occupe reste à définir.
+
 **Réglage proposé à tester :** une place par petite cachette, avec un temps de présence limité et un délai avant de réutiliser le même abri. Cela empêche de rester protégé indéfiniment. La possibilité pour un Loup de fouiller une cachette n’est pas une règle validée ; elle devra être discutée séparément.
 
 La vision monochrome ne doit jamais devenir une détection automatique d’occupants.
@@ -173,6 +187,18 @@ La vision monochrome ne doit jamais devenir une détection automatique d’occup
 ## 8. Le Loup : poursuivre et capturer
 
 Le Loup court à quatre pattes et observe la nuit en noir et blanc. Il peut profiter des chemins, des angles de vue et des mouvements aperçus pour suivre une Rubine.
+
+### Camouflage et guet
+
+Le Loup peut se camoufler dans les **hautes herbes** ou **dans l’ombre** pour guetter sa proie. Il devient **partiellement invisible**. Le bruit de ses pas, des herbes qu’il piétine ou d’un objet qu’il fait tomber par inadvertance peut trahir sa présence.
+
+### Dégâts dans les maisons
+
+Rubine peut pousser ou tirer les meubles de la maison, notamment les tables, armoires, frigos et chaises, pour dresser des obstacles. Le déplacement consomme de l’endurance. La jauge se recharge quand elle lâche le meuble. À **10 %**, Rubine commence à transpirer. À **0 %**, elle lâche le meuble et reprend son souffle. Deux Rubines peuvent soulever le même meuble ensemble et dépensent alors moins d’endurance chacune. Le portage à deux sera à tester dans la version multijoueur.
+
+Dans une maison, **seul le Loup peut faire tomber les objets du décor**, y compris par inadvertance. Il peut aussi griffer les murs et casser les meubles. **Les griffures et les meubles cassés restent visibles jusqu’à la fin de la partie**, y compris quand le Loup a quitté la maison.
+
+Le Loup peut forcer l’entrée principale de la maison de Grand-mère. Il doit donner **5 coups** à la porte pour la casser et pouvoir entrer. Rubine peut réparer la porte de jour. Elle peut aussi la réparer de nuit si elle possède les matériaux récoltés pendant la journée. Le coût exact et les conditions de réparation de jour restent à fixer.
 
 **Propositions de contrôle :** déplacement, course courte et attaque à portée limitée. Le Loup doit atteindre sa victime ; il ne peut pas déclencher une dévoration à distance à travers un mur ou une cachette.
 
@@ -195,6 +221,33 @@ Exemple : **🆘 HELP — Lina appelle à l’aide près du vieux moulin !**
 
 Le message ne nomme pas le Loup. Il provient du jeu et ne dépend pas de la saisie de la victime. Un coup non mortel ne provoque pas la dévoration : Rubine reste en jeu avec ses cœurs restants. Le déclenchement éventuel d’un HELP dès la première blessure reste à décider. Aucune résurrection n’est incluse dans les règles actuelles de ce mode.
 
+### Coup spécial de l’Alpha — La Coluche de la Meute
+
+**Nom de l’attaque — Hurlement de Destruction Totale.**
+
+Après sa transformation, le Loup Alpha dispose d’une attaque spéciale pour
+déloger les Rubines cachées. Il hurle **« AWOUUU ! »** et déclenche une onde
+violente, sismique et sonore, dans un **rayon de 10 mètres autour de lui**.
+
+L’onde détruit les pièges et les cachettes dans ce rayon, ainsi que les portes,
+tables, armoires, hautes herbes et arbres de la zone. Une Rubine dont l’abri est
+détruit est délogée. La mise en scène montre une onde qui se propage, des éléments
+réduits en miettes et des débris projetés. La disparition des cachettes et des
+pièges doit correspondre à leur destruction effective en jeu.
+
+Deux vidéos de finition ont été créées par l’utilisateur pour cette attaque.
+Le choix dépend de la position du Loup Alpha au déclenchement.
+
+| Situation du Loup Alpha | Vidéo à jouer |
+| --- | --- |
+| À l’extérieur | `media/soiree-de-mere-grand/finitions/finition_externe_loup.mp4` |
+| À l’intérieur d’une maison | `media/soiree-de-mere-grand/finitions/finition_interne_loup.mp4` |
+
+Les vidéos sources sont stockées à l’identique pour l’intégration ultérieure. La fréquence
+d’utilisation, le délai de récupération, les éventuels dégâts directs aux
+personnages, l’effet entre différents étages et la propagation au travers des
+murs restent à définir. L’invulnérabilité de Pèlerine s’applique à cette attaque.
+
 ## 9. Pèlerine : renverser la poursuite
 
 Une Rubine obtient un objet permettant de devenir temporairement Pèlerine, avec une canne ou un marteau. La transformation s’accompagne de la phrase **« Sauve-moi, Pèlerine ! »**. La forme de Mère-grand dure **10 secondes**, et **15 secondes dans certains cas selon le compte**. Les critères liés au compte seront définis plus tard. Ces durées concernent le temps passé en Pèlerine, pas une attente de dix secondes avant de pouvoir la contrôler ; cette lecture est à confirmer si nécessaire.
@@ -214,13 +267,55 @@ La confrontation produit un nuage de bagarre cartoon, accompagné d’étoiles e
 
 **Pèlerine est indestructible face à toutes les attaques.** Ses cœurs sont représentés en acier et ne diminuent pas sous les coups, y compris ceux du Loup Alpha. Cette protection dure tant que le joueur est transformé en Pèlerine. Elle ne prolonge pas la transformation. La vie de Rubine conservée ou restaurée à la fin de cette transformation reste à décider ; aucun soin automatique n’est établi.
 
-### Compétence spéciale : Lance de canne
+### Coup spécial de Pèlerine — L’Ultime Revanche de Mémé
+
+**Nom de l’attaque — Canne-Missile Magistrale.** Cette attaque correspond à la
+Lance de canne décrite dans les règles de combat.
 
 Pèlerine lance sa canne comme une **lance propulsée par une fusée**, avec un guidage de **tête chercheuse** vers le Loup ciblé. Sa réplique est : **« Sale imposteur, mange-toi ça ! »**
 
-**Si elle touche le Loup, la canne retire un cœur et demi.** Le guidage ne garantit donc pas un impact. **Le délai de réutilisation est fixé pour le moment à 7 secondes.** La portée, le ciblage, les obstacles, l’esquive, le retour ou remplacement de la canne et l’accès à cette compétence avec le marteau restent à définir. Le point de départ du délai et sa conservation entre deux transformations restent à préciser.
+**Si elle touche le Loup, la canne retire un cœur et demi.** Le guidage ne garantit donc pas un impact. **Le délai de réutilisation est fixé pour le moment à 7 secondes.** La portée, le ciblage, les obstacles, l’esquive et l’accès à cette compétence avec le marteau restent à définir. Le point de départ du délai et sa conservation entre deux transformations restent à préciser.
 
-La mise en scène doit offrir une animation spectaculaire et lisible : préparation expressive, propulsion, trajectoire guidée et impact cartoon. Ces étapes visuelles sont une direction de production ; leurs détails restent à valider.
+La canne s’embrase dans un vortex de flammes, poursuit le Loup avec un guidage
+précis, déclenche une explosion spectaculaire à l’impact, puis revient dans la
+main de Pèlerine. Le Loup frappé s’écrase en galette au sol. La préparation,
+la propulsion, la trajectoire, l’explosion et le retour doivent être lisibles.
+
+Deux vidéos de finition ont été créées par l’utilisateur. Le résultat réel de
+l’impact détermine celle qui est jouée.
+
+| Résultat de la Canne-Missile Magistrale | Vidéo et suite de l’action |
+| --- | --- |
+| Le Loup survit aux dégâts | `media/soiree-de-mere-grand/finitions/finition_canne_pelerine.mp4` ; frappe, recul et survie du Loup |
+| L’impact épuise les cœurs du Loup | `media/soiree-de-mere-grand/finitions/finition_net_pelerine.mp4` ; finition mortelle et élimination du Loup, correspondance provisoire |
+
+L’utilisateur appelle la finition mortelle « end » ; le fichier joint se nomme
+`finition_net_pelerine.mp4`. Cette correspondance sera confirmée avant intégration.
+Les vidéos sources sont stockées à l’identique. La vidéo illustre
+le résultat du combat. Les dégâts sont appliqués une seule fois à l’impact,
+y compris si la finition est interrompue. Le retour de la canne à la main fait
+partie de la séquence.
+
+### Titres et onomatopées des coups spéciaux
+
+Direction graphique fournie par l’utilisateur. Le rendu Unity sera présenté
+pour validation visuelle lors de l’étape consacrée à ces attaques.
+
+| Titre affiché | Typographie | Couleurs et finition |
+| --- | --- | --- |
+| CANNE-MISSILE MAGISTRALE | Lettres comics bombées, dynamiques, inclinées vers l’avant | Jaune d’or éclatant, cœur orange feu, contour noir épais et liseré blanc lumineux ; impression de vitesse et d’explosion |
+| HURLEMENT DE DESTRUCTION TOTALE | Lettres rugueuses, acérées, menaçantes et massives | Rouge sang et violet ténébreux, impacts d’ondes de choc blancs, contour noir épais et liseré lumineux ; impression de puissance sismique et de terreur |
+
+À l’ouverture de la cinématique, le titre apparaît avec un rebond d’échelle
+**0 → 1,2 → 1,0 en 0,2 seconde**. Une vibration courte et légère du conteneur
+du texte accentue l’impact et accompagne la voix du personnage.
+
+Le titre est placé en haut de l’écran ou au tiers inférieur selon le cadrage,
+en gardant visibles le personnage et le point d’impact. Les contours doivent
+assurer sa lisibilité sur les décors nocturnes. Les onomatopées **POW**, **PAW**
+et **FIOUUU** accompagnent les mouvements et impacts correspondants, avec leurs
+effets sonores. La durée d’affichage et la force du tremblement seront réglées
+pendant la validation visuelle.
 
 **Propositions d’équilibrage :**
 
@@ -247,6 +342,8 @@ Dans les conditions de victoire convenues, accomplir les tâches n’offre pas u
 ### Pièces de bronze et future boutique de boosts
 
 **Les pièces de bronze seront utilisées dans La Soirée de Mère-grand.** Elles pourront être récoltées grâce aux **activités pendant la journée**, aux **défis** et à l’**élimination d’un Loup avec Pèlerine**, entre autres récompenses à définir.
+
+Examiner une Rubine décédée avec l'animation `dig` récupère **25 % des pièces de bronze qu'elle avait ramassées avant sa mort**, arrondies à l'entier inférieur. Le gain est crédité une seule fois, lorsque l'examen se termine. La carte du corps affiche son nom, son image et le nombre de pièces récupérées. La scène d'essai utilise deux soldes fictifs (40 et 24 pièces) ; le gameplay de partie devra enregistrer le solde réel au moment de la mort et le transmettre au cadavre. Cette récompense concerne uniquement les pièces de bronze de La Soirée de Mère-grand.
 
 Les activités de journée s’ajoutent au débat et au vote déjà décrits. Leur place dans le déroulement du jour, leurs durées et leurs interactions avec le conseil restent à fixer.
 
@@ -310,9 +407,17 @@ Il n’existe pas de victoire automatique des Loups à égalité numérique dans
 
 L’écran final présente le camp gagnant, les identités et les événements marquants. Les statistiques et défis propres à ce mode devront être définis séparément de ceux des parties de cartes.
 
-## 15. Première carte proposée : le domaine de Pèlerine
+## 15. Première carte proposée — La Clairière de Grand-mère
 
-Quatre références visuelles fournies par Logan sont désormais conservées : **Le Domaine de Pèlerine**, **Le Village Endormi**, **Le Vieux Moulin et les Marais** et **La Scierie de la Forêt Noire**. Voir [les références des cartes et leur préparation 3D](soiree-de-mere-grand-cartes-3d.md). Elles guident la direction visuelle ; leur circulation, leurs dimensions et leur capacité réelle à vingt joueurs restent à valider dans le moteur. Le domaine ci-dessous conserve son statut de première carte proposée.
+**La Clairière de Grand-mère est une carte complète**, avec un extérieur étendu et une grande maison qui ouvre sur une **carte intérieure distincte**. La disposition doit permettre à plusieurs joueurs de circuler et de se poursuivre en même temps, avec des itinéraires de repli pour éviter les blocages.
+
+| Espace | Éléments de la carte |
+|---|---|
+| Maison de Grand-mère | Hall d’entrée, escalier, cuisines, salon, grange, grenier et sous-sol prévu. Les pièces et les étages offrent plusieurs trajets, cachettes et emplacements de pièges. |
+| Jardin de la maison | Fleurs, balançoire et toboggan. Une porte relie la maison au jardin. De jour, Rubine peut utiliser la balançoire et le toboggan. |
+| Extérieur de la clairière | Forêt qui se prolonge autour de la clairière et mare dans laquelle on peut se noyer. Les règles de nage, de sortie de l’eau et de noyade restent à définir. |
+
+Quatre références visuelles fournies par Logan sont conservées. **Le Domaine de Pèlerine** est le nom de l’illustration de référence de la Clairière de Grand-mère. Les trois autres références sont **Le Village Endormi**, **Le Vieux Moulin et les Marais** et **La Scierie de la Forêt Noire**. Leur circulation, leurs dimensions et leur capacité réelle à vingt joueurs restent à valider dans le moteur. [Références des cartes et préparation 3D](soiree-de-mere-grand-cartes-3d.md)
 
 La carte peut réunir quatre zones reliées :
 
@@ -343,6 +448,18 @@ La carte doit offrir des possibilités de fuite et éviter les points de départ
 - Avant le début de la partie : vue d’ensemble de la carte pour choisir son emplacement de départ après le lancement par le créateur du salon.
 
 Les alertes de transition doivent rester visibles lorsqu’un joueur consulte le journal. Les changements importants utilisent un retour visuel et sonore, tout en respectant les réglages de son et de réduction des animations.
+
+### Émotes et danses de célébration
+
+Rubine, Pèlerine et le Loup ont chacun leurs propres émotes. Dans son profil, le joueur retrouve sa **roue d’émotes** et choisit librement l’émote automatique de chaque personnage. Les danses servent de célébration, avec les déclenchements suivants :
+
+| Personnage | Déclenchement automatique |
+|---|---|
+| Rubine | Elle termine une tâche. |
+| Pèlerine | Elle porte le coup qui élimine un Loup. |
+| Le Loup | Il dévore une Rubine après l’avoir éliminée. |
+
+Le joueur peut aussi lancer manuellement une émote de son personnage en partie, quand il le souhaite, via sa roue d’émotes.
 
 ## 17. Présentation 3D et sons
 
@@ -390,7 +507,7 @@ Ces valeurs ne sont pas des règles déjà validées. Elles servent à lancer le
 | Protection de Pèlerine | Cœurs en acier ; invulnérabilité à toute attaque |
 | Invisibilité par boost de capuche | 10 secondes |
 | Boost Loup Alpha | 20 secondes |
-| Durée de la forme Pèlerine | 10 secondes ; 15 secondes selon le compte, critères à définir |
+| Durée de la forme Pèlerine | 30 secondes pour l'essai jouable demandé le 15 novembre 2026 ; durée finale à équilibrer |
 | Trois pièges différents subis par le Loup | Perte de ½ cœur ; remise à zéro du compteur à préciser |
 | Piège dont la résistance est épuisée | Disparaît |
 | Libération du frigo piégé | Atteindre 20 appuis sur Attaque avant la fin des 5 secondes ; jauge circulaire |
@@ -402,6 +519,8 @@ Les fréquences d’attaque, les esquives, les délais des pouvoirs et les éven
 ## 19. Règles de fiabilité pour le développement
 
 Le serveur de partie devra valider les captures, les distances d’interaction, les murs, l’occupation des cachettes, les objets, les transformations, les votes et les victoires.
+
+Le serveur devra valider le camouflage dans les hautes herbes et dans l’ombre, ainsi que les chutes d’objets provoquées par le Loup dans les maisons. Il conservera l’état des murs griffés et des meubles cassés pour que les joueurs voient les mêmes dégâts jusqu’à la fin de la partie.
 
 La phase de placement devra également être validée par le serveur : destinations autorisées et praticables, acceptation de plusieurs joueurs au même endroit, téléportation selon les choix confirmés et fin du placement avant les déplacements et les attaques.
 
@@ -430,7 +549,7 @@ Le choix du moteur 3D, de son intégration dans Mordeviel et du serveur de dépl
 7. Fonctionnement des communications nocturnes.
 8. Reconnexion et pause de partie.
 9. Moteur 3D et intégration technique.
-10. Portée, guidage, obstacles et récupération de la Lance de canne ; disponibilité avec le marteau ; départ et conservation du délai de 7 secondes entre transformations.
+10. Portée, guidage, obstacles et esquive de la Canne-Missile Magistrale ; disponibilité avec le marteau ; départ et conservation du délai de 7 secondes entre transformations. Le retour de la canne à la main est établi.
 11. Pose, obtention, détection, résistance et durée des effets des pièges ; remise à zéro du compteur après trois pièges différents et interaction avec l’Alpha. Sa durée est fixée à 20 secondes.
 12. Interactions de l’invisibilité avec les sons, collisions, attaques, objets et changements de phase ; aucun dévoilement automatique par l’Alpha n’est établi.
 13. Organisation des activités de journée et barèmes des récompenses de bronze.
@@ -439,5 +558,6 @@ Le choix du moteur 3D, de son intégration dans Mordeviel et du serveur de dépl
 16. Froid du frigo : délai initial, rythme des pertes de vie et effets après la sortie de Rubine.
 17. Frigo piégé : déclenchement et poussée, relation avec la résistance, cumul avec le compteur de trois pièges différents et interaction avec l’Alpha. L’épreuve est fixée à 20 appuis avant la fin de 5 secondes, puis 5 secondes de gel en cas d’échec.
 18. Placement initial : sélection libre ou points prédéfinis, visibilité des autres choix, confirmation, durée et absence de choix ; gestion visuelle et physique d’une arrivée groupée au même endroit. Aucune séparation minimale entre joueurs n’est imposée.
+19. Hurlement de Destruction Totale de l’Alpha : fréquence d’utilisation, récupération, dégâts directs éventuels et propagation entre les étages ou au travers des murs. Le rayon de destruction est fixé à 10 mètres.
 
 Les noms retenus sont **Pèlerine**, **Rubine** et **le Loup**. Les règles, les modèles et les skins doivent conserver ces appellations.

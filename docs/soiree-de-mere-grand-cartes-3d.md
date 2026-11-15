@@ -11,6 +11,12 @@ Références générées avec Gemini et fournies par Logan le 5 novembre 2026. C
 | Le Vieux Moulin et les Marais | [Référence](references/soiree-de-mere-grand/vieux-moulin-et-marais.jpg) | Moulins, étages présentés en coupe, escaliers, passerelles, ponts, roseaux et marais |
 | La Scierie de la Forêt Noire | [Référence](references/soiree-de-mere-grand/scierie-de-la-foret-noire.jpg) | Scierie, ateliers, hangars, roue à eau, rivière, piles de grumes, rails et chemins forestiers |
 
+## La Clairière de Grand-mère
+
+L’illustration du Domaine de Pèlerine sert de référence à la Clairière de Grand-mère. Prévoir deux espaces jouables reliés. L’extérieur comprend la clairière, une forêt étendue et une mare où la noyade est possible. La porte principale donne accès à la carte intérieure de la grande maison, avec son hall, son escalier, ses cuisines, son salon, sa grange, son grenier et le sous-sol prévu. Le jardin de la maison comporte des fleurs, une balançoire et un toboggan.
+
+Prévoir plusieurs trajets pour les poursuites et vérifier la circulation à plusieurs joueurs dans les pièces, les escaliers et les passages. La porte principale et les éléments de cachette destructibles demandent des états intacts et cassés pour représenter les cinq coups du Loup. La porte demande aussi un état réparé par Rubine. Les pièges de la maison comprennent les billes, le frigo et les portes piégées au feu. [Règles de la carte et des interactions](soiree-de-mere-grand-fonctionnement.md)
+
 Les images portent la mention « 20 joueurs ». La capacité réelle devra être validée par des essais de circulation, de poursuite et de performance. Le nombre exact de moulins, la géométrie des passages et les étages restent à arrêter : les vues en coupe et répétitions visuelles ne doivent pas être reproduites aveuglément. Les noms approximatifs ou fautes dans les étiquettes seront remplacés par des noms de zones cohérents.
 
 Les intérieurs, sous-sols et cachettes ne sont pas tous visibles sur ces vues. Ils doivent être conçus explicitement selon le [fonctionnement du jeu](soiree-de-mere-grand-fonctionnement.md), notamment les armoires, frigos, dessous de tables, draps, lits et autres abris. Les cachettes et pièges du frigo exigent des éléments mobiles et des interactions distinctes.

@@ -102,7 +102,11 @@ Ce brief s’adresse à un outil de production de modèles 3D ou à un modeleur,
 >
 > Animations de Pèlerine : apparition de transformation, repos, marche, course, préparation de coup, coup de canne, coup de marteau, réaction et retour vers Rubine.
 >
+> Prévoir des animations d’émotes et de danse propres à Rubine, Pèlerine et au Loup. Elles doivent pouvoir être lancées manuellement et servir de célébrations automatiques configurables après une tâche terminée par Rubine, un Loup éliminé par Pèlerine ou une Rubine dévorée par le Loup.
+>
 > Animations du Loup : repos quadrupède, marche, course, virage, préparation de bond, attaque, réaction au coup de Pèlerine et élimination cartoon.
+>
+> Prévoir une posture de guet et un effet de visibilité partielle dans les hautes herbes et dans l’ombre. Prévoir les sons de pas, d’herbes piétinées et d’objets qui tombent par inadvertance. Pour les maisons, prévoir les réactions des objets qui tombent au passage du Loup, des traces de griffes sur les murs et des versions cassées des meubles. Les dégâts restent visibles jusqu’à la fin de la partie.
 >
 > Ajouts du 5 novembre : prévoir pour Rubine l’activation de la capuche enchantée, l’entrée et la sortie de l’invisibilité de dix secondes et les réactions aux blessures non mortelles. Séparer les effets et accessoires pour qu’aucun élément ne révèle sa position aux Loups pendant l’invisibilité.
 >
@@ -111,6 +115,8 @@ Ce brief s’adresse à un outil de production de modèles 3D ou à un modeleur,
 > Pour le Loup Alpha, prévoir l’activation et l’expiration du bonus temporaire, une attaque renforcée et les animations permettant d’escalader ou de traverser les pièges de Rubine. Le bonus conserve l’identité du Loup ; son apparence précise reste à valider. Prévoir aussi les réactions aux dégâts non mortels du Loup ordinaire.
 >
 > Le boost Alpha dure 20 secondes. Prévoir les réactions aux pièges : barrages de bois et d’épines, trous d’épines, plantes sauvages, gel temporaire par bain glacé et fuite en criant après un bain chaud. Prévoir les attaques du Loup contre un piège repéré, les réactions du piège aux coups et sa disparition à résistance nulle. Les pièges retardent principalement le Loup ; subir trois pièges différents lui retire un demi-cœur. La remise à zéro du compteur reste à fixer.
+>
+> Pour la porte piégée au feu, prévoir des flammes sur le Loup, un hurlement de douleur et des sautillements désordonnés lorsqu’il reste sur place. Montrer la perte d’un demi-cœur toutes les deux secondes tant qu’il brûle et l’extinction du feu lorsqu’il parvient à s’en débarrasser en courant et en changeant de direction.
 >
 > Accompagner la transformation Rubine–Pèlerine de la phrase « Sauve-moi, Pèlerine ! ». La forme Pèlerine dure 10 secondes, ou 15 secondes selon des critères de compte à définir. La Lance de canne est réutilisable toutes les 7 secondes pour le moment ; ses animations doivent permettre de respecter ce délai sans en imposer le retour visuel avant décision de conception.
 >

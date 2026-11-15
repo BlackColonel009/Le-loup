@@ -1,0 +1,533 @@
+{
+  "delivery": "C:\\Users\\hp\\Downloads\\new perso",
+  "characters": [
+    {
+      "path": "C:\\Users\\hp\\Downloads\\new perso\\perso\\GLB\\Meshy_AI_Black_Fierce_Wolf_1111232615_image-to-3d-texture.glb",
+      "bytes": 48873552,
+      "sha256": "76e19dea5cb7aac062d02cbf895710074c4a1721a9ac196d88666ee27b157df4",
+      "skins": 0,
+      "animations": [],
+      "triangles": 11604,
+      "materials": [
+        {
+          "doubleSided": true,
+          "name": "BakedMaterial",
+          "normalTexture": {
+            "index": 0
+          },
+          "pbrMetallicRoughness": {
+            "baseColorTexture": {
+              "index": 1
+            },
+            "metallicRoughnessTexture": {
+              "index": 2
+            }
+          }
+        }
+      ],
+      "textures": [
+        {
+          "sampler": 0,
+          "source": 0
+        },
+        {
+          "sampler": 0,
+          "source": 1
+        },
+        {
+          "sampler": 0,
+          "source": 2
+        }
+      ],
+      "images": [
+        {
+          "index": 0,
+          "mime": "image/png",
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "095f766ec82ecaa6cea1377dd18ba449915fd8c2339d4d076f5a99331165e2b2"
+        },
+        {
+          "index": 1,
+          "mime": "image/png",
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "e701a4526cd87bdc7ddf6aae5c7c32add273c66f2f9ac82b2f8ce268653701be"
+        },
+        {
+          "index": 2,
+          "mime": "image/png",
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "852b0bedeedd316e32482ffcb138ed70a29a7c965026a631ff6676bf610ecc28"
+        }
+      ]
+    },
+    {
+      "path": "C:\\Users\\hp\\Downloads\\new perso\\perso\\GLB\\Meshy_AI_Cute_Grey_Wolf_1111232626_image-to-3d-texture.glb",
+      "bytes": 45134300,
+      "sha256": "170dc75a188ef9705d97f0bc712643facfa385a803a2cf7ab92562a3c64b0b7f",
+      "skins": 0,
+      "animations": [],
+      "triangles": 8776,
+      "materials": [
+        {
+          "doubleSided": true,
+          "name": "BakedMaterial",
+          "normalTexture": {
+            "index": 0
+          },
+          "pbrMetallicRoughness": {
+            "baseColorTexture": {
+              "index": 1
+            },
+            "metallicRoughnessTexture": {
+              "index": 2
+            }
+          }
+        }
+      ],
+      "textures": [
+        {
+          "sampler": 0,
+          "source": 0
+        },
+        {
+          "sampler": 0,
+          "source": 1
+        },
+        {
+          "sampler": 0,
+          "source": 2
+        }
+      ],
+      "images": [
+        {
+          "index": 0,
+          "mime": "image/png",
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "d8d789f0e1162a3ab3544203d6d1b8c375e06c34911af06dae367f026adf310c"
+        },
+        {
+          "index": 1,
+          "mime": "image/png",
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "192e5cf5a1ef5d1bfb9a4ced2923a769304ca9650ad0fa058aa39b241e3ffbe8"
+        },
+        {
+          "index": 2,
+          "mime": "image/png",
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "c0a4152845af00849d5c35b05fbed817ecf4b9cff307814f03e61611282858ae"
+        }
+      ]
+    },
+    {
+      "path": "C:\\Users\\hp\\Downloads\\new perso\\perso\\GLB\\Meshy_AI_Grandmother_Character_1111232605_image-to-3d-texture.glb",
+      "bytes": 45536716,
+      "sha256": "ee715781f04fbf835505f3a671a843afc02d519efb9e44dc3f0842156440308d",
+      "skins": 0,
+      "animations": [],
+      "triangles": 12313,
+      "materials": [
+        {
+          "doubleSided": true,
+          "name": "BakedMaterial",
+          "normalTexture": {
+            "index": 0
+          },
+          "pbrMetallicRoughness": {
+            "baseColorTexture": {
+              "index": 1
+            },
+            "metallicRoughnessTexture": {
+              "index": 2
+            }
+          }
+        }
+      ],
+      "textures": [
+        {
+          "sampler": 0,
+          "source": 0
+        },
+        {
+          "sampler": 0,
+          "source": 1
+        },
+        {
+          "sampler": 0,
+          "source": 2
+        }
+      ],
+      "images": [
+        {
+          "index": 0,
+          "mime": "image/png",
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "463fcf5a856a151cc510f14928cdf5b49ce621eb02adf24b1926642bb6d1b20c"
+        },
+        {
+          "index": 1,
+          "mime": "image/png",
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "9f43f2bcf6fab0668d603b1645428e38bc3334dfb7942b22eea5c5c798e99019"
+        },
+        {
+          "index": 2,
+          "mime": "image/png",
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "f6abeccf7212ad893f7e819d995b3488c00f44ba9514d685b349fd97baf8e6d6"
+        }
+      ]
+    },
+    {
+      "path": "C:\\Users\\hp\\Downloads\\new perso\\perso\\GLB\\Meshy_AI_Little_Red_Riding_Hoo_1111232554_image-to-3d-texture.glb",
+      "bytes": 44076164,
+      "sha256": "2e51262c68e8c6629781f5339c41acbc35e2b90c7ce0bfa449c9ced621ecec7c",
+      "skins": 0,
+      "animations": [],
+      "triangles": 13220,
+      "materials": [
+        {
+          "doubleSided": true,
+          "name": "BakedMaterial",
+          "normalTexture": {
+            "index": 0
+          },
+          "pbrMetallicRoughness": {
+            "baseColorTexture": {
+              "index": 1
+            },
+            "metallicRoughnessTexture": {
+              "index": 2
+            }
+          }
+        }
+      ],
+      "textures": [
+        {
+          "sampler": 0,
+          "source": 0
+        },
+        {
+          "sampler": 0,
+          "source": 1
+        },
+        {
+          "sampler": 0,
+          "source": 2
+        }
+      ],
+      "images": [
+        {
+          "index": 0,
+          "mime": "image/png",
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "5b9f8965dfc0d788e9f094e3037b50dcc6724f9452636f702f06892778b2aefd"
+        },
+        {
+          "index": 1,
+          "mime": "image/png",
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "995a07997a5cd77c1185802d0efad8ceceded37e7eee25ad516dbcae83720e21"
+        },
+        {
+          "index": 2,
+          "mime": "image/png",
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "3e9edb831882ff24f394b545c07a3c3916f27d61d136a2fa40c8b130b9368a0b"
+        }
+      ]
+    }
+  ],
+  "archives": [
+    {
+      "path": "C:\\Users\\hp\\Downloads\\new perso\\perso\\fbs\\Meshy_AI_Black_Fierce_Wolf_20261111_animated_All_animation.zip",
+      "sha256": "91d6af8dde761008f6d2a6a68298ebc1f8ad1dfd5452b2e3047b7e03e93a1987",
+      "entries": [
+        {
+          "name": "Meshy_AI_Black_Fierce_Wolf_20261111_animated_All_animation/Meshy_AI_Black_Fierce_Wolf_20261111_animated_All_animation.png",
+          "bytes": 18734016,
+          "size": [
+            4096,
+            4096
+          ]
+        },
+        {
+          "name": "Meshy_AI_Black_Fierce_Wolf_20261111_animated_All_animation/Meshy_AI_Black_Fierce_Wolf_20261111_animated_All_animation_metallic.png",
+          "bytes": 1895758,
+          "size": [
+            4096,
+            4096
+          ]
+        },
+        {
+          "name": "Meshy_AI_Black_Fierce_Wolf_20261111_animated_All_animation/Meshy_AI_Black_Fierce_Wolf_20261111_animated_All_animation_normal.png",
+          "bytes": 19680026,
+          "size": [
+            4096,
+            4096
+          ]
+        },
+        {
+          "name": "Meshy_AI_Black_Fierce_Wolf_20261111_animated_All_animation/Meshy_AI_Black_Fierce_Wolf_20261111_animated_All_animation_roughness.png",
+          "bytes": 3421798,
+          "size": [
+            4096,
+            4096
+          ]
+        },
+        {
+          "name": "Meshy_AI_Black_Fierce_Wolf_20261111_animated_All_animation/Meshy_AI_Black_Fierce_Wolf_20261111_animated_Walking.fbx",
+          "bytes": 19677644
+        },
+        {
+          "name": "Meshy_AI_Black_Fierce_Wolf_20261111_animated_All_animation/Meshy_AI_Black_Fierce_Wolf_20261111_character.fbx",
+          "bytes": 19647676
+        }
+      ]
+    },
+    {
+      "path": "C:\\Users\\hp\\Downloads\\new perso\\perso\\fbs\\Meshy_AI_Cute_Grey_Wolf_20261111_animated_All_animation.zip",
+      "sha256": "3b74bf741e999a51fb3bbc2982338e8feec6b4472bb5afc0cc106af052beddeb",
+      "entries": [
+        {
+          "name": "Meshy_AI_Cute_Grey_Wolf_20261111_animated_All_animation/Meshy_AI_Cute_Grey_Wolf_20261111_animated_All_animation.png",
+          "bytes": 19318745,
+          "size": [
+            4096,
+            4096
+          ]
+        },
+        {
+          "name": "Meshy_AI_Cute_Grey_Wolf_20261111_animated_All_animation/Meshy_AI_Cute_Grey_Wolf_20261111_animated_All_animation_metallic.png",
+          "bytes": 1766802,
+          "size": [
+            4096,
+            4096
+          ]
+        },
+        {
+          "name": "Meshy_AI_Cute_Grey_Wolf_20261111_animated_All_animation/Meshy_AI_Cute_Grey_Wolf_20261111_animated_All_animation_normal.png",
+          "bytes": 17480694,
+          "size": [
+            4096,
+            4096
+          ]
+        },
+        {
+          "name": "Meshy_AI_Cute_Grey_Wolf_20261111_animated_All_animation/Meshy_AI_Cute_Grey_Wolf_20261111_animated_All_animation_roughness.png",
+          "bytes": 2759945,
+          "size": [
+            4096,
+            4096
+          ]
+        },
+        {
+          "name": "Meshy_AI_Cute_Grey_Wolf_20261111_animated_All_animation/Meshy_AI_Cute_Grey_Wolf_20261111_animated_Walking.fbx",
+          "bytes": 20071484
+        },
+        {
+          "name": "Meshy_AI_Cute_Grey_Wolf_20261111_animated_All_animation/Meshy_AI_Cute_Grey_Wolf_20261111_character.fbx",
+          "bytes": 20047244
+        }
+      ]
+    },
+    {
+      "path": "C:\\Users\\hp\\Downloads\\new perso\\perso\\fbs\\Meshy_AI_Grandmother_Character_20261111_animated_unity_humanoid_All_animation.zip",
+      "sha256": "218cc94aace4c4744ba05e603d9850b241b974ed4b4fb25d3c308ba779c86218",
+      "entries": [
+        {
+          "name": "Meshy_AI_Grandmother_Character_20261111_animated_unity_humanoid_All_animation/Meshy_AI_Grandmother_Character_20261111_animated_unity_humanoid_All_animation.fbx",
+          "bytes": 52037852
+        },
+        {
+          "name": "Meshy_AI_Grandmother_Character_20261111_animated_unity_humanoid_All_animation/Meshy_AI_Grandmother_Character_20261111_animated_unity_humanoid_All_animation.png",
+          "bytes": 19091009,
+          "size": [
+            4096,
+            4096
+          ]
+        },
+        {
+          "name": "Meshy_AI_Grandmother_Character_20261111_animated_unity_humanoid_All_animation/Meshy_AI_Grandmother_Character_20261111_animated_unity_humanoid_All_animation_metallic.png",
+          "bytes": 1959238,
+          "size": [
+            4096,
+            4096
+          ]
+        },
+        {
+          "name": "Meshy_AI_Grandmother_Character_20261111_animated_unity_humanoid_All_animation/Meshy_AI_Grandmother_Character_20261111_animated_unity_humanoid_All_animation_normal.png",
+          "bytes": 17511704,
+          "size": [
+            4096,
+            4096
+          ]
+        },
+        {
+          "name": "Meshy_AI_Grandmother_Character_20261111_animated_unity_humanoid_All_animation/Meshy_AI_Grandmother_Character_20261111_animated_unity_humanoid_All_animation_roughness.png",
+          "bytes": 2912690,
+          "size": [
+            4096,
+            4096
+          ]
+        },
+        {
+          "name": "Meshy_AI_Grandmother_Character_20261111_animated_unity_humanoid_All_animation/Meshy_AI_Grandmother_Character_20261111_character_unity_humanoid.fbx",
+          "bytes": 44232604
+        }
+      ]
+    },
+    {
+      "path": "C:\\Users\\hp\\Downloads\\new perso\\perso\\fbs\\Meshy_AI_Little_Red_Riding_Hood_20261111_animated_mixamo_All_animation.zip",
+      "sha256": "67ad7fad45ad5ff58654a9d88852f6d36eaa76ad83a118ff2e7a77b0e0226591",
+      "entries": [
+        {
+          "name": "Meshy_AI_Little_Red_Riding_Hood_20261111_animated_mixamo_All_animation/Meshy_AI_Little_Red_Riding_Hood_20261111_animated_mixamo_All_animation.fbx",
+          "bytes": 46651068,
+          "sha256": "419e1627f0bc59210e635afe584cfd4c4b1ee8e16d7c7531fde0f8bd9abeeb2f",
+          "prepared_path": "unity\\SoireeDeMereGrand\\ArtSource\\RefontePersonnages\\Rubine\\FBX\\Meshy_AI_Little_Red_Riding_Hood_20261111_animated_mixamo_All_animation.fbx"
+        },
+        {
+          "name": "Meshy_AI_Little_Red_Riding_Hood_20261111_animated_mixamo_All_animation/Meshy_AI_Little_Red_Riding_Hood_20261111_animated_mixamo_All_animation.png",
+          "bytes": 18745042,
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "995a07997a5cd77c1185802d0efad8ceceded37e7eee25ad516dbcae83720e21",
+          "prepared_path": "unity\\SoireeDeMereGrand\\ArtSource\\RefontePersonnages\\Rubine\\FBX\\Meshy_AI_Little_Red_Riding_Hood_20261111_animated_mixamo_All_animation.png"
+        },
+        {
+          "name": "Meshy_AI_Little_Red_Riding_Hood_20261111_animated_mixamo_All_animation/Meshy_AI_Little_Red_Riding_Hood_20261111_animated_mixamo_All_animation_metallic.png",
+          "bytes": 1827714,
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "a6e12ebc2798bbbf4b5c35fa8b0fa25a14437223ee1689b2846e374e58700e77",
+          "prepared_path": "unity\\SoireeDeMereGrand\\ArtSource\\RefontePersonnages\\Rubine\\FBX\\Meshy_AI_Little_Red_Riding_Hood_20261111_animated_mixamo_All_animation_metallic.png"
+        },
+        {
+          "name": "Meshy_AI_Little_Red_Riding_Hood_20261111_animated_mixamo_All_animation/Meshy_AI_Little_Red_Riding_Hood_20261111_animated_mixamo_All_animation_normal.png",
+          "bytes": 16717600,
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "5b9f8965dfc0d788e9f094e3037b50dcc6724f9452636f702f06892778b2aefd",
+          "prepared_path": "unity\\SoireeDeMereGrand\\ArtSource\\RefontePersonnages\\Rubine\\FBX\\Meshy_AI_Little_Red_Riding_Hood_20261111_animated_mixamo_All_animation_normal.png"
+        },
+        {
+          "name": "Meshy_AI_Little_Red_Riding_Hood_20261111_animated_mixamo_All_animation/Meshy_AI_Little_Red_Riding_Hood_20261111_animated_mixamo_All_animation_roughness.png",
+          "bytes": 2799149,
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "ef7731b70fc679786bbcc211eb1af46905dd328af22d759e68979bbd07784e44",
+          "prepared_path": "unity\\SoireeDeMereGrand\\ArtSource\\RefontePersonnages\\Rubine\\FBX\\Meshy_AI_Little_Red_Riding_Hood_20261111_animated_mixamo_All_animation_roughness.png"
+        },
+        {
+          "name": "Meshy_AI_Little_Red_Riding_Hood_20261111_animated_mixamo_All_animation/Meshy_AI_Little_Red_Riding_Hood_20261111_character_mixamo.fbx",
+          "bytes": 42686444,
+          "sha256": "766503a091a78bb32e633113d3101ce78169d36ed00718ac7b60e8a9056ab47d",
+          "prepared_path": "unity\\SoireeDeMereGrand\\ArtSource\\RefontePersonnages\\Rubine\\FBX\\Meshy_AI_Little_Red_Riding_Hood_20261111_character_mixamo.fbx"
+        }
+      ]
+    }
+  ],
+  "environment": [
+    {
+      "path": "C:\\Users\\hp\\Downloads\\new perso\\forets_callioux_lanterne\\Buisson Dense (Rond et Touffu).jpg",
+      "bytes": 1314828
+    },
+    {
+      "path": "C:\\Users\\hp\\Downloads\\new perso\\forets_callioux_lanterne\\Buisson Sauvage (Irrégulier).jpg",
+      "bytes": 1522446
+    },
+    {
+      "path": "C:\\Users\\hp\\Downloads\\new perso\\forets_callioux_lanterne\\Grand Arbre Feuillu (Chêne Noueux).jpg",
+      "bytes": 1689807
+    },
+    {
+      "path": "C:\\Users\\hp\\Downloads\\new perso\\forets_callioux_lanterne\\Grand Arbre Feuillu (Majestueux Élancé).jpg",
+      "bytes": 1087187
+    },
+    {
+      "path": "C:\\Users\\hp\\Downloads\\new perso\\forets_callioux_lanterne\\Lanterne sur Poteau (Signalétique).jpg",
+      "bytes": 570291
+    },
+    {
+      "path": "C:\\Users\\hp\\Downloads\\new perso\\forets_callioux_lanterne\\Petit Rocher (Plat).jpg",
+      "bytes": 1356928
+    },
+    {
+      "path": "C:\\Users\\hp\\Downloads\\new perso\\forets_callioux_lanterne\\Pierre Allongée (Verticale).jpg",
+      "bytes": 1024575
+    },
+    {
+      "path": "C:\\Users\\hp\\Downloads\\new perso\\forets_callioux_lanterne\\Rocher (Gros Arrondi).jpg",
+      "bytes": 1194355
+    },
+    {
+      "path": "C:\\Users\\hp\\Downloads\\new perso\\forets_callioux_lanterne\\Sapin Sombre (Conifère Dense).jpg",
+      "bytes": 1078539
+    },
+    {
+      "path": "C:\\Users\\hp\\Downloads\\new perso\\forets_callioux_lanterne\\Sapin Sombre (Élancé).jpg",
+      "bytes": 971475
+    },
+    {
+      "path": "C:\\Users\\hp\\Downloads\\new perso\\forets_callioux_lanterne\\Souche d'Arbre (Détail Sol).jpg",
+      "bytes": 1259607
+    },
+    {
+      "path": "C:\\Users\\hp\\Downloads\\new perso\\forets_callioux_lanterne\\tron cachette.jpg",
+      "bytes": 1254602
+    },
+    {
+      "path": "C:\\Users\\hp\\Downloads\\new perso\\forets_callioux_lanterne\\Tron de teleportation vers un autre tron.jpg",
+      "bytes": 1295591
+    },
+    {
+      "path": "C:\\Users\\hp\\Downloads\\new perso\\forets_callioux_lanterne\\Tronc Tombé (Détail Sol).jpg",
+      "bytes": 1210803
+    }
+  ]
+}

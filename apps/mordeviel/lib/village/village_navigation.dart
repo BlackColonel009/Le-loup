@@ -16,6 +16,7 @@ class VillageNavigation extends StatefulWidget {
     required this.onCodex,
     required this.village,
     required this.chat,
+    this.councilChat,
     required this.actions,
     required this.preparation,
     this.banner,
@@ -36,6 +37,7 @@ class VillageNavigation extends StatefulWidget {
   final VoidCallback onCodex;
   final VoidCallback? onRoleCard;
   final Widget village, chat, actions, preparation;
+  final Widget? councilChat;
   final Widget? banner, audioControl, voiceControl;
   static const titles = {
     VillageDestination.village: 'Le village',
@@ -121,7 +123,7 @@ class _VillageNavigationState extends State<VillageNavigation> {
     widget.onSelect(target);
   }
 
-  int _track(VillageChannel channel) {
+  int _track(VillageChannel channel, {required bool visible}) {
     if (!channel.available) return 0;
     final total = channel.messages.length;
     final last = total == 0
@@ -136,10 +138,7 @@ class _VillageNavigationState extends State<VillageNavigation> {
     _unread[channel.scope] = (_unread[channel.scope] ?? 0) + added;
     _counts[channel.scope] = total;
     _tails[channel.scope] = last;
-    if (widget.destination == VillageDestination.chat ||
-        widget.destination == VillageDestination.council &&
-            _day &&
-            _discussion) {
+    if (visible) {
       _unread[channel.scope] = 0;
     }
     return _unread[channel.scope] ?? 0;
@@ -162,7 +161,24 @@ class _VillageNavigationState extends State<VillageNavigation> {
       channel: channel,
       selfId: widget.selfId,
     );
-    final unread = _track(channel);
+    final publicChannel = VillageChannel.resolve(
+      _room,
+      widget.privateState,
+      isHost: widget.isHost,
+      connected: widget.connected,
+      publicOnly: true,
+    );
+    final councilVisible =
+        widget.destination == VillageDestination.council && _discussion;
+    final unread = _track(
+      channel,
+      visible:
+          widget.destination == VillageDestination.chat ||
+          councilVisible && channel.scope == publicChannel.scope,
+    );
+    final councilUnread = channel.scope == publicChannel.scope
+        ? unread
+        : _track(publicChannel, visible: councilVisible);
     final wolvesChoice =
         channel.kind == 'wolves' &&
         !widget.isHost &&
@@ -181,13 +197,14 @@ class _VillageNavigationState extends State<VillageNavigation> {
     final token =
         '${(_room['game'] as Map?)?['phase_revision']}:${guidance.title}:$unread';
     Widget content;
-    if (widget.destination == VillageDestination.council && _day) {
+    if (widget.destination == VillageDestination.council &&
+        !['lobby', 'ended'].contains(widget.phase)) {
       content = _CouncilTabs(
         key: _tabs,
         ballot: _ballot,
         votePending: votePending,
-        unread: unread,
-        chat: widget.chat,
+        unread: councilUnread,
+        chat: widget.councilChat ?? widget.chat,
         actions: widget.actions,
         onDiscussion: (value) {
           if (mounted && _discussion != value) {
@@ -479,7 +496,7 @@ class _VillageNavigationState extends State<VillageNavigation> {
                         'Conseil',
                         Icons.groups_outlined,
                         pending: votePending,
-                        badge: _day ? unread : 0,
+                        badge: councilUnread,
                         compact: compact || keyboard,
                         token: token,
                       ),

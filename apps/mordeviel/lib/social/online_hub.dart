@@ -5,6 +5,7 @@ import '../community/community_screen.dart';
 import 'social_api.dart';
 import 'social_screens.dart';
 import 'online_navigation.dart';
+import 'daily_room_info.dart';
 
 class OnlineHubScreen extends StatefulWidget {
   const OnlineHubScreen({super.key});
@@ -259,6 +260,11 @@ class _OnlineHubScreenState extends State<OnlineHubScreen> {
                 'Environnement ${themeName(r['environment'])} · Cartes de plusieurs collections',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
+            if (r['auto_mdj'] is Map)
+              DailyRoomInfo(
+                data: r['auto_mdj'] as Map,
+                playing: r['phase'] != 'lobby',
+              ),
             const SizedBox(height: 10),
             Align(
               alignment: Alignment.centerRight,
@@ -273,7 +279,15 @@ class _OnlineHubScreenState extends State<OnlineHubScreen> {
                       }
                     : null,
                 icon: const Icon(Icons.login),
-                label: Text(joinable ? 'Rejoindre' : 'La nuit a déjà commencé'),
+                label: Text(
+                  joinable
+                      ? 'Rejoindre'
+                      : (r['auto_mdj'] as Map?)?['available_today'] == false
+                      ? 'Déjà joué aujourd’hui'
+                      : r['phase'] == 'lobby'
+                      ? 'Salon complet'
+                      : 'Partie en cours',
+                ),
               ),
             ),
           ],

@@ -296,6 +296,7 @@ class _TestBot {
         '127.0.0.1:${table.host.port}',
         table.host.code,
         name,
+        botAdmission: table.host.issueBotAdmission(),
       );
     } catch (error, stack) {
       if (!_joined.isCompleted) _joined.completeError(error, stack);

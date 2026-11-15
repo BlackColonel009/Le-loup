@@ -35,6 +35,8 @@ Future<void> main() async {
               cardStyles: (command['card_styles'] as Map?)
                   ?.cast<String, String>(),
             );
+          case 'capacity':
+            host.setCapacity(command['value'] as int);
           case 'narration.configure':
             host.setNarration(
               profile: command['profile'] as String,

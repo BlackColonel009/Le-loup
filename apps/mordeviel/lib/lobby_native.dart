@@ -19,6 +19,7 @@ import 'night_panel.dart';
 import 'village/village_map.dart';
 import 'village/village_navigation.dart';
 import 'village/village_chat.dart';
+import 'social/daily_room_info.dart';
 import 'village/ceremonies.dart';
 import 'village/sulfuron_scene.dart';
 import 'village/phase_transition_banner.dart';
@@ -878,6 +879,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
             name: name,
             role: role,
             cause: event['cause'] as String,
+            devourPredator: event['devour_predator'] as String?,
             effect: burnedCard == null ? event['effect'] as String? : null,
             wasMayor: event['was_mayor'] == true,
             mayorAmbience: _styleFor('mayor'),
@@ -1052,6 +1054,17 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
     village: _section(VillageDestination.village),
     actions: _section(VillageDestination.actions),
     preparation: _section(VillageDestination.preparation),
+    councilChat: VillageChat(
+      publicOnly: true,
+      selfId: _client?.id,
+      room: _room!,
+      privateState: _nightPrivate,
+      isHost: _host != null,
+      connected: _connected,
+      fullPage: true,
+      onSend: (action, revision, text, {replyTo}) =>
+          _client?.gameAction(action, revision, text: text, replyTo: replyTo),
+    ),
     chat: VillageChat(
       selfId: _client?.id,
       room: _room!,
@@ -1908,6 +1921,40 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
         .whereType<Map>()
         .toList();
     return [
+      if (_room!['auto_mdj'] is Map &&
+          [
+            VillageDestination.village,
+            VillageDestination.preparation,
+          ].contains(section))
+        DailyRoomInfo(data: _room!['auto_mdj'] as Map, playing: started),
+      if (_client != null &&
+          self != null &&
+          !started &&
+          [
+            VillageDestination.village,
+            VillageDestination.preparation,
+            VillageDestination.actions,
+          ].contains(section))
+        SwitchListTile(
+          key: const ValueKey('player-ready-control'),
+          title: const Text('Je suis prêt'),
+          subtitle: const Text(
+            'Je confirme les règles. Je reste prêt en arrière-plan et une alerte m’avertira au lancement si les notifications sont autorisées.',
+          ),
+          value: self['ready'] as bool,
+          onChanged: _connected
+              ? (value) async {
+                  if (!value ||
+                      await prepareRoomContent(
+                        context,
+                        _room!,
+                        playsAudio: widget.online,
+                      )) {
+                    if (mounted) _client!.setReady(value);
+                  }
+                }
+              : null,
+        ),
       if (_canAddBots &&
           !started &&
           [
@@ -2501,7 +2548,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
         Text(
           started
               ? '${players.length} joueurs · Distribution terminée'
-              : '${players.length}/20 joueurs · $ready prêts',
+              : '${players.length}/${_room!['capacity'] ?? 20} joueurs · $ready prêts',
           style: Theme.of(context).textTheme.titleLarge,
         ),
         if (players.isEmpty)
@@ -2560,26 +2607,6 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
                       },
                     ),
             ),
-          ),
-        if (_client != null && self != null && !started)
-          SwitchListTile(
-            title: const Text('Je suis prêt'),
-            subtitle: const Text(
-              'Je confirme les règles. Je reste prêt en arrière-plan et une alerte m’avertira au lancement si les notifications sont autorisées.',
-            ),
-            value: self['ready'] as bool,
-            onChanged: _connected
-                ? (value) async {
-                    if (!value ||
-                        await prepareRoomContent(
-                          context,
-                          _room!,
-                          playsAudio: widget.online,
-                        )) {
-                      if (mounted) _client!.setReady(value);
-                    }
-                  }
-                : null,
           ),
         const SizedBox(height: 24),
         Text(

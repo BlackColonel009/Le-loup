@@ -11,7 +11,6 @@ const wolfDevourVideoAsset = 'assets/village/horror/wolf_devour_clean.mp4';
 const whiteWolfDevourVideoAsset =
     'assets/village/horror/white_wolf_devour_clean.mp4';
 const wolfDevourVideoDurationMilliseconds = 10030;
-const wolfRoleCardIds = {'werewolf', 'alpha_wolf', 'wolf_father', 'white_wolf'};
 
 double wolfDevourCardRevealProgress(double deathProgress) =>
     Curves.easeInOut.transform(((deathProgress - .04) / .12).clamp(0.0, 1.0));
@@ -20,12 +19,14 @@ String? wolfDevourVideoFor({
   required String cause,
   required CardAmbience ambience,
   required String? role,
+  String? devourPredator,
 }) {
   if (ambience != CardAmbience.horror || role == null) return null;
-  if (cause == 'white_wolf' && wolfRoleCardIds.contains(role)) {
+  if (cause == 'white_wolf' ||
+      cause == 'night' && devourPredator == 'white_wolf') {
     return whiteWolfDevourVideoAsset;
   }
-  if (cause == 'night' || cause == 'white_wolf') {
+  if (cause == 'night') {
     return wolfDevourVideoAsset;
   }
   return null;

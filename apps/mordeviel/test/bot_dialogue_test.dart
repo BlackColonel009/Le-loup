@@ -22,6 +22,119 @@ void main() {
   BotConversation bot() =>
       BotConversation(BotPersona.forIndex(1), random: Random(4));
   test(
+    'Free chat greets, tags and follows replies without council accusations',
+    () {
+      final brain = bot();
+      Map<String, dynamic> free(List<Map> messages) => {
+        ...game(messages, phase: 'wolves'),
+        'chat_context': 'free',
+        'chat_epoch': 1,
+      };
+      final hello = brain.next(
+        'a',
+        free([
+          {
+            'id': 'hi',
+            'author': 'h',
+            'text': '@Bot Léa 1 salut !',
+            'context': 'free',
+          },
+        ]),
+        own,
+        now,
+      )!;
+      expect(hello['text'], startsWith('@Alice '));
+      expect(hello['text'], isNot(contains('suspect')));
+      expect(hello['reply_to'], 'hi');
+      final reply = brain.next(
+        'a',
+        free([
+          {
+            'id': 'r',
+            'author': 'h',
+            'text': 'Comment tu vas ?',
+            'reply_author': 'a',
+            'context': 'free',
+          },
+        ]),
+        own,
+        now.add(const Duration(seconds: 4)),
+      )!;
+      expect(reply['text'], startsWith('@Alice '));
+      expect(reply['text'], matches(RegExp('Et toi|bonne soirée')));
+      final insult = brain.next(
+        'a',
+        free([
+          {
+            'id': 'i',
+            'author': 'h',
+            'text': '@Bot Léa 1 tu es débile',
+            'context': 'free',
+          },
+        ]),
+        own,
+        now.add(const Duration(seconds: 8)),
+      )!;
+      expect(insult['text'], matches(RegExp('😂|🤣')));
+      expect(insult['text'], contains('loups'));
+      expect(insult['reply_to'], 'i');
+      final why = brain.next(
+        'a',
+        free([
+          {
+            'id': 'why',
+            'author': 'h',
+            'text': 'Pourquoi ?',
+            'reply_author': 'a',
+            'context': 'free',
+          },
+        ]),
+        own,
+        now.add(const Duration(seconds: 12)),
+      )!;
+      expect(why['text'], matches(RegExp('taquine|plaisanterie')));
+      expect(botIntent('ça va pas'), 'negative');
+      // Council replies must not be emitted later as free-chat answers.
+      final after = bot().next(
+        'a',
+        free([
+          {
+            'id': 'old',
+            'author': 'h',
+            'text': '@Bot Léa 1 pourquoi ?',
+            'context': 'council',
+          },
+        ]),
+        own,
+        now,
+      );
+      expect(after?['reply_to'], isNull);
+    },
+  );
+  test('A general greeting gets one answer; bots never form reply loops', () {
+    final state = {
+      ...game([
+        {
+          'id': 'greet',
+          'author': 'h',
+          'text': 'Bonjour tout le monde',
+          'context': 'free',
+        },
+      ], phase: 'sleep'),
+      'chat_context': 'free',
+    };
+    final replies = [
+      bot().next('a', state, own, now),
+      BotConversation(
+        BotPersona.forIndex(2),
+        random: Random(2),
+      ).next('b', state, own, now),
+    ];
+    expect(replies.where((m) => m?['reply_to'] == 'greet'), hasLength(1));
+    expect(botIntent('tu es un imbécile'), 'insult');
+    expect(botIntent('ce concours est sympa'), 'fallback');
+  });
+  test(
     'mentions accept spaces and punctuation, never a partial nickname or email',
     () {
       expect(mentionedPlayers('@Bot Léa 1, pourquoi ? @Alice !', players), {
@@ -60,8 +173,9 @@ void main() {
       ].any((s) => s.contains('curieux')),
       isTrue,
     );
-    for (var i = 1; i < lines.length; i++)
+    for (var i = 1; i < lines.length; i++) {
       expect(lines[i], isNot(lines[i - 1]));
+    }
   });
   test('the four temperaments are distributed across bot personas', () {
     expect([

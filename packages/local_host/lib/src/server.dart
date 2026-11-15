@@ -504,6 +504,22 @@ class LocalHost implements GameHost {
   final _random = Random.secure();
   bool locked = false;
   String code = '';
+  int _capacity = 20;
+  final _botAdmissions = <String>{};
+  String issueBotAdmission() {
+    final token = _secret();
+    _botAdmissions.add(token);
+    return token;
+  }
+
+  void setCapacity(int value) {
+    if (started || value < 4 || value > 20 || value < _players.length) {
+      throw StateError('Capacité invalide pour ce salon.');
+    }
+    _capacity = value;
+    _publish();
+  }
+
   String nickname = '';
   int? get port => _server?.port;
   Stream<Map<String, dynamic>> get updates => _updates.stream;
@@ -516,6 +532,7 @@ class LocalHost implements GameHost {
     'type': 'room.snapshot',
     'version': 1,
     'code': code,
+    'capacity': _capacity,
     'host': nickname,
     'visual_pack': visualPack,
     'card_styles': Map.of(_cardStyles),
@@ -722,7 +739,10 @@ class LocalHost implements GameHost {
           error('Choisissez une apparence Villageois ou Villageoise.');
           return;
         }
-        if (locked || started) {
+        final botAdmission =
+            data['bot_admission'] is String &&
+            _botAdmissions.remove(data['bot_admission']);
+        if (locked && !botAdmission || started) {
           error('Les inscriptions sont fermées.');
           return;
         }
@@ -742,7 +762,7 @@ class LocalHost implements GameHost {
           error('Ce pseudo est déjà utilisé.');
           return;
         }
-        if (_players.length >= 20) {
+        if (_players.length >= _capacity) {
           error('Le salon est complet.');
           return;
         }

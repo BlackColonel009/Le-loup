@@ -41,7 +41,7 @@ void main() {
       },
     ]) {
       final c = VillageChannel.resolve(r, own, isHost: false, connected: true);
-      expect(c.kind, 'closed');
+      expect(c.kind, 'day');
       expect(c.messages, isEmpty);
       expect(c.private, isFalse);
     }
@@ -71,7 +71,7 @@ void main() {
         isHost: false,
         connected: true,
         bondRemaining: 0,
-      ).available,
+      ).private,
       isFalse,
     );
     expect(
@@ -80,7 +80,7 @@ void main() {
         bond,
         isHost: true,
         connected: true,
-      ).available,
+      ).private,
       isFalse,
     );
   });
