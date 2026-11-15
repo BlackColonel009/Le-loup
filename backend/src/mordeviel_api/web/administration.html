@@ -10,12 +10,12 @@
 <meta property="og:title" content="Administration · Mordeviel">
 <meta property="og:description" content="Gestion des annonces, des emails et des cartes de Mordeviel. Accès administrateur.">
 <link rel="icon" href="/site-assets/logo.png">
-<link rel="stylesheet" href="/site-assets/site.css?v=20261103-annonces-2">
+<link rel="stylesheet" href="/site-assets/site.css?v=20261115-admin-rubriques">
 <script src="/site-assets/site.js?v=20261103-annonces-2" defer>
 </script>
-<script src="/site-assets/admin.js?v=20261103-annonces-2" defer>
+<script src="/site-assets/admin.js?v=20261115-admin-rubriques" defer>
 </script>
-<script src="/site-assets/admin-announcements.js?v=20261105-cartes" defer></script>
+<script src="/site-assets/admin-announcements.js?v=20261115-admin-rubriques" defer></script>
 </head>
 <body>
 <a class="skip" href="#contenu">Aller au contenu</a>
@@ -61,7 +61,18 @@
 <p id="admin-status" role="status" aria-live="polite">
 </p>
 <div id="admin-dashboard" hidden>
-<section id="announcements-admin" class="form-panel">
+<div class="admin-toolbar">
+<div><h2>Tableau de bord</h2><p>Choisissez la rubrique à gérer. Vos saisies restent en place lorsque vous changez de rubrique.</p></div>
+<button id="logout" class="text-button" type="button">Se déconnecter</button>
+</div>
+<nav class="admin-sections" aria-label="Rubriques de l’administration">
+<button type="button" data-admin-section="announcements-admin" aria-controls="announcements-admin" aria-pressed="true">Annonces</button>
+<button type="button" data-admin-section="mail-admin" aria-controls="mail-admin" aria-pressed="false">Emails</button>
+<button type="button" data-admin-section="download-admin" aria-controls="download-admin" aria-pressed="false">Application Android</button>
+<button type="button" data-admin-section="collection-admin" aria-controls="collection-admin" aria-pressed="false">Collections</button>
+<button type="button" data-admin-section="cards-admin" aria-controls="cards-admin" aria-pressed="false">Cartes de la vitrine</button>
+</nav>
+<section id="announcements-admin" class="form-panel" data-admin-panel>
 <p class="eyebrow">SITE · APPLICATION · EMAIL</p>
 <h2>Les annonces du village</h2>
 <p>Publiez une mise à jour, un événement ou une nouveauté. La même annonce apparaît sur la vitrine et dans le jeu. L’envoi par email se lance séparément après publication.</p>
@@ -74,7 +85,7 @@
   <label for="announcement-files">Images de cartes (8 maximum, PNG/JPEG/WebP, 4 Mo chacune)</label>
   <input id="announcement-files" type="file" accept="image/png,image/jpeg,image/webp" multiple>
   <button id="announcement-gallery" type="button" class="text-button">Choisir dans les cartes publiées</button>
-  <div id="announcement-images" style="display:flex;gap:12px;flex-wrap:wrap" aria-live="polite"></div>
+  <div id="announcement-images" class="announcement-images" aria-live="polite"></div>
 <p id="announcement-draft-status" class="admin-hint" role="status">Les brouillons restent dans ce navigateur, sans être publiés.</p>
 <button class="button" type="submit">Publier sur le site et dans le jeu</button>
 <button id="announcement-new" class="text-button" type="button">Nouvelle annonce</button>
@@ -82,10 +93,17 @@
 </form>
 <p id="announcement-status" role="status" aria-live="polite"></p>
 <div class="admin-actions"><h3>Annonces publiées</h3><button id="announcement-refresh" class="text-button" type="button">Actualiser les annonces</button><a href="/#annonces" target="_blank" rel="noopener">Voir sur le site ↗</a></div>
+<label for="announcement-search">Retrouver une annonce</label>
+<input id="announcement-search" type="search" placeholder="Rechercher dans les titres et les textes…" autocomplete="off">
+<p id="announcement-count" class="admin-hint" role="status"></p>
 <div id="admin-announcements" aria-live="polite"></div>
+<div class="admin-list-controls">
+<button id="announcement-more" class="button" type="button" aria-controls="admin-announcements" hidden>Afficher plus +</button>
+<button id="announcement-less" class="text-button" type="button" aria-controls="admin-announcements" hidden>Afficher moins</button>
+</div>
 <p class="admin-hint">Les emails reprennent le thème des rappels hebdomadaires et respectent les désinscriptions. Une même version d’annonce n’est envoyée qu’une fois par destinataire. Masquer une annonce la retire du site et du jeu.</p>
 </section>
-<section class="form-panel">
+<section id="mail-admin" class="form-panel" data-admin-panel hidden>
 <form id="mail-form">
 <p class="eyebrow">COMMUNAUTÉ</p>
 <h2>Les rappels par email</h2>
@@ -102,7 +120,7 @@
 <p id="mail-status" role="status" aria-live="polite"></p>
 </form>
 </section>
-<section class="form-panel download-settings">
+<section id="download-admin" class="form-panel download-settings" data-admin-panel hidden>
 <form id="download-form">
 <p class="eyebrow">DISTRIBUTION ANDROID</p>
 <h2>Le lien de téléchargement</h2>
@@ -117,13 +135,7 @@
 <p id="download-status" role="status" aria-live="polite"></p>
 </form>
 </section>
-<div class="admin-actions">
-<a href="#collection-admin">Collections & restrictions ↓</a>
-<a href="/#editions" target="_blank" rel="noopener">Voir la vitrine ↗</a>
-<button id="logout" class="text-button" type="button">Se déconnecter</button>
-</div>
-<div class="admin-layout">
-<section id="collection-admin" class="form-panel" style="grid-column:1/-1">
+<section id="collection-admin" class="form-panel" data-admin-panel hidden>
 <h2>Collections & Collectionneur</h2>
 <p>Les classiques restent acquises automatiquement. Le test verrouille les autres produits non acquis hors essai. Aucun paiement réel.</p>
 <button id="collection-restrictions" class="button" type="button">Chargement des restrictions…</button>
@@ -154,8 +166,16 @@
 <label for="collection-end">Dernier jour inclus UTC</label><input id="collection-end" type="date" required>
 <label for="collection-trial-products">Produits en essai (aucune sélection = tous)</label><select id="collection-trial-products" multiple size="6"></select>
 <button class="button" type="submit">Programmer l’essai</button></form>
+<h3>Essais programmés</h3>
+<p id="trials-count" class="admin-hint" role="status"></p>
 <div id="collection-trials"></div>
+<div class="admin-list-controls">
+<button id="trials-more" class="button" type="button" aria-controls="collection-trials" hidden>Afficher plus +</button>
+<button id="trials-less" class="text-button" type="button" aria-controls="collection-trials" hidden>Afficher moins</button>
+</div>
 </div></div></section>
+<section id="cards-admin" data-admin-panel hidden>
+<div class="admin-layout">
 <div class="form-panel">
 <form id="card-form">
 <h2 id="editor-title">Ajouter une carte</h2>
@@ -185,13 +205,20 @@
 <button id="new-card" class="text-button" type="button">Nouvelle carte</button>
 </form>
 </div>
-<div>
+<div class="form-panel">
 <h2>Catalogue</h2>
 <p class="small">Modifier le texte, changer le visuel ou masquer une carte. Ces changements concernent uniquement le site.</p>
+<a href="/#editions" target="_blank" rel="noopener">Voir la vitrine ↗</a>
+<p id="cards-count" class="admin-hint" role="status"></p>
 <div id="admin-cards">
 </div>
+<div class="admin-list-controls">
+<button id="cards-more" class="button" type="button" aria-controls="admin-cards" hidden>Afficher plus +</button>
+<button id="cards-less" class="text-button" type="button" aria-controls="admin-cards" hidden>Afficher moins</button>
 </div>
 </div>
+</div>
+</section>
 </div>
 </section>
 </main>

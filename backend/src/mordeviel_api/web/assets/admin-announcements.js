@@ -3,6 +3,7 @@
 let announcementEditing = null, announcementDraftLoaded = false;
 let announcementWorking = false;
 let announcementImages = [];
+let adminAnnouncements = [], announcementLimit = 3;
 const announcementImagePreviews = new Map();
 function renderAnnouncementImages() {
   const root=$('#announcement-images'); root.replaceChildren();
@@ -75,23 +76,37 @@ async function announcementAction(work) {
 async function loadAnnouncementsAdmin() {
   await ensureAnnouncementAccount();
   const data = await api('/community/info', undefined, adminToken, 'GET');
-  const items = data.announcements || [];
+  const items = [...(data.announcements || [])].sort((a,b)=>b.published-a.published||b.id-a.id);
+  adminAnnouncements = items;
   if (!announcementDraftLoaded) {
     announcementDraftLoaded = true;
     let last;
     try { last = localStorage.getItem(draftPrefix() + 'last'); } catch (_) {}
     openAnnouncementEditor(items.find(item => String(item.id) === last) || null);
   }
+  renderAdminAnnouncements();
+}
+function renderAdminAnnouncements() {
+  const query=$('#announcement-search').value.trim().toLocaleLowerCase('fr');
+  const items=adminAnnouncements.filter(item=>!query||(item.title+' '+item.body).toLocaleLowerCase('fr').includes(query));
   const list = $('#admin-announcements'); list.replaceChildren();
-  if (!items.length) { const p=document.createElement('p'); p.textContent='Aucune annonce publiée.'; list.append(p); }
-  for (const item of items) {
+  if (!items.length) { const p=document.createElement('p'); p.textContent=query?'Aucune annonce ne correspond à cette recherche.':'Aucune annonce publiée.'; list.append(p); }
+  for (const item of items.slice(0,announcementLimit)) {
     const article=document.createElement('article'); article.className='admin-entry announcement-admin-entry';
     const content=document.createElement('div');
     const title=document.createElement('h3'); title.textContent=item.title;
-    const text=document.createElement('p'); text.className='announcement-admin-body'; text.textContent=item.body;
+    const text=document.createElement('p'); text.className='announcement-admin-body';
+    text.textContent=item.body.length>220?item.body.slice(0,220).trimEnd()+'…':item.body;
+    let full;
+    if(item.body.length>220){
+      full=document.createElement('details');full.className='announcement-admin-full';
+      const summary=document.createElement('summary');summary.textContent='Lire l’annonce complète';
+      const body=document.createElement('p');body.className='announcement-admin-body';body.textContent=item.body;
+      full.append(summary,body);
+    }
     const date=document.createElement('p'); date.textContent='Publiée le '+new Date(item.published*1000).toLocaleString('fr-FR');
     const edit=document.createElement('button'); edit.type='button'; edit.className='text-button'; edit.textContent='Modifier';
-    edit.onclick=()=>{if(announcementWorking)return;saveAnnouncementDraft();openAnnouncementEditor(item);$('#announcement-title').focus();};
+    edit.onclick=()=>{if(announcementWorking)return;saveAnnouncementDraft();openAnnouncementEditor(item);$('#announcement-form').scrollIntoView({block:'start'});$('#announcement-title').focus({preventScroll:true});};
     const email=document.createElement('button'); email.type='button'; email.className='text-button'; email.textContent='Envoyer / suivre les emails';
     email.onclick=()=>announcementAction(async()=>{
       const state=await api('/community/admin/content/'+item.id+'/email',undefined,adminToken,'GET');
@@ -107,9 +122,15 @@ async function loadAnnouncementsAdmin() {
       if(announcementEditing===item.id)openAnnouncementEditor();
       await loadAnnouncementsAdmin(); announcementMessage('Annonce masquée sur le site et dans le jeu.');
     });
-    content.append(title,date,text,edit,email,hide);article.append(content);list.append(article);
+    const actions=document.createElement('div');actions.className='admin-entry-actions';actions.append(edit,email,hide);
+    content.append(title,date,text);if(full)content.append(full);content.append(actions);article.append(content);list.append(article);
   }
+  updateAdminListControls('announcement',items.length,announcementLimit,3,'annonces');
+  if(query)$('#announcement-count').textContent+=' · '+adminAnnouncements.length+' au total';
 }
+$('#announcement-search').addEventListener('input',()=>{announcementLimit=3;renderAdminAnnouncements();});
+$('#announcement-more').addEventListener('click',()=>{announcementLimit+=3;renderAdminAnnouncements();});
+$('#announcement-less').addEventListener('click',()=>{announcementLimit=3;renderAdminAnnouncements();$('#announcement-count').scrollIntoView({block:'center'});$('#announcement-more').focus({preventScroll:true});});
 $('#announcement-form').addEventListener('submit',event=>{
   event.preventDefault();saveAnnouncementDraft();
   announcementAction(async()=>{
@@ -120,6 +141,7 @@ $('#announcement-form').addEventListener('submit',event=>{
     // Reset only after confirmed publication; email remains a separate action.
     try { localStorage.removeItem(oldKey); localStorage.removeItem(draftPrefix()+'last'); } catch (_) {}
     openAnnouncementEditor();
+    if(id===null){announcementLimit=3;$('#announcement-search').value='';}
     announcementMessage('Annonce publiée sur le site et dans le jeu. Utilisez « Envoyer / suivre les emails » pour sa diffusion par mail.');
     try { await loadAnnouncementsAdmin(); }
     catch (_) { announcementMessage('Annonce enregistrée. Impossible d’actualiser la liste : utilisez Actualiser les annonces.',true); }
@@ -155,6 +177,7 @@ $('#announcement-gallery').onclick=()=>announcementAction(async()=>{
 });
 $('#logout').addEventListener('click',()=>{
   announcementDraftLoaded=false;announcementEditing=null;announcementAccountId=null;
+  adminAnnouncements=[];announcementLimit=3;$('#announcement-search').value='';
   $('#announcement-form').reset();$('#admin-announcements').replaceChildren();
   announcementMessage('');$('#announcement-draft-status').textContent='Les brouillons restent dans ce navigateur, sans être publiés.';
 });

@@ -1,7 +1,23 @@
 // Credentials stay in memory; no localStorage, cookie or URL tokens.
 let adminToken=null, verification=null, editing=null, adminCards=[];
+let cardsLimit=6, trialsLimit=5;
 const adminStatus=(text,error=false)=>setMessage(text,error,'#admin-status');
-function logout(){adminToken=null;verification=null;editing=null;adminCards=[];$('#admin-cards').replaceChildren();$('#admin-dashboard').hidden=true;$('#admin-login').hidden=false;$('#login-form').hidden=false;$('#verify-form').hidden=true;$('#password').value='';$('#verify-code').value='';$('#card-form').reset();$('#download-form').reset();$('#download-status').textContent='';adminStatus('Session fermée.');}
+function setAdminSection(id){
+  if(!document.getElementById(id)?.matches('[data-admin-panel]'))return;
+  document.querySelectorAll('[data-admin-panel]').forEach(panel=>panel.hidden=panel.id!==id);
+  document.querySelectorAll('[data-admin-section]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.adminSection===id)));
+}
+document.querySelectorAll('[data-admin-section]').forEach(button=>button.addEventListener('click',()=>{
+  setAdminSection(button.dataset.adminSection);
+  $('.admin-sections').scrollIntoView({block:'start'});
+}));
+function updateAdminListControls(prefix,total,limit,step,label){
+  $('#'+prefix+'-count').textContent=Math.min(total,limit)+' sur '+total+' '+label;
+  const more=$('#'+prefix+'-more');more.hidden=limit>=total;
+  more.textContent='Afficher plus +';more.setAttribute('aria-label','Afficher '+Math.min(step,Math.max(0,total-limit))+' '+label+' supplémentaires');
+  $('#'+prefix+'-less').hidden=limit<=step||total<=step;
+}
+function logout(){adminToken=null;verification=null;editing=null;adminCards=[];cardsLimit=6;trialsLimit=5;setAdminSection('announcements-admin');$('#admin-cards').replaceChildren();$('#admin-dashboard').hidden=true;$('#admin-login').hidden=false;$('#login-form').hidden=false;$('#verify-form').hidden=true;$('#password').value='';$('#verify-code').value='';$('#card-form').reset();$('#download-form').reset();$('#download-status').textContent='';adminStatus('Session fermée.');}
 async function loadAdmin(){
   await loadAnnouncementsAdmin();
   await loadCollectionAdmin();
@@ -11,15 +27,22 @@ async function loadAdmin(){
   const download=await api('/community/admin/site/download',undefined,adminToken,'GET');
   $('#download-url').value=download.download_url;$('#download-version').value=download.download_version;$('#download-enabled').checked=download.download_enabled;
   $('#admin-login').hidden=true;$('#admin-dashboard').hidden=false;
+  renderAdminCards();
+}
+function renderAdminCards(){
   const list=$('#admin-cards');list.replaceChildren();
-  for(const card of adminCards){const row=document.createElement('article');row.className='admin-entry';
-    if(card.published){const img=document.createElement('img');img.src=card.image_url;img.alt=card.title;row.append(img);}
+  if(!adminCards.length){const empty=document.createElement('p');empty.textContent='Aucune carte dans le catalogue.';list.append(empty);}
+  for(const card of adminCards.slice(0,cardsLimit)){const row=document.createElement('article');row.className='admin-entry';
+    if(card.published){const img=document.createElement('img');img.src=card.image_url;img.alt=card.title;img.loading='lazy';row.append(img);}
     const details=document.createElement('div');const h=document.createElement('h3');h.textContent=card.title;const p=document.createElement('p');p.textContent=card.edition+' · '+(card.published?'Publiée':'Masquée');
     const edit=document.createElement('button');edit.type='button';edit.className='text-button';edit.textContent='Modifier';edit.addEventListener('click',()=>editCard(card));
     const remove=document.createElement('button');remove.type='button';remove.className='text-button';remove.textContent='Supprimer';remove.addEventListener('click',()=>{if(confirm('Supprimer cette carte de la vitrine ?'))busy($('#card-form'),async()=>{await api('/community/admin/site/cards/'+card.id,undefined,adminToken,'DELETE');if(editing===card.id)resetEditor();await loadAdmin();adminStatus('Carte retirée de la vitrine.');},'#admin-status');});
     details.append(h,p,edit,remove);row.append(details);list.append(row);
   }
+  updateAdminListControls('cards',adminCards.length,cardsLimit,6,'cartes');
 }
+$('#cards-more').addEventListener('click',()=>{cardsLimit+=6;renderAdminCards();});
+$('#cards-less').addEventListener('click',()=>{cardsLimit=6;renderAdminCards();$('#cards-count').scrollIntoView({block:'center'});$('#cards-more').focus({preventScroll:true});});
 function fillMail(mail){
   $('#mail-enabled').checked=mail.enabled;$('#mail-days').value=mail.interval_days;
   $('#mail-subject').value=mail.subject;$('#mail-phrases').value=mail.phrases.join('\n');
@@ -89,9 +112,17 @@ async function loadCollectionAdmin(){
   collectionOptions($('#collection-daily'),products.filter(p=>p.visible&&p.collector),collectionAdmin.daily_ids);
   $('#collection-start').value=collectionAdmin.day;$('#collection-end').value=collectionAdmin.day;
   collectionOptions($('#collection-trial-products'),products);
-  const list=$('#collection-trials');list.replaceChildren();
-  for(const t of collectionAdmin.trials){const row=document.createElement('p');row.textContent=t.title+' · '+t.starts+' → '+t.ends+' · '+(t.products.length?t.products.length+' produits':'Tous les produits');const remove=document.createElement('button');remove.type='button';remove.className='text-button';remove.textContent='Supprimer cet essai';remove.addEventListener('click',()=>busy(row,async()=>{await api('/community/admin/collection/trials/'+t.id,undefined,adminToken,'DELETE');await loadCollectionAdmin();},'#collection-status'));row.append(remove);list.append(row);}
+  renderAdminTrials();
 }
+function renderAdminTrials(){
+  const list=$('#collection-trials');list.replaceChildren();
+  const trials=collectionAdmin?.trials||[];
+  if(!trials.length){const empty=document.createElement('p');empty.textContent='Aucun essai programmé.';list.append(empty);}
+  for(const t of trials.slice(0,trialsLimit)){const row=document.createElement('p');row.className='admin-trial';row.textContent=t.title+' · '+t.starts+' → '+t.ends+' · '+(t.products.length?t.products.length+' produits':'Tous les produits');const remove=document.createElement('button');remove.type='button';remove.className='text-button';remove.textContent='Supprimer cet essai';remove.addEventListener('click',()=>busy(row,async()=>{await api('/community/admin/collection/trials/'+t.id,undefined,adminToken,'DELETE');await loadCollectionAdmin();},'#collection-status'));row.append(remove);list.append(row);}
+  updateAdminListControls('trials',trials.length,trialsLimit,5,'essais');
+}
+$('#trials-more').addEventListener('click',()=>{trialsLimit+=5;renderAdminTrials();});
+$('#trials-less').addEventListener('click',()=>{trialsLimit=5;renderAdminTrials();$('#trials-count').scrollIntoView({block:'center'});$('#trials-more').focus({preventScroll:true});});
 $('#collection-product').addEventListener('change',fillCollectionProduct);
 $('#collection-duration-form').addEventListener('submit',event=>{event.preventDefault();busy(event.target,async()=>{await api('/community/admin/collection/settings',{free_access:collectionAdmin.free_access,free_days:Number($('#collection-days').value)},adminToken,'PUT');await loadCollectionAdmin();setMessage('Durée gratuite enregistrée.',false,'#collection-status');},'#collection-status');});
 $('#collection-restrictions').addEventListener('click',event=>busy(event.target,async()=>{
