@@ -5,6 +5,9 @@ apps/le_loup/
 apps/noctemeute/
 apps/mordeviel/android/.kotlin/
 **/.venv/
+**/venv/
+**/node_modules/
+**/.gradle/
 **/__pycache__/
 **/*.egg-info/
 **/.pytest_cache/
@@ -22,32 +25,24 @@ backend/content/packs/
 /media/
 /exports/
 
-# Keep Unity source code and project settings; large art stays local.
-/unity/**
-!/unity/**/
-!/unity/**/.gitignore
-!/unity/**/*.cs
-!/unity/**/*.cs.meta
-!/unity/**/*.asmdef
-!/unity/**/*.asmdef.meta
-!/unity/**/*.asmref
-!/unity/**/*.asmref.meta
-!/unity/**/*.shader
-!/unity/**/*.shader.meta
-!/unity/**/*.hlsl
-!/unity/**/*.hlsl.meta
-!/unity/**/*.compute
-!/unity/**/*.compute.meta
-!/unity/**/*.cginc
-!/unity/**/*.cginc.meta
-!/unity/**/ProjectSettings/*
-!/unity/**/Packages/manifest.json
-!/unity/**/Packages/packages-lock.json
-/unity/**/[Ll]ibrary/
-/unity/**/[Tt]emp/
-/unity/**/[Oo]bj/
-/unity/**/[Ll]ogs/
-/unity/**/[Uu]ser[Ss]ettings/
-/unity/**/[Bb]uild/
-/unity/**/[Bb]uilds/
+# La Soirée de Mère-grand : travail Unity et Blender conservé localement.
+/unity/
+/blender/
+/tools/blender/
+/tools/unity/
+/tools/maps/*clairiere*
+/assets/optimized/maison_pelerine_mobile.glb
+/assets/generated/microprops/
+/assets/generated/sol/
+/assets/optimized/foret_fee/
+/assets/optimized/jardin/
+/docs/design/soiree-de-mere-grand/
+/docs/design/maison-mere-grand/
+/docs/references/soiree-de-mere-grand/
+/docs/clairiere-mere-grand-*
+/docs/rubine-*
+/docs/soiree-de-mere-grand-*
+/REPRISE_INTERACTIONS_RUBINE.md
+/REPRISE_SOIREE_MERE_GRAND_VISAGES.md
+/idée_codex.md
 
