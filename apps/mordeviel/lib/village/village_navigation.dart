@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../design/game_theme.dart';
 import 'attention_surface.dart';
 import 'village_guidance.dart';
+import '../social/daily_room_status_bar.dart';
+import 'village_activity_notice.dart';
 export 'village_guidance.dart' show VillageDestination;
 
 class VillageNavigation extends StatefulWidget {
@@ -27,6 +29,7 @@ class VillageNavigation extends StatefulWidget {
     this.selfId,
     this.connected = true,
     this.onRoleCard,
+    this.onContinueCouncil,
   });
   final VillageDestination destination;
   final String phase, code;
@@ -36,6 +39,7 @@ class VillageNavigation extends StatefulWidget {
   final ValueChanged<VillageDestination> onSelect;
   final VoidCallback onCodex;
   final VoidCallback? onRoleCard;
+  final VoidCallback? onContinueCouncil;
   final Widget village, chat, actions, preparation;
   final Widget? councilChat;
   final Widget? banner, audioControl, voiceControl;
@@ -64,6 +68,29 @@ class _VillageNavigationState extends State<VillageNavigation> {
   final _counts = <String, int>{}, _unread = <String, int>{};
   final _tails = <String, String>{};
   bool _discussion = true;
+  final _seenActivity = <String>{};
+  Timer? _activityTimer;
+  bool _activityVisible = false;
+  void _readActivity() {
+    final keys = visibleMapActivities(
+      _room,
+      widget.privateState,
+      isHost: widget.isHost,
+      selfId: widget.selfId,
+    );
+    final fresh = keys.any((key) => !_seenActivity.contains(key));
+    _seenActivity.addAll(keys);
+    while (_seenActivity.length > 500) {
+      _seenActivity.remove(_seenActivity.first);
+    }
+    if (!fresh) return;
+    _activityVisible = true;
+    _activityTimer?.cancel();
+    _activityTimer = Timer(const Duration(seconds: 5), () {
+      if (mounted) setState(() => _activityVisible = false);
+    });
+  }
+
   bool get _day =>
       ['day', 'mayor_election', 'voting', 'vote_result'].contains(widget.phase);
   bool get _ballot =>
@@ -83,6 +110,7 @@ class _VillageNavigationState extends State<VillageNavigation> {
     super.initState();
     _discussion = !_ballot;
     _syncBond();
+    _readActivity();
   }
 
   void _syncBond() {
@@ -102,6 +130,12 @@ class _VillageNavigationState extends State<VillageNavigation> {
   @override
   void didUpdateWidget(VillageNavigation old) {
     super.didUpdateWidget(old);
+    if (old.code != widget.code) {
+      _seenActivity.clear();
+      _activityVisible = false;
+      _activityTimer?.cancel();
+    }
+    _readActivity();
     if (old.phase != widget.phase) _discussion = !_ballot;
     if (old.privateState?['bond_chat'] != widget.privateState?['bond_chat']) {
       _syncBond();
@@ -111,6 +145,7 @@ class _VillageNavigationState extends State<VillageNavigation> {
   @override
   void dispose() {
     _bondTimer?.cancel();
+    _activityTimer?.cancel();
     _bondClock.stop();
     super.dispose();
   }
@@ -380,7 +415,66 @@ class _VillageNavigationState extends State<VillageNavigation> {
                   ],
                 ),
               ),
-              if (!crowded && !keyboard)
+              if (_room['auto_mdj'] is Map)
+                DailyRoomStatusBar(
+                  room: _room,
+                  connected: widget.connected,
+                  selfId: widget.selfId,
+                  alive: widget.privateState?['alive'] == true,
+                  compact: compact || keyboard,
+                  onContinue: widget.onContinueCouncil,
+                ),
+              if (_activityVisible && !crowded)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                  child: AttentionSurface(
+                    active: true,
+                    token: _seenActivity.lastOrNull,
+                    child: Material(
+                      color: const Color(0xFF3B3320),
+                      borderRadius: BorderRadius.circular(12),
+                      child: InkWell(
+                        key: const ValueKey('village-activity-notice'),
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () {
+                          setState(() => _activityVisible = false);
+                          _activityTimer?.cancel();
+                          _go(VillageDestination.village);
+                        },
+                        child: const Padding(
+                          padding: EdgeInsets.all(10),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.auto_awesome,
+                                color: GameTheme.gold,
+                                size: 20,
+                              ),
+                              SizedBox(width: 9),
+                              Expanded(
+                                child: Text(
+                                  'Quelque chose se trame sur la carte… Venez voir !',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: GameTheme.ivory,
+                                  ),
+                                ),
+                              ),
+                              Icon(
+                                Icons.arrow_forward_rounded,
+                                color: GameTheme.gold,
+                                size: 18,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              if (!crowded && !keyboard && !_activityVisible)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
                   child: AttentionSurface(

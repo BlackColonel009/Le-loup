@@ -505,6 +505,12 @@ class LocalHost implements GameHost {
   bool locked = false;
   String code = '';
   int _capacity = 20;
+  Map<String, dynamic>? _dailyState;
+  void setDailyState(Map<String, dynamic> state) {
+    _dailyState = Map.of(state);
+    _publish();
+  }
+
   final _botAdmissions = <String>{};
   String issueBotAdmission() {
     final token = _secret();
@@ -533,6 +539,7 @@ class LocalHost implements GameHost {
     'version': 1,
     'code': code,
     'capacity': _capacity,
+    if (_dailyState != null) 'auto_mdj': Map.of(_dailyState!),
     'host': nickname,
     'visual_pack': visualPack,
     'card_styles': Map.of(_cardStyles),

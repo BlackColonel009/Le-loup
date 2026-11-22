@@ -19,6 +19,112 @@ void main() {
   };
   final own = {'phase_revision': 7, 'alive': true};
   final now = DateTime(2026, 11, 5);
+  test(
+    'Free chat has one responder, follows an untagged discussion and never greets again after council',
+    () {
+      final memory = BotDialogueMemory();
+      final brains = [
+        BotConversation(
+          BotPersona.forIndex(1),
+          memory: memory,
+          random: Random(4),
+        ),
+        BotConversation(
+          BotPersona.forIndex(2),
+          memory: memory,
+          random: Random(2),
+        ),
+      ];
+      List<Map<String, dynamic>> ask(
+        String key,
+        String text,
+        int seconds, {
+        String? replyAuthor,
+        int epoch = 1,
+      }) => [
+        for (var i = 0; i < brains.length; i++)
+          if (brains[i].next(
+                ['a', 'b'][i],
+                {
+                  ...game([
+                    {
+                      'id': key,
+                      'author': 'h',
+                      'text': text,
+                      'context': 'free',
+                      'reply_author': ?replyAuthor,
+                    },
+                  ], phase: 'sleep'),
+                  'chat_context': 'free',
+                  'chat_epoch': epoch,
+                },
+                own,
+                now.add(Duration(seconds: seconds)),
+              )
+              case final Map<String, dynamic> reply)
+            reply,
+      ];
+      final hello = ask('hi', 'Bonjour tout le monde', 0);
+      expect(hello, hasLength(1));
+      final speaker = memory.lastSpeaker['h'];
+      final preference = ask('likes', 'Tu aimes quoi dans ce jeu ?', 4);
+      expect(preference, hasLength(1));
+      expect(preference.single['reply_to'], 'likes');
+      expect(preference.single['text'], startsWith('@Alice '));
+      expect(memory.lastSpeaker['h'], speaker);
+      expect(
+        ask('reason', 'Pourquoi ?', 8).single['text'],
+        matches(RegExp('Parce que|mélange|choix')),
+      );
+      final other = speaker == 'a' ? 'b' : 'a';
+      expect(
+        ask('direct', 'Ton rôle préféré ?', 12, replyAuthor: other),
+        hasLength(1),
+      );
+      expect(memory.lastSpeaker['h'], other);
+      final again = ask('hi-again', 'Salut !', 16, epoch: 3);
+      expect(again, hasLength(1));
+      expect(
+        again.single['text'],
+        isNot(matches(RegExp('Salut|Coucou|Bonsoir'))),
+      );
+      for (var i = 0; i < brains.length; i++) {
+        expect(
+          brains[i].next(
+            ['a', 'b'][i],
+            {
+              ...game([], phase: 'sleep'),
+              'chat_context': 'free',
+              'chat_epoch': 4,
+            },
+            own,
+            now.add(const Duration(seconds: 25)),
+          ),
+          isNull,
+        );
+        expect(
+          brains[i].next(
+            ['a', 'b'][i],
+            {
+              ...game([
+                {
+                  'id': 'bot-msg',
+                  'author': other,
+                  'text': '@Alice bienvenue !',
+                  'context': 'free',
+                },
+              ], phase: 'sleep'),
+              'chat_context': 'free',
+              'chat_epoch': 4,
+            },
+            own,
+            now.add(const Duration(seconds: 30)),
+          ),
+          isNull,
+        );
+      }
+    },
+  );
   BotConversation bot() =>
       BotConversation(BotPersona.forIndex(1), random: Random(4));
   test(

@@ -37,6 +37,10 @@ Future<void> main() async {
             );
           case 'capacity':
             host.setCapacity(command['value'] as int);
+          case 'daily.state':
+            host.setDailyState(
+              Map<String, dynamic>.from(command['state'] as Map),
+            );
           case 'narration.configure':
             host.setNarration(
               profile: command['profile'] as String,

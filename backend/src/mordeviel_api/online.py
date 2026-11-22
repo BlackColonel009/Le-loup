@@ -114,6 +114,9 @@ class Engine:
         self.daily_theme = None
         self.daily_target = None
         self.daily_ready_since = {}
+        self.daily_phase_revision = None
+        self.daily_phase_started = None
+        self.daily_continue_ids = set()
 
     @classmethod
     async def create(cls, nickname):
@@ -392,6 +395,7 @@ async def player_socket(socket: WebSocket, code: str):
             account_id = None
             authenticated_join = False
             reserved_account = None
+            joined_player_id = None
 
             async def from_player():
                 nonlocal account_id, authenticated_join, reserved_account
@@ -443,6 +447,14 @@ async def player_socket(socket: WebSocket, code: str):
                         and event.get("code") != code
                     ):
                         raise ValueError("Code de salon incorrect.")
+                    if event.get('type') == 'game.action' and event.get('action') == 'day.continue':
+                        from .daily_rooms import metadata, request_continue
+                        try:
+                            request_continue(engine, account_id, joined_player_id, event.get('phase_revision'))
+                            await engine.command({'action': 'daily.state', 'state': metadata(engine)})
+                        except ValueError as error:
+                            await socket.send_json({'type': 'error', 'message': str(error)})
+                        continue
                     if event.get('type') == 'game.action' and isinstance(event.get('text'), str):
                         from .stickers import require_sticker_access, validate_sticker
                         try:
@@ -455,6 +467,7 @@ async def player_socket(socket: WebSocket, code: str):
                     await upstream.send(json.dumps(event))
 
             async def to_player():
+                nonlocal joined_player_id
                 async for text in upstream:
                     event=json.loads(text)
                     if event.get('type') == 'room.snapshot':
@@ -467,6 +480,7 @@ async def player_socket(socket: WebSocket, code: str):
                     if event.get('type')=='room.joined' and authenticated_join:
                         from .social import claim_player
                         claim_player(socket.app.state.community,engine,event['id'],account_id)
+                        joined_player_id = event['id']
                         if event.get('token'):
                             engine.player_tokens[hashlib.sha256(event['token'].encode()).hexdigest()]=event['id']
                     await socket.send_text(text)

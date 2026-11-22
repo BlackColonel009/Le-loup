@@ -19,7 +19,6 @@ import 'night_panel.dart';
 import 'village/village_map.dart';
 import 'village/village_navigation.dart';
 import 'village/village_chat.dart';
-import 'social/daily_room_info.dart';
 import 'village/ceremonies.dart';
 import 'village/sulfuron_scene.dart';
 import 'village/phase_transition_banner.dart';
@@ -999,6 +998,12 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
     privateState: _nightPrivate,
     selfId: _client?.id,
     connected: _connected,
+    onContinueCouncil: _client == null
+        ? null
+        : () {
+            final revision = (_room?['game'] as Map?)?['phase_revision'];
+            if (revision is int) _client?.gameAction('day.continue', revision);
+          },
     onRoleCard: _client != null && _role != null
         ? () => _showRole(
             context,
@@ -1921,12 +1926,6 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
         .whereType<Map>()
         .toList();
     return [
-      if (_room!['auto_mdj'] is Map &&
-          [
-            VillageDestination.village,
-            VillageDestination.preparation,
-          ].contains(section))
-        DailyRoomInfo(data: _room!['auto_mdj'] as Map, playing: started),
       if (_client != null &&
           self != null &&
           !started &&

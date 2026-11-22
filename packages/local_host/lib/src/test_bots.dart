@@ -178,6 +178,7 @@ class TestBotTable {
   TestBotTable(this.host, {this.practice = true});
   final LocalHost host;
   final bool practice;
+  final dialogueMemory = BotDialogueMemory();
   final _bots = <_TestBot>[];
   bool _disposed = false;
   int _sequence = 0;
@@ -242,7 +243,8 @@ class TestBotTable {
 }
 
 class _TestBot {
-  _TestBot(this.table, this.persona) : conversation = BotConversation(persona);
+  _TestBot(this.table, this.persona)
+    : conversation = BotConversation(persona, memory: table.dialogueMemory);
   final TestBotTable table;
   final BotPersona persona;
   String get name => persona.name;

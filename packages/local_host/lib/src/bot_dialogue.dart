@@ -94,10 +94,45 @@ const botReplies = <String, List<String>>{
 };
 
 const _freeReplies = <String, List<String>>{
+  'greeting_again': [
+    'Toujours là 😄 Quoi de neuf depuis tout à l’heure ?',
+    'Je t’écoute ! Tu as une histoire à raconter au village ?',
+    'On se retrouve 😄 Alors, comment se passe ta partie ?',
+  ],
+  'preference': [
+    'J’aime le suspense des votes : un seul argument peut tout changer. Et toi ?',
+    'Ce que je préfère, c’est entendre les théories du village 😄 Tu aimes enquêter ou bluffer ?',
+    'Les retournements de situation ! Ici, je me méfie même des soirées tranquilles 🐺',
+    'J’aime comparer les votes et les explications. Tu as déjà eu une belle surprise en partie ?',
+    'Le mélange entre pouvoirs et discussions me plaît. Tu préfères quelle édition ?',
+  ],
+  'favorite_role': [
+    'La Voyante est intéressante : trouver un indice sans trop se dévoiler, quel défi ! Et toi ?',
+    'Le Salvateur me plaît : choisir qui protéger peut changer une nuit entière.',
+    'Le Loup Blanc a un objectif redoutable. Je parle de mes goûts, pas de ma carte actuelle 😄',
+    'La Sorcière donne des choix difficiles. Toi, tu préfères quel rôle ?',
+  ],
+  'opinion': [
+    'Le meilleur moment, pour moi, c’est quand une discussion retourne le vote. Ton avis ?',
+    'Les rôles donnent des pistes, mais les échanges font vivre le village 😄',
+    'J’aime quand chacun défend ses idées. Même une petite partie peut être pleine de surprises.',
+  ],
+  'game_tip': [
+    'Compare les votes et les explications, puis demande ce qui a changé. Un soupçon reste un soupçon !',
+    'Garde ton objectif de rôle en tête et prends le temps de lire les appels du MDJ.',
+    'Pose une question précise au conseil. Parfois, une réponse apprend plus qu’une accusation.',
+  ],
+  'why_preference': [
+    'Parce que les discussions peuvent renverser la partie, même sans nouveau pouvoir 😄',
+    'J’aime ce mélange de doute et de stratégie. On doit écouter avant de se décider.',
+    'Les choix des joueurs rendent chaque partie différente. Et toi, qu’est-ce qui te plaît ?',
+  ],
   'greeting': [
     'Salut ! Ça fait plaisir de te voir au village 😄 Comment tu vas ?',
     'Coucou ! Je suis {pret} pour l’aventure. Et toi, la forme ?',
     'Bonsoir ! Installe-toi, on peut discuter en attendant nos appels.',
+    'Bienvenue au village 😄 Tu joues souvent ici ?',
+    'Hello ! Une nouvelle tête près du feu. Comment se passe ta soirée ?',
   ],
   'wellbeing': [
     'Ça va bien, merci ! Un peu de suspense, mais je tiens le coup 😄 Et toi ?',
@@ -130,6 +165,9 @@ const _freeReplies = <String, List<String>>{
   'insult': [
     '🤣 Toi, tu ne passeras sûrement pas la nuit ! Je te réserve aux loups parmi nous… je te taquine !',
     '😂 Tu me cherches ! Je vais demander aux loups de garder une place pour toi… pour le dîner du village, évidemment !',
+    '🤣 Quelle douceur ! Tu devrais garder un peu de cette énergie pour le conseil.',
+    '😂 Avec cette répartie, tu vas faire fuir les loups avant le lever du jour !',
+    '😂 Je ris, mais je retiens la taquinerie ! On verra qui convaincra le village !',
   ],
   'fallback': [
     'Je suis {curieux} : tu peux m’en dire un peu plus ?',
@@ -294,6 +332,15 @@ String botIntent(String text) {
   )) {
     return 'insult';
   }
+  if (has(r'\b(role|carte|personnage)\b') && has(r'aim|prefer|favori'))
+    return 'favorite_role';
+  if (has(r'\b(aim\w*|prefer\w*|kiff\w*)\b') &&
+      has(r'\b(jeu|mordeviel|partie|quoi|ici)\b'))
+    return 'preference';
+  if (has(r'\b(avis|penses?|opinion)\b') && has(r'\b(jeu|mordeviel|partie)\b'))
+    return 'opinion';
+  if (has(r'\b(conseil|astuce|comment jouer)\b') && !has(r'\b(vote|village)\b'))
+    return 'game_tip';
   if (has(r'\b(toi|tu|t.es)\b.{0,35}\bloup\b|\bloup\b.{0,20}\b(toi|tu)\b')) {
     return 'counter';
   }
@@ -313,12 +360,35 @@ String botIntent(String text) {
   return 'fallback';
 }
 
+/// Public conversation memory shared by a table, kept across council resets.
+class BotDialogueMemory {
+  final welcomedHumans = <String>{};
+  final answeredMessages = <String>{};
+  final lastSpeaker = <String, String>{};
+  final lastReply = <String, DateTime>{};
+  void replied(String human, String bot, String message, DateTime now) {
+    welcomedHumans.add(human);
+    answeredMessages.add(message);
+    if (answeredMessages.length > 500)
+      answeredMessages.remove(answeredMessages.first);
+    lastSpeaker[human] = bot;
+    lastReply[human] = now;
+  }
+}
+
 class BotConversation {
-  BotConversation(this.persona, {Random? random})
-    : _council = _BotDialogueSession(persona, random: random),
-      _free = _BotDialogueSession(persona, random: random, free: true);
+  BotConversation(this.persona, {Random? random, BotDialogueMemory? memory}) {
+    final shared = memory ?? BotDialogueMemory();
+    _council = _BotDialogueSession(persona, memory: shared, random: random);
+    _free = _BotDialogueSession(
+      persona,
+      memory: shared,
+      random: random,
+      free: true,
+    );
+  }
   final BotPersona persona;
-  final _BotDialogueSession _council, _free;
+  late final _BotDialogueSession _council, _free;
   String line(String intent) => _council.line(intent);
   Map<String, dynamic>? next(
     String id,
@@ -339,8 +409,13 @@ class BotConversation {
 }
 
 class _BotDialogueSession {
-  _BotDialogueSession(this.persona, {Random? random, this.free = false})
-    : _random = random ?? Random();
+  _BotDialogueSession(
+    this.persona, {
+    required this.memory,
+    Random? random,
+    this.free = false,
+  }) : _random = random ?? Random();
+  final BotDialogueMemory memory;
   final bool free;
   final BotPersona persona;
   final Random _random;
@@ -474,32 +549,70 @@ class _BotDialogueSession {
       final tagged =
           mentionedPlayers(text, players).contains(id) ||
           m['reply_author'] == id;
-      // Only one bot answers a greeting addressed to the whole village.
-      final greeters = bots.where(alive.contains).map((b) => '$b').toList()
-        ..sort();
-      final greeting =
+      final greeters =
+          players
+              .where(
+                (p) =>
+                    p['is_bot'] == true &&
+                    p['connected'] != false &&
+                    alive.contains(p['id']),
+              )
+              .map((p) => '${p['id']}')
+              .toList()
+            ..sort();
+      final intent = botIntent(text);
+      final recent = memory.lastReply['$author'];
+      final previousSpeaker =
+          recent != null && now.difference(recent).inSeconds <= 45
+          ? memory.lastSpeaker['$author']
+          : null;
+      final responder = greeters.contains(previousSpeaker)
+          ? previousSpeaker
+          : greeters.isEmpty
+          ? null
+          : greeters[_stableIndex(key, greeters.length)];
+      final general =
           free &&
           !text.contains('@') &&
           m['reply_author'] == null &&
-          (botIntent(text) == 'greeting' ||
-              RegExp(
-                r'\b(salut|bonjour|bonsoir|coucou|cc|hello|hey)\b',
-              ).hasMatch(normalizeBotText(text))) &&
-          greeters.isNotEmpty &&
-          greeters[_stableIndex(key, greeters.length)] == id;
+          !memory.answeredMessages.contains(key) &&
+          (const {
+                'greeting',
+                'wellbeing',
+                'preference',
+                'favorite_role',
+                'opinion',
+                'game_tip',
+                'thanks',
+                'laugh',
+              }.contains(intent) ||
+              previousSpeaker != null) &&
+          responder == id;
       if (!bots.contains(author) &&
-          (tagged || greeting) &&
+          (tagged || general) &&
           (_turns['$author'] ?? 0) < (free ? 10 : 5) &&
           !text.startsWith('[[sticker:')) {
         _turns['$author'] = (_turns['$author'] ?? 0) + 1;
-        final intent = botIntent(text);
+        final repeatedHello = memory.welcomedHumans.contains('$author');
         final replyIntent =
             free &&
                 intent == 'why' &&
                 _lastIntentByAuthor['$author'] == 'insult'
             ? 'why_teasing'
+            : free &&
+                  intent == 'why' &&
+                  const {
+                    'preference',
+                    'favorite_role',
+                    'opinion',
+                    'why_preference',
+                  }.contains(_lastIntentByAuthor['$author'])
+            ? 'why_preference'
+            : free && intent == 'greeting' && repeatedHello
+            ? 'greeting_again'
             : intent;
         _lastIntentByAuthor['$author'] = intent;
+        if (free) memory.replied('$author', id, key, now);
         return say(
           '@${name(author)} ${line(replyIntent)}',
           replyTo: m['id'] as String?,
@@ -507,7 +620,8 @@ class _BotDialogueSession {
       }
       // One rotating peer reacts to addressed bot messages; stickers cannot
       // trigger another reaction.
-      if (burst < 3 &&
+      if (!free &&
+          burst < 3 &&
           bots.contains(author) &&
           text.contains('@') &&
           !text.startsWith('[[sticker:')) {
@@ -525,13 +639,35 @@ class _BotDialogueSession {
         }
       }
     }
-    if (free && burst < 3 && _announce('hello:$_night')) {
+    if (free &&
+        burst < 3 &&
+        !messages.any((m) => !bots.contains(m['author']))) {
       final humans = players
-          .where((p) => !bots.contains(p['id']) && alive.contains(p['id']))
+          .where(
+            (p) =>
+                !bots.contains(p['id']) &&
+                p['connected'] != false &&
+                alive.contains(p['id']) &&
+                !memory.welcomedHumans.contains('${p['id']}'),
+          )
           .toList();
-      if (humans.isNotEmpty) {
-        final human = humans[_stableIndex(id, humans.length)];
-        return say('@${name(human['id'])} ${line('greeting')}');
+      final greeters =
+          players
+              .where(
+                (p) =>
+                    p['is_bot'] == true &&
+                    p['connected'] != false &&
+                    alive.contains(p['id']),
+              )
+              .map((p) => '${p['id']}')
+              .toList()
+            ..sort();
+      for (final human in humans) {
+        if (greeters.isNotEmpty &&
+            greeters[_stableIndex('${human['id']}', greeters.length)] == id) {
+          memory.welcomedHumans.add('${human['id']}');
+          return say('@${name(human['id'])} ${line('greeting')}');
+        }
       }
     }
     if (burst < 3 &&

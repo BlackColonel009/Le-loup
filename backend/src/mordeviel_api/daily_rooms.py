@@ -122,9 +122,32 @@ def mark_started(engine):
 def observe(engine):
     if not engine.daily_theme:
         return
+    game = engine.snapshot.get('game', {})
+    revision = game.get('phase_revision')
+    if revision != getattr(engine, 'daily_phase_revision', None):
+        engine.daily_phase_revision = revision
+        engine.daily_phase_started = time.time()
+        engine.daily_continue_ids = set()
     if engine.snapshot.get('phase') == 'ended':
         with engine.db.db() as c:
             c.execute("UPDATE daily_room_entries SET state='completed' WHERE match_id=?", (engine.social_id,))
+
+
+def continuing_players(engine):
+    alive = set(engine.snapshot.get('game', {}).get('alive_ids', []))
+    return {p['id'] for p in engine.snapshot.get('players', [])
+            if not p.get('is_bot') and p.get('connected') and p['id'] in alive}
+
+
+def request_continue(engine, user_id, player_id, revision):
+    game = engine.snapshot.get('game', {})
+    if not engine.daily_theme or game.get('phase') != 'day' or game.get('paused') or game.get('closed'):
+        raise ValueError('Le bouton Continuer est disponible pendant le débat des salons automatiques.')
+    if type(revision) is not int or revision != game.get('phase_revision'):
+        raise ValueError('Le conseil a changé. Consulte la phase actuelle.')
+    if user_id is None or engine.accounts.get(player_id) != user_id or player_id not in continuing_players(engine):
+        raise ValueError('Seuls les joueurs humains vivants et connectés peuvent passer le débat.')
+    engine.daily_continue_ids = getattr(engine, 'daily_continue_ids', set()) | {player_id}
 
 
 def metadata(engine):
@@ -132,8 +155,24 @@ def metadata(engine):
         return None
     ready_since = getattr(engine, 'daily_ready_since', {})
     humans = [p for p in engine.snapshot.get('players', []) if not p.get('is_bot')]
+    game = engine.snapshot.get('game', {})
+    phase = engine.snapshot.get('phase', 'lobby')
+    now = time.time()
+    entered = getattr(engine, 'daily_phase_started', None) or now
+    ends = None
+    if phase == 'day':
+        ends = entered + 60
+    elif phase in {'role_reveal', 'sleep', 'dawn', 'vote_result'}:
+        ends = entered + {'role_reveal': 12, 'sleep': 3, 'dawn': 8, 'vote_result': 12}[phase]
+    elif game.get('deadline'):
+        ends = datetime.fromisoformat(game['deadline']).timestamp()
+    eligible = continuing_players(engine) if phase == 'day' else set()
+    confirmed = getattr(engine, 'daily_continue_ids', set()) & eligible
     return {'theme': engine.daily_theme, 'target': engine.daily_target,
             'starts_at': min(ready_since.values()) + 120 if ready_since else None,
+            'server_time': now, 'phase_ends_at': ends,
+            'continue_ready': len(confirmed), 'continue_total': len(eligible),
+            'continued_player_ids': sorted(confirmed),
             'humans': len(humans),
             'ready_humans': sum(bool(p.get('ready') and p.get('connected')) for p in humans),
             'daily_limit': 1, 'reset_timezone': 'Africa/Lome'}
@@ -146,6 +185,10 @@ class DailyRooms:
         self.phases = {}
         self.finished = {}
         self.retry_at = {}
+
+    async def publish(self, engine):
+        # The worker broadcasts to player sockets as well as the host channel.
+        await engine.command({'action': 'daily.state', 'state': metadata(engine)})
 
     async def create(self, theme):
         from .online import Engine
@@ -183,7 +226,7 @@ class DailyRooms:
         previous = engine.daily_ready_since
         engine.daily_ready_since = {pid: previous.get(pid, now) for pid in ready}
         if previous != engine.daily_ready_since:
-            await engine.command({'action': 'snapshot'})
+            await self.publish(engine)
         if not ready:
             return
         if len(ready) < engine.daily_target and now < min(engine.daily_ready_since.values()) + 120:
@@ -222,6 +265,8 @@ class DailyRooms:
         key = (engine.social_id, game.get('phase_revision'))
         entered = self.phases.setdefault(key, now)
         age = now - entered
+        # Keep the displayed deadline aligned with this phase's scheduler.
+        engine.daily_phase_started = entered
         if phase == 'ended':
             from .social import sync_match
             sync_match(engine.db, engine)
@@ -239,8 +284,11 @@ class DailyRooms:
             calls = room.get('game_host', {}).get('night_actions', [])
             call = next((c for c in calls if c.get('available')), None)
             action = {'action': 'night.call', 'call': call['action']} if call else {'action': 'night.finish'}
-        elif phase == 'day' and age >= 60:
-            action = {'action': 'vote.start', 'seconds': 60}
+        elif phase == 'day':
+            eligible = continuing_players(engine)
+            agreed = eligible and eligible <= getattr(engine, 'daily_continue_ids', set())
+            if age >= 60 or agreed:
+                action = {'action': 'vote.start', 'seconds': 60}
         elif phase == 'vote_result':
             sentence = game.get('sentence')
             eliminated = (game.get('vote_result') or {}).get('eliminated')
@@ -283,6 +331,8 @@ class DailyRooms:
                     await self.lobby(engine, time.time())
                 else:
                     await self.play(engine, time.time())
+                if engine and not engine.closed:
+                    await self.publish(engine)
             except (RuntimeError, OSError, ValueError, TimeoutError, HTTPException, sqlite3.Error):
                 self.retry_at[theme] = time.monotonic() + 30
                 logging.getLogger(__name__).exception('Daily MDJ failed for %s', theme)
