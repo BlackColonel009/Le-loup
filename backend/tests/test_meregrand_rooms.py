@@ -1,0 +1,539 @@
+import json
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from mordeviel_api import meregrand_rooms as rooms
+
+
+@pytest.fixture
+def client():
+    rooms._rooms.clear()
+    rooms._attempts.clear()
+    app = FastAPI()
+    app.include_router(rooms.router)
+    with TestClient(app) as c:
+        yield c
+
+
+def enter(c, observer=False):
+    host = c.post('/api/meregrand/rooms', json={'nickname': 'Logan', 'hostPlays': not observer}).json()
+    code = host['state']['Code']
+    guest = c.post(f'/api/meregrand/rooms/{code}/join', json={'nickname': 'Rubine'}).json()
+    return code, host, guest
+
+
+def headers(seat):
+    return {'Authorization': 'Bearer ' + seat['token']}
+
+
+def command(c, code, seat, cmd, value=0, data=None):
+    return c.post(f'/api/meregrand/rooms/{code}/command', headers=headers(seat), json={'command': cmd, 'value': value, 'data': data or []}).json()
+
+
+def test_host_sets_furniture_resistance_before_launch(client):
+    code, host, guest = enter(client)
+    assert host['state']['FurnitureResistance'] == guest['state']['FurnitureResistance'] == 2
+    assert command(client, code, guest, 21, 1)['Error']
+    assert command(client, code, host, 21, 4)['Error']
+    command(client, code, guest, 1, 1)
+    assert command(client, code, host, 21, 1)['FurnitureResistance'] == 1
+    assert command(client, code, host, 21, 3)['FurnitureResistance'] == 3
+    guest_state = command(client, code, guest, 0)
+    assert guest_state['FurnitureResistance'] == 3 and not guest_state['Ready']
+    command(client, code, host, 1, 1)
+    command(client, code, guest, 1, 1)
+    started = command(client, code, host, 3)
+    assert not started['Error'] and started['OwnRole'] in (1, 2)
+    rejected = command(client, code, host, 21, 2)
+    assert rejected['Error'] and rejected['FurnitureResistance'] == 3
+
+
+def test_lobby_chat_uses_authenticated_author_and_stays_in_waiting_room(client):
+    code, host, guest = enter(client)
+    endpoint = f'/api/meregrand/rooms/{code}'
+
+    def write(seat, text):
+        return client.post(endpoint + '/command', headers=headers(seat),
+                           json={'command': 17, 'text': text, 'Author': 'Imposteur'})
+
+    assert write(guest, ' ').json()['Error']
+    assert write(guest, 'é' * 121).json()['Error']
+    assert not write(guest, 'On se retrouve dans la clairière !').json()['Error']
+    assert write(guest, 'Trop vite').json()['Error']
+    assert client.get(endpoint, headers=headers(host)).json()['Chat'] == [
+        {'Id': 1, 'Author': 'Rubine', 'Text': 'On se retrouve dans la clairière !'}]
+    other_code, _other_host, other_guest = enter(client)
+    assert client.get(endpoint, headers=headers(other_guest)).status_code == 403
+    assert client.get(f'/api/meregrand/rooms/{other_code}', headers=headers(other_guest)).json()['Chat'] == []
+    assert client.post(endpoint + '/command', json={'command': 17, 'text': 'Sans jeton'}).status_code == 403
+    command(client, code, host, 1, 1)
+    command(client, code, guest, 1, 1)
+    assert command(client, code, host, 3)['Chat'] == []
+    assert write(guest, 'Salon déjà lancé').json()['Error']
+
+
+def test_match_chat_filters_night_rooms_and_allows_read_only_ghosts(client, monkeypatch):
+    code, rubine, wolf = enter(client)
+    endpoint = f'/api/meregrand/rooms/{code}'
+    room = rooms._rooms[code]
+    room['seats'][rubine['token']]['role'] = 1
+    room['seats'][wolf['token']]['role'] = 2
+    clock = [rooms.time.monotonic()]
+    monkeypatch.setattr(rooms.time, 'monotonic', lambda: clock[0])
+
+    def send(seat, channel, text):
+        return client.post(endpoint + '/command', headers=headers(seat),
+                           json={'command': 17, 'value': channel, 'text': text}).json()
+
+    room.update(phase=4, day_ends=rooms.time.time()+60)
+    assert not send(wolf, 2, 'Bonjour à tous')['Error']
+    assert client.get(endpoint, headers=headers(rubine)).json()['Chat'][0]['Text'] == 'Bonjour à tous'
+    room.update(phase=5, night_ends=rooms.time.time()+60)
+    clock[0] += 2
+    assert send(rubine, 2, 'Brouillon de jour')['Error']
+    assert send(rubine, 4, 'Mauvais camp')['Error']
+    assert not send(rubine, 3, 'Message Rubines')['Error']
+    assert not send(wolf, 4, 'Message Loups')['Error']
+    state = client.get(endpoint, headers=headers(rubine)).json()
+    assert [m['Text'] for m in state['Chat']] == ['Message Rubines'] and state['ChatAlternate'] == []
+    state = command(client, code, rubine, 18)
+    assert state['ChatReadOnly'] and [m['Text'] for m in state['ChatAlternate']] == ['Message Loups']
+    assert send(rubine, 3, 'Message fantôme')['Error']
+
+
+@pytest.mark.parametrize("verdict", ["none", "wolf", "rubine"])
+def test_council_gathers_at_well_and_resolves_strict_majority(client, monkeypatch, verdict):
+    code, rubine, wolf = enter(client)
+    endpoint = f'/api/meregrand/rooms/{code}'
+    extra, ghost = [client.post(endpoint + '/join', json={'nickname': name}).json()
+                    for name in ('Aveline', 'Fantôme')]
+    players = [rubine, wolf, extra]
+    room = rooms._rooms[code]
+    for player, role in zip(players + [ghost], [1, 2, 1, 1]):
+        room['seats'][player['token']]['role'] = role
+    clock = [rooms.time.time()]
+    monkeypatch.setattr(rooms.time, 'time', lambda: clock[0])
+    room.update(phase=5, night_ends=clock[0]+1)
+
+    def poll(player=rubine):
+        return client.get(endpoint, headers=headers(player)).json()
+
+    assert command(client, code, ghost, 18)['Eliminated']
+    clock[0] += 1
+    dawn = poll(wolf)
+    assert dawn['Phase'] == 6 and all(actor['Form'] == 0 for actor in dawn['Actors'])
+    assert command(client, code, rubine, 19)['Error']
+    clock[0] += 5
+    assert poll()['Phase'] == 7 and command(client, code, ghost, 19)['Error']
+    assert command(client, code, rubine, 19)['CouncilSeat'] == 0
+    assert command(client, code, wolf, 19)['CouncilSeat'] == 1
+    clock[0] += 25
+    debate = poll(extra)
+    assert debate['Phase'] == 8 and debate['CouncilSeat'] == 2
+    assert debate['CouncilEndsAt'] - clock[0] == 90
+    assert len(rooms._council_places) == 20
+    coords = [(actor['X'], actor['Y'], actor['Z']) for actor in debate['Actors']]
+    assert len(set(coords)) == 3 and all(260 < z < 286 for _, _, z in coords)
+    assert poll(ghost)['ChatReadOnly']
+    assert command(client, code, rubine, 20, 1)['Error']
+    clock[0] += 90
+    ballot = poll()
+    assert ballot['Phase'] == 9 and len(ballot['Candidates']) == 3
+    assert command(client, code, ghost, 20, 1)['Error']
+    target = 1 if verdict == 'wolf' else 0
+    assert command(client, code, ghost, 17, 2)['Error']
+    assert command(client, code, rubine, 20, target)['OwnVote'] == target
+    assert command(client, code, wolf, 20, -1)['OwnVote'] == -1
+    if verdict != 'none':
+        assert command(client, code, extra, 20, target)['OwnVote'] == target
+    clock[0] += room['council']
+    result = poll()
+    if verdict == 'none':
+        assert result['Phase'] == 4 and len(result['Actors']) == 3
+    else:
+        assert result['Phase'] == 10 and result['Condemned'] == ballot['Candidates'][target]
+        assert result['CondemnedWolf'] == (verdict == 'wolf')
+        assert poll(players[target])['Eliminated']
+        assert result['CouncilEndsAt'] - clock[0] == 42
+        clock[0] += rooms.COUNCIL_VERDICT_SECONDS
+        end = poll()
+        assert end['Phase'] == (11 if verdict == 'wolf' else 4)
+        assert end['Winner'] == (1 if verdict == 'wolf' else 0)
+    if verdict != 'wolf':
+        assert poll()['DayEndsAt'] - clock[0] == room['day']
+
+
+def test_rubine_alert_filters_role_range_and_cooldown(client, monkeypatch):
+    code, sender, nearby = enter(client)
+    others = [client.post(f'/api/meregrand/rooms/{code}/join', json={'nickname': name}).json()
+              for name in ('Lointaine', 'Loup')]
+    receiver, wolf = others
+    room = rooms._rooms[code]
+    now = rooms.time.time()
+    clock = [now]
+    monkeypatch.setattr(rooms.time, 'time', lambda: clock[0])
+    room.update(phase=4, day_ends=now + 120)
+    for name, role, distance in [('Logan', 1, 0), ('Rubine', 1, 50),
+                                 ('Lointaine', 1, 50.1), ('Loup', 2, 1)]:
+        player = next(p for p in room['seats'].values() if p['Name'] == name)
+        player.update(role=role, position=[distance, 0., 0.])
+
+    def received(seat):
+        state = client.get(f'/api/meregrand/rooms/{code}', headers=headers(seat)).json()
+        return next(actor for actor in state['Actors'] if actor['Name'] == 'Logan')
+
+    assert not command(client, code, sender, 14)['Error']
+    assert received(nearby)['AlertAt'] == now
+    assert 'AlertAt' not in received(receiver)
+    assert 'AlertAt' not in received(wolf)
+    assert command(client, code, wolf, 14)['Error']
+    clock[0] += 14
+    assert 'AlertAt' not in received(nearby)
+    assert command(client, code, sender, 14)['Error']
+    clock[0] += 1
+    assert not command(client, code, sender, 14)['Error']
+    assert received(nearby)['AlertAt'] == now + 15
+
+
+def test_launch_requires_readiness_and_returns_only_own_role(client):
+    code, host, guest = enter(client)
+    assert command(client, code, host, 3)['Phase'] == 0
+    command(client, code, host, 1, 1)
+    assert command(client, code, host, 3)['Error']
+    command(client, code, guest, 1, 1)
+    a = command(client, code, host, 3)
+    response = client.get(f'/api/meregrand/rooms/{code}', headers=headers(guest))
+    assert response.headers['cache-control'] == 'no-store'
+    b = response.json()
+    assert a['Phase'] == b['Phase'] == 2
+    assert sorted([a['OwnRole'], b['OwnRole']]) == [1, 2]
+    assert all(set(p) == {'Name', 'IsHost', 'Observer', 'Ready', 'HasStart'} for p in a['Seats'])
+    assert 'token' not in json.dumps(a) and guest['token'] not in json.dumps(a)
+    assert command(client, code, host, 3)['Error']  # cannot reroll identities
+
+
+def test_host_only_settings_bounds_and_new_confirmation(client):
+    code, host, guest = enter(client)
+    assert (host['state']['DaySeconds'], host['state']['NightSeconds']) == (300, 210)
+    assert guest['state']['NightSeconds'] == 210
+    assert command(client, code, guest, 6, 600)['Error']
+    assert command(client, code, guest, 7, 180)['Error']
+    assert command(client, code, host, 6, 0)['Error']
+    command(client, code, guest, 1, 1)
+    changed = command(client, code, host, 6, 600)
+    assert changed['DaySeconds'] == 600 and changed['NightSeconds'] == 210 and changed['CouncilSeconds'] == 120
+    assert not any(p['Ready'] for p in changed['Seats'])
+    assert command(client, code, host, 7, 180)['NightSeconds'] == 180
+    assert command(client, code, guest, 3)['Phase'] == 0
+    command(client, code, host, 2, 2)
+    command(client, code, host, 1, 1)
+    command(client, code, guest, 1, 1)
+    assert command(client, code, host, 3)['Error']  # must retain one village player
+
+
+def test_join_validation_and_private_sessions(client):
+    code, _host, _guest = enter(client)
+    assert client.post(f'/api/meregrand/rooms/{code}/join', json={'nickname': 'rubine'}).status_code == 409
+    assert client.get(f'/api/meregrand/rooms/{code}').status_code == 403
+    assert client.get(f'/api/meregrand/rooms/{code}', headers={'Authorization': 'Bearer fake'}).status_code == 403
+    assert client.post('/api/meregrand/rooms/invalid/join', json={'nickname': 'Autre'}).status_code == 404
+
+
+def test_departure_invalidates_roles_and_host_closes_room(client):
+    code, host, guest = enter(client)
+    command(client, code, host, 1, 1)
+    command(client, code, guest, 1, 1)
+    command(client, code, host, 3)
+    assert client.delete(f'/api/meregrand/rooms/{code}', headers=headers(guest)).status_code == 200
+    state = client.get(f'/api/meregrand/rooms/{code}', headers=headers(host)).json()
+    assert state['Phase'] == 0 and state['OwnRole'] == 0 and not state['Ready']
+    client.delete(f'/api/meregrand/rooms/{code}', headers=headers(host))
+    assert client.get(f'/api/meregrand/rooms/{code}', headers=headers(host)).status_code == 403
+
+
+def test_expired_guest_and_observer_host(client):
+    code, host, guest = enter(client, observer=True)
+    assert host['state']['Observer'] and host['state']['OwnRole'] == 0
+    assert command(client, code, host, 1, 1)['Error']
+    third = client.post(f'/api/meregrand/rooms/{code}/join', json={'nickname': 'Loup'}).json()
+    command(client, code, guest, 1, 1)
+    command(client, code, third, 1, 1)
+    assert command(client, code, host, 3)['Phase'] == 2
+    rooms._rooms[code]['seats'][guest['token']]['seen'] -= 21
+    state = client.get(f'/api/meregrand/rooms/{code}', headers=headers(host)).json()
+    assert state['Phase'] == 0 and len(state['Seats']) == 2
+
+
+def test_rate_limit(client):
+    for _ in range(20):
+        assert client.post('/api/meregrand/rooms/invalid/join', json={'nickname': 'Rubine'}).status_code == 404
+    assert client.post('/api/meregrand/rooms/invalid/join', json={'nickname': 'Rubine'}).status_code == 429
+
+
+def test_departure_selection_after_roles_is_private_and_does_not_reroll(client):
+    code, host, guest = enter(client)
+    assert command(client, code, host, 4, 0)['Error']
+    command(client, code, host, 1, 1)
+    command(client, code, guest, 1, 1)
+    launched = command(client, code, host, 3)
+    role = launched['OwnRole']
+    assert command(client, code, host, 4, -1)['Error']
+    assert command(client, code, host, 4, 3)['Error']
+    state = command(client, code, host, 4, 2)
+    assert not state['Error'] and state['OwnStart'] == 2 and state['OwnRole'] == role
+    other = command(client, code, guest, 4, 2)
+    assert other['OwnStart'] == 2 and all(p['HasStart'] for p in other['Seats'])
+    assert all('start' not in p and 'role' not in p for p in other['Seats'])
+    assert command(client, code, host, 4, 0)['OwnStart'] == 0
+    client.delete(f'/api/meregrand/rooms/{code}', headers=headers(guest))
+    reset = client.get(f'/api/meregrand/rooms/{code}', headers=headers(host)).json()
+    assert reset['OwnStart'] == -1 and not reset['Seats'][0]['HasStart']
+
+
+def test_observer_cannot_choose_departure(client):
+    code, host, guest = enter(client, observer=True)
+    third = client.post(f'/api/meregrand/rooms/{code}/join', json={'nickname': 'Troisieme'}).json()
+    command(client, code, guest, 1, 1)
+    command(client, code, third, 1, 1)
+    command(client, code, host, 3)
+    assert command(client, code, host, 4, 0)['Error']
+
+
+def test_first_day_waits_for_every_loaded_player_and_shares_clock(client):
+    code, host, guest = enter(client)
+    command(client, code, host, 6, 60)
+    command(client, code, host, 1, 1)
+    command(client, code, guest, 1, 1)
+    launched = command(client, code, host, 3)
+    role = launched['OwnRole']
+    starts = [10., 0., 20., 30., 0., 40., 50., 0., 60.]
+    assert command(client, code, guest, 9, data=starts)['Error']
+    assert command(client, code, host, 9, data=[0.])['Error']
+    assert not command(client, code, host, 9, data=starts)['Error']
+    command(client, code, host, 4, 0)
+    assert command(client, code, host, 10)['Error']
+    assert command(client, code, guest, 4, 2)['Phase'] == 3
+    assert command(client, code, host, 10)['Phase'] == 3
+    assert command(client, code, host, 11, data=[10., 0., 20., 0., 0.])['Error']
+    begin = command(client, code, guest, 10)
+    assert begin['Phase'] == 4 and 59 < begin['DayEndsAt'] - begin['ServerTime'] <= 60
+    own = client.get(f'/api/meregrand/rooms/{code}', headers=headers(host)).json()
+    assert own['DayEndsAt'] == begin['DayEndsAt'] and own['OwnRole'] == role
+    assert own['OwnName'] == 'Logan' and len(own['Actors']) == 2
+    assert all('role' not in actor and 'Role' not in actor for actor in own['Actors'])
+    assert own['Actors'][0]['X'] == 10 and own['Actors'][1]['Z'] == 60
+    assert command(client, code, host, 4, 1)['Error']
+    assert command(client, code, host, 11, data=[1000., 0., 1000., 0., 1.])['Error']
+    moved = command(client, code, host, 11, data=[10.1, 0., 20., 45., 1.])
+    assert not moved['Error'] and moved['Actors'][0]['X'] == 10.1
+    observed = client.get(f'/api/meregrand/rooms/{code}', headers=headers(guest)).json()
+    assert observed['Actors'][0]['X'] == 10.1 and observed['Actors'][1]['X'] == 50
+    assert command(client, code, host, 10)['Error']
+    assert command(client, code, host, 9, data=starts)['Error']
+
+
+def account_session(client, tmp_path, nickname='CompteOfficiel'):
+    import hashlib
+    import time
+    from mordeviel_api import community
+    db = community.Store(tmp_path / 'accounts.sqlite3')
+    client.app.state.community = db
+    token = 'account-session-for-test'
+    with db.db() as c:
+        c.execute('INSERT INTO users(nickname,name_key,salt,password) VALUES(?,?,?,?)', (nickname, nickname.casefold(), 'unused', 'unused'))
+        uid = c.execute('SELECT id FROM users WHERE nickname=?', (nickname,)).fetchone()['id']
+        c.execute('INSERT INTO sessions VALUES(?,?,?)', (hashlib.sha256(token.encode()).hexdigest(), uid, time.time() + 60))
+    return db, {'Authorization': 'Bearer ' + token}
+
+
+def test_account_gate_rejects_guests_and_uses_database_nickname(client, tmp_path, monkeypatch):
+    db, auth = account_session(client, tmp_path)
+    monkeypatch.setenv('MORDEVIEL_MEREGRAND_REQUIRE_ACCOUNT', '1')
+    assert client.get('/api/meregrand/rooms/access').status_code == 401
+    assert client.post('/api/meregrand/rooms', json={'nickname': 'FauxCompte'}).status_code == 401
+    access = client.get('/api/meregrand/rooms/access', headers=auth).json()
+    assert access == {'AccountRequired': True, 'Authenticated': True, 'Nickname': 'CompteOfficiel'}
+    room = client.post('/api/meregrand/rooms', headers=auth, json={'nickname': 'PseudoUsurpe'}).json()
+    assert room['state']['OwnName'] == 'CompteOfficiel'
+    assert all(p['Name'] == 'CompteOfficiel' for p in room['state']['Seats'])
+    code = room['state']['Code']
+    assert client.post(f'/api/meregrand/rooms/{code}/join', json={'nickname': 'Autre'}).status_code == 401
+    assert client.post(f'/api/meregrand/rooms/{code}/join', headers=auth, json={}).status_code == 409
+    assert 'account-session-for-test' not in json.dumps(room)
+
+
+def test_account_ticket_is_short_lived_room_scoped_and_single_use(client, tmp_path):
+    import hashlib
+    import time
+    db, auth = account_session(client, tmp_path)
+    def ticket():
+        return client.post('/api/meregrand/rooms/access/ticket', headers=auth, json={'code': '123456'}).json()['Ticket']
+    first = ticket()
+    assert client.post('/api/meregrand/rooms/access/verify', json={'code': '654321', 'ticket': first}).status_code == 401
+    second = ticket()
+    verified = client.post('/api/meregrand/rooms/access/verify', json={'code': '123456', 'ticket': second})
+    assert verified.json() == {'Nickname': 'CompteOfficiel'}
+    assert client.post('/api/meregrand/rooms/access/verify', json={'code': '123456', 'ticket': second}).status_code == 401
+    expired = ticket()
+    key = hashlib.sha256(expired.encode()).hexdigest()
+    uid, _, code = rooms._tickets[key]
+    rooms._tickets[key] = uid, time.monotonic() - 1, code
+    assert client.post('/api/meregrand/rooms/access/verify', json={'code': '123456', 'ticket': expired}).status_code == 401
+    banned = ticket()
+    with db.db() as c:
+        c.execute('UPDATE users SET banned=1')
+    assert client.post('/api/meregrand/rooms/access/verify', json={'code': '123456', 'ticket': banned}).status_code == 403
+
+
+def test_invalid_account_never_falls_back_to_guest_even_in_free_mode(client, tmp_path):
+    db, auth = account_session(client, tmp_path)
+    assert client.get('/api/meregrand/rooms/access').json()['Authenticated'] is False
+    assert client.get('/api/meregrand/rooms/access', headers={'Authorization': 'Bearer invalid'}).status_code == 401
+    with db.db() as c:
+        c.execute('DELETE FROM sessions')
+    assert client.post('/api/meregrand/rooms', headers=auth, json={'nickname': 'GuestFallback'}).status_code == 401
+
+
+def test_night_uses_one_server_deadline_and_reveals_only_current_forms(client, monkeypatch):
+    import time
+    now = time.time()
+    clock = [now]
+    monkeypatch.setattr(rooms.time, 'time', lambda: clock[0])
+    code, host, guest = enter(client)
+    command(client, code, host, 6, 40)
+    command(client, code, host, 7, 20)
+    command(client, code, host, 1, 1)
+    command(client, code, guest, 1, 1)
+    command(client, code, host, 3)
+    command(client, code, host, 9, data=[10., 0., 20., 30., 0., 40., 50., 0., 60.])
+    command(client, code, host, 4, 0)
+    command(client, code, guest, 4, 1)
+    command(client, code, host, 10)
+    day = command(client, code, guest, 10)
+    end = day['DayEndsAt']
+    before = client.get(f'/api/meregrand/rooms/{code}', headers=headers(host)).json()
+    roles = {before['OwnName']: before['OwnRole'], day['OwnName']: day['OwnRole']}
+    assert all(p['Form'] == 0 for p in day['Actors'])
+    clock[0] = end - 30
+    warning = client.get(f'/api/meregrand/rooms/{code}', headers=headers(host)).json()
+    assert warning['Phase'] == 4 and warning['DayEndsAt'] - warning['ServerTime'] == 30
+    assert all(p['Form'] == 0 for p in warning['Actors'])
+    assert warning['RoomNotice'] == ''  # warning is private UI, never a room announcement
+    clock[0] = end
+    a = client.get(f'/api/meregrand/rooms/{code}', headers=headers(host)).json()
+    b = client.get(f'/api/meregrand/rooms/{code}', headers=headers(guest)).json()
+    assert a['Phase'] == b['Phase'] == 5
+    assert a['NightEndsAt'] == b['NightEndsAt'] == end + 20
+    assert a['OwnRole'] == roles[a['OwnName']] and b['OwnRole'] == roles[b['OwnName']]
+    assert all(p['Form'] == (1 if roles[p['Name']] == 2 else 0) for p in a['Actors'])
+    moved = command(client, code, host, 11, data=[10.1, 0., 20., 30., 1.])
+    assert not moved['Error'] and moved['Phase'] == 5
+    clock[0] = end + 5
+    again = client.get(f'/api/meregrand/rooms/{code}', headers=headers(host)).json()
+    assert again['NightEndsAt'] == end + 20
+    assert command(client, code, host, 10)['Error']  # cannot restart the round clock
+    clock[0] = end + 20
+    morning = client.get(f'/api/meregrand/rooms/{code}', headers=headers(host)).json()
+    assert morning['Phase'] == 6
+    assert morning['CouncilEndsAt'] == end + 25
+    assert all(actor['Form'] == 0 for actor in morning['Actors'])
+
+
+def test_lantern_state_is_shared_until_daytime_repair(client):
+    code, wolf, rubine = enter(client)
+    room = rooms._rooms[code]
+    next(p for p in room['seats'].values() if p['Name'] == 'Logan')['role'] = 2
+    next(p for p in room['seats'].values() if p['Name'] == 'Rubine')['role'] = 1
+    now = rooms.time.time()
+    room.update(phase=5, night_ends=now + 60)
+    assert command(client, code, rubine, 15, 4)['Error']
+    assert command(client, code, wolf, 15, 44)['Error']
+    assert command(client, code, wolf, 15, 4)['BrokenLanterns'] == 16
+    assert command(client, code, rubine, 0)['BrokenLanterns'] == 16
+    assert command(client, code, rubine, 16, 4)['Error']
+    room.update(phase=4, day_ends=now + 60)
+    assert command(client, code, rubine, 16, 4)['BrokenLanterns'] == 0
+    assert command(client, code, wolf, 0)['BrokenLanterns'] == 0
+
+
+def test_house_passages_require_the_real_source_and_never_accept_client_coordinates(client):
+    import json
+    from pathlib import Path
+    routes = json.loads(Path(rooms.__file__).with_name('meregrand_house_routes.json').read_text())['routes']
+    entrance = next(r for r in routes if r['level'] == 0 and r['source'][0] < 300)
+    code, host, guest = enter(client)
+    command(client, code, host, 1, 1)
+    command(client, code, guest, 1, 1)
+    command(client, code, host, 3)
+    command(client, code, host, 9, data=entrance['source'] + [10., 0., 20., 30., 0., 40.])
+    command(client, code, host, 4, 0)
+    command(client, code, guest, 4, 1)
+    command(client, code, host, 10)
+    command(client, code, guest, 10)
+    assert command(client, code, guest, 12, entrance['id'])['Error'] == 'Passage refusé.'
+    assert command(client, code, host, 12, entrance['id'], data=[0, 0, 0])['Error'] == 'Passage refusé.'
+    arrived = command(client, code, host, 12, entrance['id'])
+    assert not arrived['Error']
+    actor = next(a for a in arrived['Actors'] if a['Name'] == arrived['OwnName'])
+    assert [actor[k] for k in ('X', 'Y', 'Z')] == entrance['target']
+    assert command(client, code, host, 12, entrance['id'])['Error'] == 'Passage refusé.'
+    assert command(client, code, host, 12, 9999)['Error'] == 'Passage refusé.'
+
+
+def test_red_moon_and_pack_howl_are_scoped_to_the_match(client, monkeypatch):
+    code, rubine, wolf = enter(client)
+    other_code, other_host, _ = enter(client)
+    room = rooms._rooms[code]
+    clock = [rooms.time.time()]
+    monkeypatch.setattr(rooms.time, 'time', lambda: clock[0])
+    room.update(phase=5, night_ends=clock[0] + 65)
+    room['seats'][rubine['token']]['role'] = 1
+    room['seats'][wolf['token']].update(role=2, position=[2., 0., 4.], motion_at=rooms.time.monotonic())
+
+    assert command(client, code, wolf, 22)['Error']
+    assert not command(client, code, wolf, 13)['Error']
+    assert command(client, code, rubine, 0)['RedMoonAuthor'] == 'Rubine'
+    assert command(client, code, rubine, 22)['Error']
+    movement = command(client, code, wolf, 11, data=[2., 0., 4., 90., 1., 2])
+    assert next(actor for actor in movement['Actors'] if actor['Name'] == 'Rubine')['StepSurface'] == 2
+
+    sent = command(client, code, wolf, 22)
+    received = command(client, code, rubine, 0)
+    assert not sent['Error']
+    assert received['PackHowlAuthor'] == 'Rubine'
+    assert received['PackHowlAt'] == sent['PackHowlAt']
+    assert [received[key] for key in ('PackHowlX', 'PackHowlY', 'PackHowlZ')] == [2., 0., 4.]
+    assert not command(client, other_code, other_host, 0)['PackHowlAuthor']
+    assert command(client, code, wolf, 22)['Error']
+    clock[0] += 30
+    assert not command(client, code, wolf, 22)['Error']
+    room.update(phase=4, day_ends=clock[0] + 300)
+    daylight = command(client, code, rubine, 0)
+    assert not daylight['RedMoonAuthor'] and not daylight['PackHowlAuthor']
+
+
+def test_quick_messages_cross_camps_only_within_five_metres(client, monkeypatch):
+    code, rubine, wolf = enter(client)
+    distant = client.post(f'/api/meregrand/rooms/{code}/join', json={'nickname': 'Ailleurs'}).json()
+    room = rooms._rooms[code]
+    clock = [rooms.time.time()]
+    monkeypatch.setattr(rooms.time, 'time', lambda: clock[0])
+    room.update(phase=5, night_ends=clock[0] + 120)
+    room['seats'][rubine['token']].update(role=1, position=[0., 0., 5.])
+    room['seats'][wolf['token']].update(role=2, position=[0., 0., 0.])
+    room['seats'][distant['token']].update(role=1, position=[0., 0., 5.01])
+
+    def sender(state):
+        return next(actor for actor in state['Actors'] if actor['Name'] == 'Rubine')
+
+    assert command(client, code, wolf, 23, 6)['Error']
+    assert sender(command(client, code, wolf, 23, 5))['QuickIndex'] == 12
+    assert sender(command(client, code, rubine, 0))['QuickIndex'] == 12
+    assert 'QuickAt' not in sender(command(client, code, distant, 0))
+    assert command(client, code, wolf, 23, 2)['Error']
+    clock[0] += 3
+    assert 'QuickAt' not in sender(command(client, code, rubine, 0))
+    room.update(phase=4, day_ends=clock[0] + 120)
+    assert sender(command(client, code, wolf, 23, 6))['QuickIndex'] == 6

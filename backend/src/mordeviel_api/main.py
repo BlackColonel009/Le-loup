@@ -29,6 +29,7 @@ from .content_packs import initialize as initialize_content
 from .content_packs import router as content_router
 from .gallery import initialize as initialize_gallery
 from .gallery import router as gallery_router
+from .meregrand_rooms import router as meregrand_router
 from .online import Rooms, router
 from .profile import router as profile_router
 from .shop import router as shop_router
@@ -92,6 +93,7 @@ async def lifespan(app):
 
 app = FastAPI(title="Mordeviel API", version="0.2.0", lifespan=lifespan)
 app.include_router(router)
+app.include_router(meregrand_router)
 app.include_router(voice_router)
 app.include_router(community_router)
 app.include_router(community_mail.router)

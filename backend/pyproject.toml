@@ -16,7 +16,7 @@ dev = ["pytest>=8,<10", "httpx>=0.27,<1", "ruff>=0.9,<1"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-mordeviel_api = ["web/*.html", "web/assets/*"]
+mordeviel_api = ["web/*.html", "web/assets/*", "meregrand_house_routes.json", "meregrand_council_seats.json"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
