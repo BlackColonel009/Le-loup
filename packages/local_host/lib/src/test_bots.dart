@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 import 'client.dart';
 import 'server.dart';
 import 'bot_dialogue.dart';
+import 'bot_language_model.dart';
 
 /// Makes decisions from a player's public and private views only.
 /// Never accepts a host snapshot, assignments, or another player's private view.
@@ -179,6 +181,7 @@ class TestBotTable {
   final LocalHost host;
   final bool practice;
   final dialogueMemory = BotDialogueMemory();
+  final BotLanguageModel? languageModel = BotLanguageModel.fromEnvironment();
   final _bots = <_TestBot>[];
   bool _disposed = false;
   int _sequence = 0;
@@ -239,6 +242,7 @@ class TestBotTable {
     _disposed = true;
     await Future.wait(_bots.map((bot) => bot.dispose()));
     _bots.clear();
+    languageModel?.close();
   }
 }
 
@@ -337,12 +341,7 @@ class _TestBot {
       );
       if (message != null) {
         _lastChat = DateTime.now();
-        client.gameAction(
-          'day.chat',
-          message['phase_revision'] as int,
-          text: message['text'] as String,
-          replyTo: message['reply_to'] as String?,
-        );
+        unawaited(_sendConversation(message));
       }
     }
     if (move == null) return;
@@ -362,6 +361,100 @@ class _TestBot {
       save: move['save'] as bool?,
       kill: move['kill'] as String?,
       text: move['text'] as String?,
+    );
+  }
+
+  Future<void> _sendConversation(Map<String, dynamic> message) async {
+    final replyTo = message['reply_to'] as String?;
+    if (replyTo != null && !table.dialogueMemory.claimReply(replyTo)) return;
+    final startingEpoch = _game['chat_epoch'] ?? _game['night'];
+    var text = message['text'] as String;
+    final model = table.languageModel;
+    final players = (_game['players'] as List? ?? []).whereType<Map>().toList();
+    final sourceMessages = (_game['day_messages'] as List? ?? [])
+        .whereType<Map>()
+        .toList();
+    final sourceIndex = replyTo == null
+        ? -1
+        : sourceMessages.indexWhere((item) => item['id'] == replyTo);
+    final targetId = sourceIndex >= 0
+        ? sourceMessages[sourceIndex]['author']
+        : message['ai_target'];
+    if (model != null && targetId != null) {
+      final author = players
+          .where((player) => player['id'] == targetId)
+          .firstOrNull;
+      if (author != null && author['is_bot'] != true) {
+        final contextEnd = sourceIndex >= 0
+            ? sourceIndex + 1
+            : sourceMessages.length;
+        final start = max(0, contextEnd - 5);
+        final recent = <Map<String, String>>[];
+        for (final item
+            in sourceMessages.skip(start).take(contextEnd - start)) {
+          final speaker = players
+              .where((player) => player['id'] == item['author'])
+              .firstOrNull;
+          final body = item['text'];
+          if (speaker == null ||
+              body is! String ||
+              body.startsWith('[[sticker:')) {
+            continue;
+          }
+          recent.add({
+            'pseudo': '${speaker['nickname'] ?? 'Villageois'}',
+            'message': body.length > 220 ? body.substring(0, 220) : body,
+          });
+        }
+        final String targetMessage;
+        if (sourceIndex >= 0) {
+          final source = sourceMessages[sourceIndex];
+          final quoted = source['reply_text'];
+          targetMessage = jsonEncode({
+            'texte': source['text'] ?? '',
+            if (quoted is String) 'message_cite': quoted,
+          });
+        } else {
+          targetMessage =
+              'Tu engages la conversation avec ce joueur. Pose-lui une question naturelle sur la partie ou sur les pistes publiques du village.';
+        }
+        const temperaments = {
+          'prudent': 'prudent et attentif, tu écoutes avant de conclure',
+          'theatrical':
+              'théâtral et mystérieux, tu aimes les images de la nuit',
+          'playful': 'joueur et taquin, avec une pointe d’humour bienveillant',
+          'direct': 'franc et concis, tu vas droit à la question',
+        };
+        final reply = await model.phraseReply(
+          persona: persona.name,
+          gender: persona.feminine ? 'féminin' : 'masculin',
+          temperament: temperaments[persona.temperament.name]!,
+          mode: message['ai_mode'] == 'ask'
+              ? 'Tu prends l’initiative : adresse-toi à ce joueur et pose une seule question ouverte, en lien avec la discussion.'
+              : 'Tu réponds au joueur. Réponds d’abord à sa question ou à son propos avant de relancer éventuellement.',
+          channel: _game['chat_context'] == 'free' ? 'libre' : 'du conseil',
+          phase: '${_game['phase'] ?? 'jour'}',
+          targetName: '${author['nickname'] ?? 'Villageois'}',
+          targetMessage: targetMessage,
+          recentMessages: recent,
+        );
+        if (reply != null) text = '@${author['nickname']} $reply';
+      }
+    }
+    if (_disposed ||
+        !connected ||
+        _game['phase'] == 'ended' ||
+        _game['chat_open'] != true ||
+        _own['alive'] != true ||
+        _own['phase_revision'] != message['phase_revision'] ||
+        (_game['chat_epoch'] ?? _game['night']) != startingEpoch) {
+      return;
+    }
+    client.gameAction(
+      'day.chat',
+      message['phase_revision'] as int,
+      text: text,
+      replyTo: replyTo,
     );
   }
 

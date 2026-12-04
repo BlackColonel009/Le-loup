@@ -939,7 +939,8 @@ def sync_match(db, engine):
                     int(any(e.get("cause") == "vote" for e in deaths)),
                 ),
             )
-        challenges.record_match(c, engine, valid_accounts, practice)
+        challenges.record_match(c, engine, valid_accounts, practice,
+                                host_id=engine.owner_id if owner and owner['optout'] == engine.owner_stamp else None)
         from . import coins
         coins.record_match(c, engine, valid_accounts, practice,
                            host_id=engine.owner_id if owner and owner['optout'] == engine.owner_stamp else None)

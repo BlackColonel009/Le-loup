@@ -98,19 +98,30 @@ def test_end_records_every_player_including_dead_once_and_receipts_are_private(a
         assert data['regular']['progress'] == 1
         result = api.get('/challenges/matches/'+engine.social_id, headers=user[1]).json()
         assert result['eligible'] and any(c['id'] == 'first-win' and c['newly_completed'] for c in result['changes'])
-    assert api.get('/challenges/matches/'+engine.social_id, headers=host[1]).status_code == 404
-    assert entries(api, host)['regular']['progress'] == 0
+    host_result = api.get('/challenges/matches/'+engine.social_id, headers=host[1]).json()
+    assert host_result['eligible'] and 'MDJ' in host_result['reason']
+    host_data = entries(api, host)
+    assert host_data['regular']['progress'] == 1
+    assert host_data['first-win']['progress'] == host_data['faces']['progress'] == 0
     assert api.post('/challenges/progress', headers=a[1], json={'wins': 99}).status_code in {404, 405}
 
 
-def test_practice_does_not_advance_rewarded_challenges(api):
+def test_bot_match_advances_only_participation_challenges(api):
     host, user = account(api, 'Hote'), account(api, 'Testeur')
     engine = finished(api, host, [user], bots=True)
     data = entries(api, user)
-    assert data['regular']['progress'] == data['first-win']['progress'] == 0
+    assert data['first-night']['progress'] == data['regular']['progress'] == 1
+    assert data['universes']['progress'] == data['rendezvous']['progress'] == 1
+    assert data['first-win']['progress'] == data['faces']['progress'] == 0
     response = api.get('/challenges/matches/'+engine.social_id, headers=user[1]).json()
-    assert response['eligible'] is False and response['changes'] == []
-    assert 'entraînement' in response['reason']
+    assert response['eligible'] is True
+    assert {item['id'] for item in response['changes']} >= {'first-night', 'regular', 'universes', 'rendezvous'}
+    assert 'participation' in response['reason']
+    host_data = entries(api, host)
+    assert host_data['first-night']['progress'] == host_data['regular']['progress'] == 1
+    assert host_data['first-win']['progress'] == host_data['faces']['progress'] == 0
+    host_result = api.get('/challenges/matches/'+engine.social_id, headers=host[1]).json()
+    assert host_result['eligible'] is True and 'MDJ' in host_result['reason']
 
 
 def test_partial_progress_different_matches_days_themes_and_choice(api):

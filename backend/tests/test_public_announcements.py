@@ -85,6 +85,10 @@ def test_vitrine_reads_same_visible_announcements_as_game(tmp_path, monkeypatch)
         assert all(item["kind"] == "announcement" for item in announcements)
         home = api.get("/")
         assert 'id="annonces"' in home.text and 'id="announcements-list"' in home.text
+        assert 'id="faq"' in home.text and 'id="faq-list"' in home.text
+        faq = api.get('/community/info').json()['faq']
+        assert any(item['title'] == 'Les parties avec bots font-elles progresser les défis ?' for item in faq)
+        assert any(item['title'] == 'Le MDJ progresse-t-il dans les défis ?' for item in faq)
         api.put(
             f"/community/admin/content/{content_id}",
             headers=headers,

@@ -104,3 +104,24 @@ if ($('#announcements-list')) {
   $('#announcements-more').addEventListener('click', () => {announcementsLimit += 3; renderAnnouncements();});
   setInterval(() => {if (!document.hidden) loadAnnouncements({quiet:true});}, 60000);
 }
+
+async function loadFaq() {
+  const list = $('#faq-list'); if (!list) return;
+  try {
+    const response = await fetch('/community/info', {cache:'no-store', signal:AbortSignal.timeout(15000)});
+    if (!response.ok) throw Error('FAQ unavailable');
+    const data = await response.json();
+    const items = Array.isArray(data.faq) ? data.faq.filter(item => item.kind === 'faq' && typeof item.title === 'string' && typeof item.body === 'string') : [];
+    list.replaceChildren();
+    if (!items.length) { const p=document.createElement('p'); p.textContent='La FAQ sera bientôt disponible.'; list.append(p); }
+    for (const item of items) {
+      const details=document.createElement('details'); details.className='faq-item';
+      const summary=document.createElement('summary'); summary.textContent=item.title;
+      const answer=document.createElement('p'); answer.textContent=item.body;
+      details.append(summary,answer); list.append(details);
+    }
+  } catch {
+    list.replaceChildren(); const p=document.createElement('p'); p.textContent='La FAQ est momentanément indisponible. Réessayez dans quelques instants.'; list.append(p);
+  } finally { list.setAttribute('aria-busy','false'); }
+}
+if ($('#faq-list')) loadFaq();

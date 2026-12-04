@@ -11,6 +11,7 @@ import 'social/online_hub.dart';
 import 'social/admin_bot_launcher.dart';
 import 'store/collector_welcome.dart';
 import 'events/mere_grand_screen.dart';
+import 'events/mere_grand_access.dart';
 import 'events/mere_grand_teaser_button.dart';
 import 'coins/creator_gift.dart';
 import 'services/immersion_preferences.dart';
@@ -307,12 +308,27 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       const SizedBox(height: 12),
                       MereGrandTeaserButton(
                         onPressed: () async {
+                          try {
+                            await MereGrandAccess.prepare();
+                          } catch (_) {
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Connecte-toi à ton compte dans Mordeviel pour ouvrir ce jeu.',
+                                ),
+                              ),
+                            );
+                            return;
+                          }
+                          if (!context.mounted) return;
                           ClassicAudio.instance.silence();
                           await Navigator.of(context).push(
                             MaterialPageRoute<void>(
                               builder: (_) => const MereGrandPosterScreen(),
                             ),
                           );
+                          MereGrandAccess.clear();
                           if (mounted) ClassicAudio.instance.welcome();
                         },
                       ),

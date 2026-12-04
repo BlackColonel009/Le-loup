@@ -158,6 +158,27 @@ class Store:
                     "Non. Classique, Intense et Horreur utilisent les mêmes rôles et règles. Seul leur habillage change.",
                 ),
             )
+            # Add gameplay FAQs to existing installations without replacing
+            # questions or answers written by an administrator.
+            gameplay_faq = [
+                ("Que signifie le thème d’une partie ?", "Le thème règle l’ambiance visuelle et sonore. Les cartes peuvent aussi avoir des variantes de pouvoirs selon leur édition. Vérifie les règles de chaque rôle dans le Codex avant la partie."),
+                ("Comment rejoindre une partie en ligne ?", "Choisis Jouer en ligne et saisis le code à six chiffres du salon. Une connexion Internet est nécessaire. Pour un salon MDJ, consulte les places et le compte à rebours affichés avant de te préparer."),
+                ("Puis-je jouer quand il manque des joueurs ?", "Les salons MDJ quotidiens peuvent compléter la partie avec des bots après le délai affiché, même si un seul joueur humain est prêt. Les bots suivent les règles du salon et ne remplacent pas les joueurs humains dans les défis de rôle."),
+                ("Les parties avec bots font-elles progresser les défis ?", "Oui. Une partie en ligne terminée avec des bots compte pour les défis de participation : parties terminées, jours joués et univers. Les défis de rôle, d’action, d’amis, d’événement et de victoire demandent une partie sans bots."),
+                ("Le MDJ progresse-t-il dans les défis ?", "Oui. Quand le salon est terminé, le compte du MDJ progresse pour les défis de participation et les univers du salon. Le MDJ n’est pas crédité d’un rôle, d’une victoire de camp ou d’une action de rôle."),
+                ("Comment les récompenses du MDJ sont-elles calculées ?", "Le MDJ reçoit des Lunes d’or selon le thème et le nombre de nuits jouées. Sa récompense ne dépend pas du camp qui gagne ou perd. Les récompenses des joueurs, elles, suivent le résultat de leur camp et les règles de l’édition."),
+                ("Pourquoi un défi ne progresse-t-il pas ?", "Le résultat est enregistré à la fin d’une partie en ligne avec un compte connecté. Les défis de rôle et de victoire nécessitent une partie sans bots et un rôle réellement joué ; le MDJ ne reçoit pas de rôle. Ouvre le bilan des défis après la partie pour voir la raison."),
+                ("Quand les rôles sont-ils révélés ?", "Chaque joueur reçoit son rôle en privé au début de la partie. Garde-le secret : les informations et pouvoirs accessibles dépendent de ta carte et de l’édition indiquée dans le Codex."),
+                ("Comment se déroule le conseil du village ?", "Le conseil s’ouvre après la nuit pour permettre aux joueurs de discuter et de voter. Le chronomètre et le bouton Continuer indiquent quand la discussion peut se terminer ; une fois le vote clos, le chat reste disponible pour la suite de la partie."),
+                ("Le Salvateur protège-t-il d’une attaque des loups ?", "Sa protection est résolue par le moteur au moment des attaques de la nuit. Les pouvoirs et attaques propres à chaque carte peuvent différer selon l’édition : consulte le Codex du salon pour les limites exactes."),
+                ("Le Loup Blanc gagne-t-il avec la meute ?", "Le Loup Blanc a une condition de victoire personnelle et peut éliminer des joueurs selon les règles de son pouvoir. Sa présence et ses conditions exactes sont décrites dans le Codex de la partie."),
+                ("Les parties locales comptent-elles dans les défis en ligne ?", "Les défis sont validés à partir des résultats en ligne enregistrés par le serveur. Termine la partie connecté à ton compte, puis consulte Défis et récompenses pour réclamer les objets débloqués."),
+            ]
+            for title, body in gameplay_faq:
+                db.execute(
+                    "INSERT INTO official_content(kind,title,body,published) SELECT 'faq',?,?,? WHERE NOT EXISTS (SELECT 1 FROM official_content WHERE kind='faq' AND title=?)",
+                    (title, body, time.time(), title),
+                )
 
     @contextmanager
     def db(self):

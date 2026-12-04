@@ -1,6 +1,14 @@
 # Préférence de travail
 
+## Stockage Unity — instruction prioritaire utilisateur
+
+Les compilations et caches du projet doivent utiliser le disque D:, notamment `D:\Mordeviel_Unity\SoireeDeMereGrand`. Ne pas créer de build sous C:, même temporairement. Contrôler la destination effective et les éventuelles variables d'environnement avant chaque compilation. `Library` et `obj` sont redirigés vers D: ; Unity peut supprimer la jonction `Temp` à l'arrêt, vérifier et rétablir cette jonction avant chaque lancement, en préservant les sauvegardes de récupération. Utiliser `Ouvrir_Unity.cmd` / `Compiler_Jeu.cmd` et leurs temporaires sur D:. Les scènes, sources, GLB et Blender restent à leurs emplacements. Cette consigne s'applique à toutes les discussions travaillant sur ce projet.
+
 Faire les analyses rapidement et privilégier les vérifications ciblées pour économiser le quota.
+
+## Parcours Unity de référence
+
+Depuis le 2 décembre 2026, démarrer dans `Assets/QualityReview/Interface/Accueil_MereGrand.unity`, lancer Play et choisir **Visite libre · carte et maison**. Raccorder et vérifier chaque modification de gameplay dans ce parcours. Les scènes isolées sont archivées sous `Archives/Scenes_Unity`. Cette décision remplace les anciens points d’entrée prescrits ci-dessous. Voir `docs/soiree-de-mere-grand-avancement.md`.
 
 # Validation visuelle de La Soirée de Mère-grand
 
@@ -8,6 +16,7 @@ L'interface de jeu sur smartphone doit reprendre fidèlement les six maquettes v
 
 Procéder partie par partie, par ajustements successifs. Présenter le résultat et attendre la validation explicite de l’utilisateur avant de passer à la partie suivante.
 Préserver les modèles, textures, couleurs et animations fournis. Ne pas appliquer de réduction de géométrie, de résolution ou de compression supplémentaire sans accord explicite.
+Loup fantôme : conserver la posture quadrupède et les rotations de `walking_gost_loup` du Blender fourni. Ne pas redresser son squelette à la verticale ni bloquer son torse comme celui de Rubine. Neutraliser seulement la progression globale horizontale qui double le déplacement à l'analogue ; préserver le mouvement vertical natif. Le repère de déplacement vertical du jeu ne définit pas la posture anatomique du modèle.
 Indiquer les fichiers effectivement modifiés et fournir un aperçu vérifiable dans Unity ou Blender. Distinguer les sources GLB, les fichiers Blender préparés et les éléments assemblés par scripts Unity.
 
 La référence graphique Pèlerine a été validée par l’utilisateur. Pour les personnages, conserver les images originales extraites des GLB sans réencodage, leurs résolutions natives et les propriétés de matériaux d’origine. Rubine possède une couleur 8K ; Pèlerine et les loups sont en 4K. Le pipeline des personnages doit préserver ces cartes lors des futurs exports et ne pas les remplacer par `save_render` ou une teinte grise.
@@ -32,4 +41,4 @@ Rejouer soi-même les animations et examiner le maillage rendu avant présentati
 
 Pour tenir la torche, conserver la main dans le prolongement de l'avant-bras. Ne pas casser ou tourner latéralement le poignet pour redresser l'accessoire ; orienter la prise avec le bras et la rotation de l'avant-bras. Conserver la fermeture des doigts et le contact du manche durant la levée.
 
-Les anciens personnages, cartes et ressources graphiques ont été déplacés hors du projet Unity actif dans `archives/soiree-de-mere-grand/2026-11-12-ancienne-generation`. Ne pas les réimporter, ni relancer leurs générateurs graphiques. Les scripts de gameplay, dont pièges/portes/dégâts/pouvoirs, restent conservés pour adaptation. Démarrer sur `Assets/Refonte/Travail_Refonte.unity`. Voir `docs/soiree-de-mere-grand-archivage-ancienne-generation.md` pour le périmètre et la restauration.
+Les anciens personnages, cartes et ressources graphiques ont été déplacés hors du projet Unity actif dans `archives/soiree-de-mere-grand/2026-11-12-ancienne-generation`. Ne pas les réimporter, ni relancer leurs générateurs graphiques. Les scripts de gameplay, dont pièges/portes/dégâts/pouvoirs, restent conservés pour adaptation. Voir `docs/soiree-de-mere-grand-archivage-ancienne-generation.md` pour le périmètre et la restauration.

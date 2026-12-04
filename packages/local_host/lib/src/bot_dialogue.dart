@@ -175,6 +175,41 @@ const _freeReplies = <String, List<String>>{
   ],
 };
 
+const _freeTemperamentReplies = <BotTemperament, Map<String, List<String>>>{
+  BotTemperament.prudent: {
+    'greeting': ['Bonsoir ! Je préfère écouter avant de me faire une idée.'],
+    'icebreaker': [
+      'Tu préfères observer les votes ou poser des questions au conseil ?',
+      'Quel détail te mettrait en confiance dans cette partie ?',
+    ],
+  },
+  BotTemperament.theatrical: {
+    'greeting': [
+      'Bonsoir… la forêt semble bien calme ce soir. Pour combien de temps ?',
+    ],
+    'icebreaker': [
+      'À ton avis, qui autour du feu garde le mieux ses secrets ?',
+      'Si la nuit pouvait révéler un indice, lequel aimerais-tu découvrir ?',
+    ],
+  },
+  BotTemperament.playful: {
+    'greeting': ['Coucou ! J’espère que tu as apporté ta meilleure théorie 😄'],
+    'icebreaker': [
+      'Question très sérieuse : qui survivrait le mieux sans la Voyante ?',
+      'Tu préfères démasquer un loup ou réussir un bluff mémorable ?',
+    ],
+  },
+  BotTemperament.direct: {
+    'greeting': [
+      'Salut. Tu as déjà un suspect ou tu attends les premiers indices ?',
+    ],
+    'icebreaker': [
+      'Quel rôle peut le plus changer l’issue de cette partie, selon toi ?',
+      'Tu as une piste à défendre au conseil ?',
+    ],
+  },
+};
+
 const _temperamentReplies = <BotTemperament, Map<String, List<String>>>{
   BotTemperament.prudent: {
     'accuse': [
@@ -364,8 +399,43 @@ String botIntent(String text) {
 class BotDialogueMemory {
   final welcomedHumans = <String>{};
   final answeredMessages = <String>{};
+  final claimedReplies = <String>{};
   final lastSpeaker = <String, String>{};
   final lastReply = <String, DateTime>{};
+  final _seenHumanMessages = <String>{};
+  final _lastHumanActivity = <String, DateTime>{};
+  final _initiatedChats = <String>{};
+
+  void observeHumanMessage(String scope, String messageId, DateTime now) {
+    if (!_seenHumanMessages.add('$scope:$messageId')) return;
+    _lastHumanActivity[scope] = now;
+    if (_seenHumanMessages.length > 1000) {
+      _seenHumanMessages.remove(_seenHumanMessages.first);
+    }
+  }
+
+  void noteHumanPresent(String scope, DateTime now) {
+    _lastHumanActivity.putIfAbsent(scope, () => now);
+  }
+
+  DateTime? idleSince(String scope) => _lastHumanActivity[scope];
+
+  bool claimInitiative(String scope) {
+    if (!_initiatedChats.add(scope)) return false;
+    if (_initiatedChats.length > 500) {
+      _initiatedChats.remove(_initiatedChats.first);
+    }
+    return true;
+  }
+
+  bool claimReply(String messageId) {
+    if (!claimedReplies.add(messageId)) return false;
+    if (claimedReplies.length > 500) {
+      claimedReplies.remove(claimedReplies.first);
+    }
+    return true;
+  }
+
   void replied(String human, String bot, String message, DateTime now) {
     welcomedHumans.add(human);
     answeredMessages.add(message);
@@ -427,7 +497,9 @@ class _BotDialogueSession {
   int _night = -1, _messages = 0;
   String line(String intent) {
     final options = free
-        ? (_freeReplies[intent] ?? _freeReplies['fallback']!)
+        ? (_freeTemperamentReplies[persona.temperament]?[intent] ??
+              _freeReplies[intent] ??
+              _freeReplies['fallback']!)
         : _temperamentReplies[persona.temperament]?[intent] ??
               botReplies[intent] ??
               botReplies['fallback']!;
@@ -505,6 +577,7 @@ class _BotDialogueSession {
         )
         .toList();
     final epoch = game['chat_epoch'] as int? ?? game['night'] as int? ?? 0;
+    final scope = '${free ? 'free' : 'council'}:$epoch';
     if (_night != epoch) {
       _night = epoch;
       _messages = 0;
@@ -527,7 +600,11 @@ class _BotDialogueSession {
         players.where((p) => p['id'] == who).firstOrNull?['nickname']
             as String? ??
         'Joueur';
-    Map<String, dynamic> say(String text, {String? replyTo}) {
+    Map<String, dynamic> say(
+      String text, {
+      String? replyTo,
+      String? askTarget,
+    }) {
       _last = now;
       _messages++;
       return {
@@ -535,6 +612,8 @@ class _BotDialogueSession {
         'phase_revision': game['phase_revision'],
         'text': text.length > 300 ? text.substring(0, 300) : text,
         if (replyTo != null) 'reply_to': replyTo,
+        if (askTarget != null) 'ai_target': askTarget,
+        if (askTarget != null) 'ai_mode': 'ask',
       };
     }
 
@@ -544,6 +623,9 @@ class _BotDialogueSession {
       _seen.add(key);
       if (_seen.length > 300) _seen.remove(_seen.first);
       final author = m['author'];
+      if (!bots.contains(author) && alive.contains(author)) {
+        memory.observeHumanMessage(scope, key, now);
+      }
       if (author == id || !alive.contains(author)) continue;
       final text = m['text'] as String? ?? '';
       final tagged =
@@ -576,17 +658,7 @@ class _BotDialogueSession {
           !text.contains('@') &&
           m['reply_author'] == null &&
           !memory.answeredMessages.contains(key) &&
-          (const {
-                'greeting',
-                'wellbeing',
-                'preference',
-                'favorite_role',
-                'opinion',
-                'game_tip',
-                'thanks',
-                'laugh',
-              }.contains(intent) ||
-              previousSpeaker != null) &&
+          text.trim().isNotEmpty &&
           responder == id;
       if (!bots.contains(author) &&
           (tagged || general) &&
@@ -666,9 +738,45 @@ class _BotDialogueSession {
         if (greeters.isNotEmpty &&
             greeters[_stableIndex('${human['id']}', greeters.length)] == id) {
           memory.welcomedHumans.add('${human['id']}');
+          memory.noteHumanPresent(scope, now);
           return say('@${name(human['id'])} ${line('greeting')}');
         }
       }
+    }
+    final idleSince = memory.idleSince(scope);
+    final humans =
+        players
+            .where(
+              (p) =>
+                  !bots.contains(p['id']) &&
+                  p['connected'] != false &&
+                  alive.contains(p['id']),
+            )
+            .toList()
+          ..sort((a, b) => '${a['id']}'.compareTo('${b['id']}'));
+    final greeters =
+        players
+            .where(
+              (p) =>
+                  p['is_bot'] == true &&
+                  p['connected'] != false &&
+                  alive.contains(p['id']),
+            )
+            .map((p) => '${p['id']}')
+            .toList()
+          ..sort();
+    if (burst < 3 &&
+        humans.isNotEmpty &&
+        idleSince != null &&
+        now.difference(idleSince).inSeconds >= 20 &&
+        greeters.isNotEmpty &&
+        greeters[_stableIndex('idle-bot:$scope', greeters.length)] == id &&
+        memory.claimInitiative(scope)) {
+      final target = humans[_stableIndex('idle-human:$scope', humans.length)];
+      return say(
+        '@${name(target['id'])} ${line('icebreaker')}',
+        askTarget: '${target['id']}',
+      );
     }
     if (burst < 3 &&
         game['phase'] == 'voting' &&

@@ -251,27 +251,39 @@ def match_facts(game):
     return facts
 
 
-def record_match(c, engine, accounts, practice):
+def record_match(c, engine, accounts, practice, *, host_id=None):
     game = engine.snapshot['game']
     facts = match_facts(game)
     day = datetime.now(UTC).date().isoformat()
-    for player, uid in accounts.items():
+    participants = list(accounts.items())
+    if host_id is not None and host_id not in accounts.values():
+        participants.append((None, host_id))
+    for player, uid in participants:
         if not c.execute('SELECT 1 FROM users WHERE id=?', (uid,)).fetchone():
             continue
         if c.execute('SELECT 1 FROM challenge_matches WHERE match_id=? AND user_id=?', (engine.social_id, uid)).fetchone():
             continue
         ensure_user(c, uid)
         before = {r['challenge_id']: dict(r) for r in c.execute('SELECT * FROM challenge_progress WHERE user_id=?', (uid,))}
-        f = facts.get(player)
-        eligible = not practice and f is not None
-        reason = '' if eligible else 'Partie d’entraînement avec bots : les défis récompensés progressent uniquement entre joueurs humains.' if practice else 'Les données de cette partie ne permettent pas de valider les défis.'
+        f = facts.get(player) if player is not None else None
+        is_host = uid == host_id
+        full_progress = not practice and f is not None
+        eligible = full_progress or practice and f is not None or is_host
+        reason = ('' if full_progress else
+                  'Partie avec bots : seuls les défis de participation (parties terminées, jours joués et univers) progressent.' if practice and f is not None else
+                  'Participation du MDJ : seuls les défis de participation progressent, sans rôle ni victoire attribués.' if is_host else
+                  'Les données de cette partie ne permettent pas de valider les défis.')
         if eligible:
-            for metric in {ch['metric'] for ch in CATALOG} - {'verified', 'roles', 'winning_roles', 'winning_camps', 'themes', 'days', 'guarded_players', 'events', 'friend_games', 'event_games'}:
-                add(c, uid, metric, f.get(metric, 0), maximum=metric.endswith('_best'))
-            role = f['role']
-            distinct(c, uid, 'roles', 'villager' if role == 'villager_female' else role)
+            # Human-v-human matches validate every server-derived challenge.
+            # Bot matches and MDJ hosting validate participation only.
+            if full_progress:
+                for metric in {ch['metric'] for ch in CATALOG} - {'verified', 'games', 'roles', 'winning_roles', 'winning_camps', 'themes', 'days', 'guarded_players', 'events', 'friend_games', 'event_games'}:
+                    add(c, uid, metric, f.get(metric, 0), maximum=metric.endswith('_best'))
+                role = f['role']
+                distinct(c, uid, 'roles', 'villager' if role == 'villager_female' else role)
+            add(c, uid, 'games')
             distinct(c, uid, 'days', day)
-            if f['wins']:
+            if full_progress and f['wins']:
                 distinct(c, uid, 'winning_roles', 'villager' if role == 'villager_female' else role)
                 if game.get('winner') in {'village', 'wolves'}:
                     distinct(c, uid, 'winning_camps', game['winner'])
@@ -280,16 +292,17 @@ def record_match(c, engine, accounts, practice):
                 distinct(c, uid, 'themes', theme)
             # Player IDs are ephemeral. Bind a protected identity to its account
             # across games, or to this match when no account is linked.
-            for target in f['guards']:
-                distinct(c, uid, 'guarded_players', f"account:{accounts[target]}" if target in accounts else f'{engine.social_id}:{target}')
-            from .social import friends
-            if sum(friends(c, uid, other) for other in set(accounts.values())-{uid}) >= 3:
-                add(c, uid, 'friend_games')
-            events = c.execute('SELECT event_id FROM challenge_room_events WHERE match_id=?', (engine.social_id,)).fetchall()
-            if events:
-                add(c, uid, 'event_games')
-            for event in events:
-                distinct(c, uid, 'events', event['event_id'])
+            if full_progress:
+                for target in f['guards']:
+                    distinct(c, uid, 'guarded_players', f"account:{accounts[target]}" if target in accounts else f'{engine.social_id}:{target}')
+                from .social import friends
+                if sum(friends(c, uid, other) for other in set(accounts.values())-{uid}) >= 3:
+                    add(c, uid, 'friend_games')
+                events = c.execute('SELECT event_id FROM challenge_room_events WHERE match_id=?', (engine.social_id,)).fetchall()
+                if events:
+                    add(c, uid, 'event_games')
+                for event in events:
+                    distinct(c, uid, 'events', event['event_id'])
             reconcile(c, uid)
         changes = []
         for ch in list_in(c, uid):
@@ -306,7 +319,7 @@ def public_catalog():
         {**ch, 'rewards': [reward_data(r) for r in ch['rewards']],
          'progress': 0, 'completed_at': None, 'claimed_at': None, 'choice': None}
         for ch in CATALOG], 'pending_challenges': [], 'pending_count': 0,
-        'rules': 'Connecte ton compte de la communauté pour enregistrer tes progrès et recevoir tes récompenses.'}
+        'rules': 'Les parties terminées avec bots et les parties hébergées comme MDJ comptent pour les défis de participation. Les défis de rôle, d’action et de victoire demandent une partie sans bots où tu joues un rôle.'}
 
 
 @router.get('/me')
@@ -314,7 +327,7 @@ def mine(*, user: User, db: DB):
     with db.db() as c:
         items = list_in(c, user['id'])
         pending = [ch for ch in items if ch['completed_at'] and not ch['claimed_at']]
-        return {'challenges': items, 'pending_challenges': pending, 'pending_count': len(pending), 'rules': 'Parties en ligne terminées entre joueurs humains. Termine un défi, puis réclame sa récompense. Les parties locales et avec bots restent des entraînements.'}
+        return {'challenges': items, 'pending_challenges': pending, 'pending_count': len(pending), 'rules': 'Les parties en ligne terminées avec bots comptent pour les défis de participation (parties, jours, univers). Les parties sans bots valident aussi les défis de rôle, d’action et de victoire. Une partie hébergée compte pour la participation du MDJ, sans lui attribuer de rôle ni de victoire. Termine un défi puis réclame sa récompense.'}
 
 
 @router.get('/matches/{match_id}')
