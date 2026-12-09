@@ -21,8 +21,13 @@ const mereGrandPosterAsset = 'assets/events/mere_grand_poster.png';
 }
 
 class MereGrandPosterScreen extends StatefulWidget {
-  const MereGrandPosterScreen({super.key, this.soundEnabled = true});
+  const MereGrandPosterScreen({
+    super.key,
+    this.soundEnabled = true,
+    this.onLaunchGame,
+  });
   final bool soundEnabled;
+  final Future<bool> Function()? onLaunchGame;
   @override
   State<MereGrandPosterScreen> createState() => _MereGrandPosterScreenState();
 }
@@ -40,6 +45,29 @@ class _MereGrandPosterScreenState extends State<MereGrandPosterScreen>
       _visible = true,
       _reduced = false,
       _preparedSound = false;
+  bool _startingGame = false;
+
+  Future<void> _launchGame() async {
+    if (_startingGame || widget.onLaunchGame == null) return;
+    setState(() => _startingGame = true);
+    bool started = false;
+    try {
+      started = await widget.onLaunchGame!();
+    } catch (_) {
+      started = false;
+    }
+    if (!mounted) return;
+    setState(() => _startingGame = false);
+    if (!started) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Installe d’abord le jeu Android. Une fois installé, ce bouton le lancera.',
+          ),
+        ),
+      );
+    }
+  }
 
   @override
   void initState() {
@@ -221,6 +249,24 @@ class _MereGrandPosterScreenState extends State<MereGrandPosterScreen>
                   icon: const Icon(Icons.close),
                 ),
               ),
+              if (done && widget.onLaunchGame != null)
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 18,
+                  child: Center(
+                    child: FilledButton.icon(
+                      onPressed: _startingGame ? null : _launchGame,
+                      icon: _startingGame
+                          ? const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.play_arrow_rounded),
+                      label: Text(_startingGame ? 'Ouverture…' : 'Jouer'),
+                    ),
+                  ),
+                ),
               if (_poster != null && !done)
                 Positioned(
                   bottom: 12,

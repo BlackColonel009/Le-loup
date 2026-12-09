@@ -1,7 +1,13 @@
 @echo off
-if /I "%~1"=="Android" (
-  powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\demarrer-unity.ps1" -Action AndroidDebug
-) else (
-  powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\demarrer-unity.ps1" -Action Compiler
-)
-if errorlevel 1 pause
+if /I "%~1"=="Android" goto android
+if /I "%~1"=="Windows" goto windows
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\demarrer-unity.ps1" -Action Compiler %*
+exit /b %errorlevel%
+
+:android
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\demarrer-unity.ps1" -Action AndroidDebug %2 %3 %4 %5 %6 %7 %8 %9
+exit /b %errorlevel%
+
+:windows
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\demarrer-unity.ps1" -Action Compiler %2 %3 %4 %5 %6 %7 %8 %9
+exit /b %errorlevel%

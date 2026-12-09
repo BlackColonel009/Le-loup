@@ -74,6 +74,16 @@ class _MereGrandTeaserButtonState extends State<MereGrandTeaserButton>
           Positioned.fill(
             child: IgnorePointer(
               child: ExcludeSemantics(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: CustomPaint(painter: _InteriorGlow(t)),
+                ),
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ExcludeSemantics(
                 child: ClipRect(
                   child: CustomPaint(painter: _Chains(t, energy)),
                 ),
@@ -109,6 +119,35 @@ class _MereGrandTeaserButtonState extends State<MereGrandTeaserButton>
       );
     },
   );
+}
+
+class _InteriorGlow extends CustomPainter {
+  const _InteriorGlow(this.t);
+  final double t;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // A slow, smooth pulse lights the button's face without washing out its label.
+    final pulse = .5 - .5 * math.cos(t * math.pi * 2);
+    final alpha = .035 + pulse * .105;
+    final rect = Offset.zero & size;
+    final paint = Paint()
+      ..shader = RadialGradient(
+        center: const Alignment(-.35, -.45),
+        radius: 1.25,
+        colors: [
+          const Color(0xFFFFD77A).withValues(alpha: alpha),
+          const Color(0xFFFFB83F).withValues(alpha: alpha * .42),
+          Colors.transparent,
+        ],
+        stops: const [0, .58, 1],
+      ).createShader(rect)
+      ..blendMode = BlendMode.screen;
+    canvas.drawRect(rect, paint);
+  }
+
+  @override
+  bool shouldRepaint(_InteriorGlow old) => old.t != t;
 }
 
 class _Chains extends CustomPainter {

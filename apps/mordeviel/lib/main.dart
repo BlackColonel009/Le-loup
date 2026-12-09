@@ -10,8 +10,8 @@ import 'village/horror_ambience.dart';
 import 'social/online_hub.dart';
 import 'social/admin_bot_launcher.dart';
 import 'store/collector_welcome.dart';
-import 'events/mere_grand_screen.dart';
 import 'events/mere_grand_access.dart';
+import 'events/mere_grand_android_launcher.dart';
 import 'events/mere_grand_teaser_button.dart';
 import 'coins/creator_gift.dart';
 import 'services/immersion_preferences.dart';
@@ -114,18 +114,36 @@ class WelcomeScreen extends StatefulWidget {
   State<WelcomeScreen> createState() => _WelcomeScreenState();
 }
 
-class _WelcomeScreenState extends State<WelcomeScreen> {
+class _WelcomeScreenState extends State<WelcomeScreen>
+    with WidgetsBindingObserver {
   int _accountRevision = 0;
   bool _checkingGame = false;
+  bool _resumeWelcomeAfterMereGrand = false;
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         ClassicAudio.instance.welcome();
         if (widget.showCollectorOnLaunch) _collectorAfterHowl();
       }
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _resumeWelcomeAfterMereGrand) {
+      _resumeWelcomeAfterMereGrand = false;
+      ClassicAudio.instance.welcome();
+      if (mounted) setState(() => _accountRevision++);
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   Future<void> _collectorAfterHowl() async {
@@ -308,9 +326,13 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       const SizedBox(height: 12),
                       MereGrandTeaserButton(
                         onPressed: () async {
+                          if (_checkingGame) return;
+                          _checkingGame = true;
+                          late final MereGrandLaunchIdentity identity;
                           try {
-                            await MereGrandAccess.prepare();
+                            identity = await MereGrandAccess.prepare();
                           } catch (_) {
+                            _checkingGame = false;
                             if (!context.mounted) return;
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
@@ -321,15 +343,28 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                             );
                             return;
                           }
-                          if (!context.mounted) return;
+                          if (!context.mounted) {
+                            _checkingGame = false;
+                            MereGrandAccess.clear();
+                            return;
+                          }
                           ClassicAudio.instance.silence();
-                          await Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const MereGrandPosterScreen(),
-                            ),
-                          );
+                          final launched = await MereGrandAndroidLauncher.launch(identity);
                           MereGrandAccess.clear();
-                          if (mounted) ClassicAudio.instance.welcome();
+                          _checkingGame = false;
+                          if (!context.mounted) return;
+                          if (launched) {
+                            _resumeWelcomeAfterMereGrand = true;
+                          } else {
+                            ClassicAudio.instance.welcome();
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Installe d’abord le jeu Android. Une fois installé, ce bouton le lancera.',
+                                ),
+                              ),
+                            );
+                          }
                         },
                       ),
                       const SizedBox(height: 20),

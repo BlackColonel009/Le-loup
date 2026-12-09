@@ -10,6 +10,7 @@ import android.app.NotificationManager
 
 class MainActivity : FlutterActivity() {
     private var messageChannel: MethodChannel? = null
+    private val mereGrandPackage = "com.mordeviel.soireedemeregrand"
     override fun onResume() {
         super.onResume()
         MessageNotificationService.foreground = true
@@ -28,6 +29,26 @@ class MainActivity : FlutterActivity() {
     }
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mordeviel/mere_grand")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "launch") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                try {
+                    val session = call.argument<String>("session") ?: ""
+                    val launch = packageManager.getLaunchIntentForPackage(mereGrandPackage)
+                    if (launch == null) {
+                        result.success(false)
+                    } else {
+                        launch.putExtra("mordeviel.meregrand.session", session)
+                        startActivity(launch)
+                        result.success(true)
+                    }
+                } catch (_: Exception) {
+                    result.success(false)
+                }
+            }
         messageChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mordeviel/private_messages")
         messageChannel?.setMethodCallHandler { call, result ->
             try {
