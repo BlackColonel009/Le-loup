@@ -25,3 +25,26 @@ def test_immutable_content_range_and_unknown_path(tmp_path, monkeypatch):
         assert response.status_code == 206
         assert response.content == data[5:]
         assert api.get('/content/packs/sample/1234567890abcdef/not-a-file').status_code == 404
+
+
+def test_meregrand_unity_bundle_is_served_only_from_its_pack_manifest(tmp_path, monkeypatch):
+    root = tmp_path / 'unity-packs'
+    monkeypatch.setenv('MORDEVIEL_MEREGRAND_PACK_ROOT', str(root))
+    version = 'clairiere-20261209-120000-001'
+    directory = root / version
+    directory.mkdir(parents=True)
+    data = b'unity-assetbundle'
+    digest = hashlib.sha256(data).hexdigest()
+    (directory / 'house').write_bytes(data)
+    (directory / 'pack.json').write_text(json.dumps({
+        'version': version,
+        'parts': [{'name': 'house', 'bytes': len(data), 'sha256': digest}],
+    }), encoding='utf-8')
+    with TestClient(app) as api:
+        response = api.get(f'/content/meregrand/{version}/house')
+        assert response.status_code == 200
+        assert response.content == data
+        assert response.headers['etag'] == f'"{digest}"'
+        assert 'immutable' in response.headers['cache-control']
+        assert api.get(f'/content/meregrand/{version}/missing').status_code == 404
+        assert api.get('/content/meregrand/../../etc/passwd').status_code == 404

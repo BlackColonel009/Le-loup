@@ -19,6 +19,10 @@ def catalog():
     return json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {'packs': []}
 
 
+def meregrand_root():
+    return Path(os.getenv('MORDEVIEL_MEREGRAND_PACK_ROOT', str(Path(__file__).resolve().parents[2] / 'content/meregrand')))
+
+
 @router.get('/packs')
 def packs():
     return catalog()
@@ -41,6 +45,36 @@ def content_file(pack_id: str, version: str, file_id: str):
         raise HTTPException(404, 'Contenu non publié.')
     return FileResponse(path, media_type='application/octet-stream', headers={
         'Cache-Control': 'public,max-age=31536000,immutable', 'ETag': f'"{file_id}"',
+    })
+
+
+@router.get('/meregrand/{version}/{file_name}')
+def meregrand_file(version: str, file_name: str):
+    """Serve a Unity-built, immutable AssetBundle only when its build manifest lists it."""
+    if not re.fullmatch(r'clairiere-\d{8}-\d{6}-\d{3}', version) or not re.fullmatch(
+        r'(?:house|scene-\d{2}|assets-\d{3}|characters-shared|character-support|character-[a-z]+)', file_name
+    ):
+        raise HTTPException(404, 'Contenu introuvable.')
+    directory = meregrand_root() / version
+    metadata = directory / 'pack.json'
+    try:
+        pack = json.loads(metadata.read_text(encoding='utf-8'))
+    except (OSError, json.JSONDecodeError):
+        raise HTTPException(404, 'Pack non publié.') from None
+    if pack.get('version') != version:
+        raise HTTPException(404, 'Pack non publié.')
+    part = next((entry for entry in pack.get('parts', []) if entry.get('name') == file_name), None)
+    if not part or not re.fullmatch(r'[A-Fa-f0-9]{64}', part.get('sha256', '')):
+        raise HTTPException(404, 'Fichier introuvable dans le pack.')
+    path = directory / file_name
+    try:
+        if not path.is_file() or path.stat().st_size != int(part['bytes']):
+            raise HTTPException(404, 'Fichier du pack incomplet.')
+    except (OSError, KeyError, TypeError, ValueError):
+        raise HTTPException(404, 'Fichier du pack incomplet.') from None
+    digest = part['sha256'].lower()
+    return FileResponse(path, media_type='application/octet-stream', headers={
+        'Cache-Control': 'public,max-age=31536000,immutable', 'ETag': f'"{digest}"',
     })
 
 
