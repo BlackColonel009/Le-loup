@@ -36,7 +36,7 @@ class Entrance(BaseModel):
 
 
 class Command(BaseModel):
-    command: int = Field(ge=0, le=23)
+    command: int = Field(ge=0, le=26)
     value: int = 0
     data: list[float] = Field(default_factory=list, max_length=256)
     text: str | None = Field(default=None, max_length=240)
@@ -172,6 +172,8 @@ def _chat_channel(room, seat):
 def _snapshot(code, room, seat, error=''):
     _advance_phase(room)
     now = time.time()
+    _advance_grab_duel(room, now)
+    duel = room.get('grab_duel')
     actors = []
     if room['phase'] >= 3:
         for player in room['seats'].values():
@@ -196,6 +198,7 @@ def _snapshot(code, room, seat, error=''):
             actors.append(actor)
     # A public seat is intentionally constructed without the secret role field.
     return {'Code': code, 'Phase': room['phase'], 'WolfCount': room['wolves'],
+                'GrabDuel': ({k: duel[k] for k in ('Id', 'Wolf', 'Rubine', 'StartAt', 'EndAt', 'WolfPresses', 'RubinePresses', 'Result')} if duel else None),
                 'Seats': [{k: p[k] for k in ('Name', 'IsHost', 'Observer', 'Ready', 'HasStart')}
                        for p in room['seats'].values()],
                 'IsHost': seat['IsHost'], 'Observer': seat['Observer'], 'Ready': seat['Ready'],
@@ -222,6 +225,22 @@ def _snapshot(code, room, seat, error=''):
                                for t in room.get('candidates', ())] if room['phase'] == 9 else [],
                 'Condemned': room.get('condemned', '') if room['phase'] == 10 else '',
                 'CondemnedWolf': room['phase'] == 10 and room.get('condemned_wolf', False)}
+
+
+def _advance_grab_duel(room, now):
+    duel = room.get('grab_duel')
+    if not duel:
+        return
+    if duel['Result'] == 0:
+        wolf = room['seats'].get(duel['wolf_token'])
+        rubine = room['seats'].get(duel['rubine_token'])
+        if room['phase'] != 5 or not _eligible(wolf) or not _eligible(rubine):
+            duel['Result'], duel['finished_at'] = 4, now
+        elif now >= duel['EndAt']:
+            duel['Result'] = 1 if duel['WolfPresses'] > duel['RubinePresses'] else 2 if duel['RubinePresses'] > duel['WolfPresses'] else 3
+            duel['finished_at'] = now
+    elif now - duel.get('finished_at', now) >= 6:
+        room.pop('grab_duel', None)
 
 
 def _resolve(code, authorization):
@@ -371,6 +390,50 @@ def command(code: str, data: Command, authorization: str | None = Header(default
                 seat['eliminated'], seat['speed'] = True, 0.
         elif seat.get('eliminated') and cmd != 17:
             error = 'Action indisponible pour un fantôme.'
+        elif cmd == 24:
+            now = time.time()
+            _advance_grab_duel(room, now)
+            target_token, target = next(((t, p) for t, p in room['seats'].items() if p['Name'] == (data.text or '')), (None, None))
+            if (room['phase'] != 5 or not _eligible(seat) or seat['role'] != 2
+                    or room.get('malefic_night') != room.get('night_ends') or room.get('malefic_name') != seat['Name']
+                    or not _eligible(target) or target['role'] != 1 or target.get('hidden')
+                    or sum((seat['position'][i] - target['position'][i]) ** 2 for i in range(3)) > 2.0 ** 2
+                    or room.get('grab_duel')):
+                error = 'Saisie indisponible.'
+            else:
+                duel_id = room.get('grab_duel_sequence', 0) + 1
+                room['grab_duel_sequence'] = duel_id
+                room['grab_duel'] = {'Id': duel_id, 'Wolf': seat['Name'], 'Rubine': target['Name'],
+                                     'wolf_token': token, 'rubine_token': target_token,
+                                     'StartAt': now + 4, 'EndAt': now + 7,
+                                     'WolfPresses': 0, 'RubinePresses': 0, 'Result': 0,
+                                     'wolf_seq': 0, 'rubine_seq': 0, 'rubine_origin': target['position'][:]}
+        elif cmd == 25:
+            now = time.time()
+            _advance_grab_duel(room, now)
+            duel = room.get('grab_duel')
+            if (not duel or duel['Result'] or not duel['StartAt'] <= now < duel['EndAt']
+                    or len(payload) != 1 or not math.isfinite(payload[0]) or payload[0] != duel['Id'] or value <= 0
+                    or token not in (duel['wolf_token'], duel['rubine_token'])):
+                error = 'Pression de saisie indisponible.'
+            else:
+                seq, score = ('wolf_seq', 'WolfPresses') if token == duel['wolf_token'] else ('rubine_seq', 'RubinePresses')
+                if value <= duel[seq]:
+                    error = 'Pression déjà reçue.'
+                else:
+                    duel[seq] = value
+                    duel[score] += 1
+        elif cmd == 26:
+            _advance_grab_duel(room, time.time())
+            duel = room.get('grab_duel')
+            if (not duel or duel['Result'] not in (1, 2) or duel.get('completed') or token != duel['rubine_token']
+                    or value != duel['Id'] or len(payload) != 3 or any(not math.isfinite(n) or abs(n) > 10000 for n in payload)
+                    or sum((payload[i] - duel['rubine_origin'][i]) ** 2 for i in (0, 2)) > 36
+                    or abs(payload[1] - duel['rubine_origin'][1]) > 2):
+                error = 'Fin de saisie refusée.'
+            else:
+                seat['position'], seat['speed'], seat['motion_at'] = payload[:], 0., time.monotonic()
+                duel['completed'] = True
         elif cmd == 19:
             if room['phase'] != 7 or not _council_seat(room, token):
                 error = 'Le conseil est indisponible.'

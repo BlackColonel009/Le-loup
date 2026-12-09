@@ -32,6 +32,80 @@ def command(c, code, seat, cmd, value=0, data=None):
     return c.post(f'/api/meregrand/rooms/{code}/command', headers=headers(seat), json={'command': cmd, 'value': value, 'data': data or []}).json()
 
 
+def test_malefic_grab_duel_is_timed_server_side_and_counts_each_player(client, monkeypatch):
+    code, wolf, rubine = enter(client)
+    room = rooms._rooms[code]
+    wolf_seat, rubine_seat = room['seats'][wolf['token']], room['seats'][rubine['token']]
+    wolf_seat.update(role=2, position=[0., 0., 0.])
+    rubine_seat.update(role=1, position=[0., 0., 1.])
+    now = [rooms.time.time()]
+    monkeypatch.setattr(rooms.time, 'time', lambda: now[0])
+    room.update(phase=5, night_ends=now[0]+60, malefic_night=now[0]+60, malefic_name=wolf_seat['Name'])
+    url = f'/api/meregrand/rooms/{code}/command'
+    def send(player, cmd, value=0, data=None, text=None):
+        return client.post(url, headers=headers(player), json={'command': cmd, 'value': value, 'data': data or [], 'text': text}).json()
+    assert send(rubine, 24, text=wolf_seat['Name'])['Error']
+    started = send(wolf, 24, text=rubine_seat['Name'])
+    duel = started['GrabDuel']
+    assert not started['Error'] and duel['Wolf'] == wolf_seat['Name'] and duel['Rubine'] == rubine_seat['Name']
+    assert duel['StartAt'] == now[0]+4 and duel['EndAt'] == now[0]+7
+    assert send(wolf, 25, 1, [duel['Id']])['Error']
+    now[0] += 4
+    assert not send(wolf, 25, 1, [duel['Id']])['Error']
+    assert send(wolf, 25, 1, [duel['Id']])['Error']
+    assert not send(rubine, 25, 1, [duel['Id']])['Error']
+    assert not send(wolf, 25, 2, [duel['Id']])['Error']
+    assert send(rubine, 25, 2, [duel['Id']+1])['Error']
+    now[0] += 3
+    outcome = send(rubine, 25, 2, [duel['Id']])
+    assert outcome['Error'] and outcome['GrabDuel']['Result'] == 1
+    assert outcome['GrabDuel']['WolfPresses'] == 2 and outcome['GrabDuel']['RubinePresses'] == 1
+    assert send(wolf, 26, duel['Id'], [1., 0., 1.])['Error']
+    assert send(rubine, 26, duel['Id'], [100., 0., 1.])['Error']
+    landed = send(rubine, 26, duel['Id'], [1., 0., 1.])
+    assert not landed['Error'] and rubine_seat['position'] == [1., 0., 1.]
+    assert send(rubine, 26, duel['Id'], [1., 0., 1.])['Error']
+
+
+def test_malefic_grab_duel_requires_range_and_cancels_after_disconnect(client, monkeypatch):
+    code, wolf, rubine = enter(client)
+    room = rooms._rooms[code]
+    wolf_seat, rubine_seat = room['seats'][wolf['token']], room['seats'][rubine['token']]
+    wolf_seat.update(role=2, position=[0., 0., 0.])
+    rubine_seat.update(role=1, position=[0., 0., 5.])
+    now = [rooms.time.time()]
+    monkeypatch.setattr(rooms.time, 'time', lambda: now[0])
+    room.update(phase=5, night_ends=now[0]+60, malefic_night=now[0]+60, malefic_name=wolf_seat['Name'])
+    url = f'/api/meregrand/rooms/{code}/command'
+    def start():
+        return client.post(url, headers=headers(wolf), json={'command': 24, 'text': rubine_seat['Name']}).json()
+    assert start()['Error']
+    rubine_seat['position'] = [0., 0., 1.]
+    assert not start()['Error']
+    del room['seats'][rubine['token']]
+    assert command(client, code, wolf, 0)['GrabDuel']['Result'] == 4
+
+
+def test_malefic_grab_duel_rubine_wins(client, monkeypatch):
+    code, wolf, rubine = enter(client)
+    room = rooms._rooms[code]
+    w, r = room['seats'][wolf['token']], room['seats'][rubine['token']]
+    w.update(role=2, position=[0., 0., 0.]); r.update(role=1, position=[0., 0., 1.])
+    now = [rooms.time.time()]
+    monkeypatch.setattr(rooms.time, 'time', lambda: now[0])
+    room.update(phase=5, night_ends=now[0]+60, malefic_night=now[0]+60, malefic_name=w['Name'])
+    endpoint = f'/api/meregrand/rooms/{code}/command'
+    started = client.post(endpoint, headers=headers(wolf), json={'command': 24, 'text': r['Name']}).json()
+    duel_id = started['GrabDuel']['Id']
+    now[0] += 4
+    assert not command(client, code, rubine, 25, 1, [duel_id])['Error']
+    assert not command(client, code, rubine, 25, 2, [duel_id])['Error']
+    assert not command(client, code, wolf, 25, 1, [duel_id])['Error']
+    now[0] += 3
+    assert command(client, code, wolf, 0)['GrabDuel']['Result'] == 2
+    assert command(client, code, rubine, 0)['GrabDuel']['Result'] == 2
+
+
 def test_host_sets_furniture_resistance_before_launch(client):
     code, host, guest = enter(client)
     assert host['state']['FurnitureResistance'] == guest['state']['FurnitureResistance'] == 2
