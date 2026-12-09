@@ -35,7 +35,7 @@ du service Mordeviel :
 ```ini
 MORDEVIEL_BOT_AI_URL=http://127.0.0.1:11434/api/chat
 MORDEVIEL_BOT_AI_MODEL=<nom exact du modèle installé>
-MORDEVIEL_BOT_AI_TIMEOUT_MS=4500
+MORDEVIEL_BOT_AI_TIMEOUT_MS=20000
 MORDEVIEL_BOT_AI_DAILY_THEME=classic
 ```
 

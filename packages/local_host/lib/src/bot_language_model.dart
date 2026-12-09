@@ -48,7 +48,7 @@ class BotLanguageModel {
       env['MORDEVIEL_BOT_AI_TIMEOUT_MS'] ?? '',
     );
     final timeout = Duration(
-      milliseconds: (requestedTimeout ?? 4500).clamp(1500, 8000).toInt(),
+      milliseconds: (requestedTimeout ?? 20000).clamp(1500, 30000).toInt(),
     );
     final requestedTheme = (env['MORDEVIEL_BOT_AI_DAILY_THEME'] ?? 'classic')
         .trim()
@@ -81,7 +81,7 @@ class BotLanguageModel {
         jsonEncode({
           'model': _model,
           'stream': false,
-          'keep_alive': '5m',
+          'keep_alive': '10m',
           'options': {
             'temperature': 0.35,
             'num_ctx': 2048,
