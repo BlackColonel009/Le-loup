@@ -36,11 +36,18 @@ du service Mordeviel :
 MORDEVIEL_BOT_AI_URL=http://127.0.0.1:11434/api/chat
 MORDEVIEL_BOT_AI_MODEL=<nom exact du modèle installé>
 MORDEVIEL_BOT_AI_TIMEOUT_MS=4500
+MORDEVIEL_BOT_AI_DAILY_THEME=classic
 ```
 
 La variable `MORDEVIEL_BOT_AI_MODEL` vide désactive l’inférence. Le fichier
 `backend/.env.example` documente ces variables. Ne pas mettre le modèle dans Git
-et ne pas exposer le port Ollama sur Internet.
+et ne pas exposer le port Ollama sur Internet. Pendant le premier pilote, le
+modèle ne répond que dans le salon quotidien correspondant à
+`MORDEVIEL_BOT_AI_DAILY_THEME` (`classic`, `intense` ou `horror`) ; la valeur par
+défaut est `classic`. Les salons libres et les deux autres salons quotidiens
+gardent les répliques actuelles. La taille de contexte est limitée à 2048 jetons
+et la génération à 48 jetons pour contenir le coût mémoire et la longueur des
+réponses.
 
 ## Limites du premier jalon
 

@@ -276,6 +276,7 @@ class _TestBot {
           _game = {
             ...Map<String, dynamic>.from(event['game'] as Map? ?? {}),
             'players': event['players'] ?? [],
+            'auto_mdj': event['auto_mdj'],
           };
           _lobby = event['phase'] == 'lobby';
           final self = (event['players'] as List? ?? [])
@@ -380,7 +381,9 @@ class _TestBot {
     final targetId = sourceIndex >= 0
         ? sourceMessages[sourceIndex]['author']
         : message['ai_target'];
-    if (model != null && targetId != null) {
+    if (model != null &&
+        model.isAllowedRoom(_game['auto_mdj']) &&
+        targetId != null) {
       final author = players
           .where((player) => player['id'] == targetId)
           .firstOrNull;

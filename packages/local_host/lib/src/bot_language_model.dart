@@ -5,14 +5,24 @@ import 'dart:io';
 /// Optional same-host Ollama adapter used only to phrase public bot replies.
 /// The model never receives a private role, ability, ballot, or game action.
 class BotLanguageModel {
-  BotLanguageModel._(this._endpoint, this._model, this._timeout)
+  BotLanguageModel._(
+    this._endpoint,
+    this._model,
+    this._timeout,
+    this._dailyTheme,
+  )
     : _client = HttpClient()..connectionTimeout = const Duration(seconds: 2);
 
   final Uri _endpoint;
   final String _model;
   final Duration _timeout;
+  final String _dailyTheme;
   final HttpClient _client;
   bool _busy = false;
+
+  /// The first rollout is restricted to one automatic daily room theme.
+  bool isAllowedRoom(dynamic autoMdj) =>
+      autoMdj is Map && autoMdj['theme'] == _dailyTheme;
 
   static BotLanguageModel? fromEnvironment() {
     final env = Platform.environment;
@@ -40,7 +50,14 @@ class BotLanguageModel {
     final timeout = Duration(
       milliseconds: (requestedTimeout ?? 4500).clamp(1500, 8000).toInt(),
     );
-    return BotLanguageModel._(endpoint, model, timeout);
+    final requestedTheme = (env['MORDEVIEL_BOT_AI_DAILY_THEME'] ?? 'classic')
+        .trim()
+        .toLowerCase();
+    final dailyTheme =
+        {'classic', 'intense', 'horror'}.contains(requestedTheme)
+        ? requestedTheme
+        : 'classic';
+    return BotLanguageModel._(endpoint, model, timeout, dailyTheme);
   }
 
   Future<String?> phraseReply({
@@ -65,7 +82,11 @@ class BotLanguageModel {
           'model': _model,
           'stream': false,
           'keep_alive': '5m',
-          'options': {'temperature': 0.65, 'num_predict': 72},
+          'options': {
+            'temperature': 0.35,
+            'num_ctx': 2048,
+            'num_predict': 48,
+          },
           'messages': [
             {
               'role': 'system',
