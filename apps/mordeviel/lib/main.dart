@@ -360,7 +360,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
                                 content: Text(
-                                  'Installe d’abord le jeu Android. Une fois installé, ce bouton le lancera.',
+                                  'Le jeu n’est pas encore intégré à Mordeviel. Réessaie après la mise à jour du moteur.',
                                 ),
                               ),
                             );

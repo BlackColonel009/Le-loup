@@ -10,7 +10,7 @@ import android.app.NotificationManager
 
 class MainActivity : FlutterActivity() {
     private var messageChannel: MethodChannel? = null
-    private val mereGrandPackage = "com.mordeviel.soireedemeregrand"
+    private val mereGrandUnityActivity = "com.unity3d.player.UnityPlayerGameActivity"
     override fun onResume() {
         super.onResume()
         MessageNotificationService.foreground = true
@@ -37,16 +37,18 @@ class MainActivity : FlutterActivity() {
                 }
                 try {
                     val session = call.argument<String>("session") ?: ""
-                    val launch = packageManager.getLaunchIntentForPackage(mereGrandPackage)
-                    if (launch == null) {
-                        result.success(false)
-                    } else {
-                        launch.putExtra("mordeviel.meregrand.session", session)
-                        startActivity(launch)
-                        result.success(true)
-                    }
-                } catch (_: Exception) {
+                    // UnityPlayerGameActivity is supplied by the embedded unityLibrary
+                    // module and runs inside this same Mordeviel package/process.
+                    val launch = Intent().setClassName(packageName, mereGrandUnityActivity)
+                        .putExtra("mordeviel.meregrand.session", session)
+                    startActivity(launch)
+                    result.success(true)
+                } catch (_: android.content.ActivityNotFoundException) {
+                    // Until Unity is embedded as a Gradle library, never fall back to
+                    // launching a separately installed application.
                     result.success(false)
+                } catch (_: Exception) {
+                    result.error("meregrand_unity_unavailable", "Le moteur intégré est indisponible.", null)
                 }
             }
         messageChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mordeviel/private_messages")

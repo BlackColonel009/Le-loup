@@ -2,7 +2,7 @@ import 'package:flutter/services.dart';
 
 import 'mere_grand_access.dart';
 
-/// Opens the separately installed Unity game and passes its session in memory.
+/// Opens Unity embedded in the Mordeviel Android package and passes its session.
 class MereGrandAndroidLauncher {
   static const _channel = MethodChannel('mordeviel/mere_grand');
 

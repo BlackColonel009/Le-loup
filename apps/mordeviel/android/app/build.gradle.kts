@@ -20,7 +20,8 @@ android {
         applicationId = "com.mordeviel.mordeviel"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        // Unity as a Library exported by Unity 6000.3 requires Android API 25.
+        minSdk = 25
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
@@ -47,4 +48,7 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    if (rootProject.findProject(":unityLibrary") != null) {
+        implementation(project(":unityLibrary"))
+    }
 }

@@ -1,4 +1,4 @@
-﻿param([ValidateSet('Ouvrir','Compiler','AndroidDebug')][string]$Action='Ouvrir',[switch]$Verifier,[string]$ExecuteMethod,[switch]$AvecGraphiques,[switch]$PackClairiere,[switch]$NettoyerCache,[switch]$DiagnosticMemoire)
+﻿param([ValidateSet('Ouvrir','Compiler','AndroidDebug','PrepareAndroidStage')][string]$Action='Ouvrir',[switch]$Verifier,[string]$ExecuteMethod,[switch]$AvecGraphiques,[switch]$PackClairiere,[switch]$UnityLibrary,[switch]$BuildVisitPack,[switch]$NettoyerCache,[switch]$DiagnosticMemoire)
 $ErrorActionPreference='Stop'
 $workspace=Split-Path $PSScriptRoot -Parent
 $project=Join-Path $workspace 'unity\SoireeDeMereGrand'
@@ -12,6 +12,21 @@ if($Action -eq 'AndroidDebug') {
     if(![string]::Equals((Split-Path $project -Parent),$stageRoot,[StringComparison]::OrdinalIgnoreCase) -or
        !(Test-Path -LiteralPath (Join-Path $project 'AndroidBuildScenes.txt'))){
         throw 'Dossier Android préparé invalide.'
+    }
+    if($UnityLibrary){
+        $editorFolder=Join-Path $project 'Assets\Editor'
+        New-Item -ItemType Directory -Path $editorFolder -Force | Out-Null
+        $editorBuildSources=@(
+            @{Source='MereGrandAndroidLibraryBuild.cs.template';Target='MereGrandAndroidLibraryBuild.cs'},
+            @{Source='MereGrandCharacterRuntimeScope.cs.template';Target='MereGrandCharacterRuntimeScope.cs'}
+        )
+        foreach($entry in $editorBuildSources){
+            $source=Join-Path (Join-Path $PSScriptRoot 'unity') $entry.Source
+            if(!(Test-Path -LiteralPath $source)){throw "Script Unity manquant : $source"}
+            $destination=Join-Path $editorFolder $entry.Target
+            Copy-Item -LiteralPath $source -Destination $destination -Force
+            if(!(Test-Path -LiteralPath $destination)){throw "Script Unity non copié dans le projet D: : $($entry.Target)"}
+        }
     }
     foreach($path in @($project,(Join-Path $project 'Library'),(Join-Path $project 'Temp'),(Join-Path $project 'obj'))){
         $entry=Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
@@ -63,6 +78,22 @@ if($Action -eq 'AndroidDebug' -and !$env:MEREGRAND_PACK_SERVER){
     $env:MEREGRAND_PACK_SERVER='https://mordeviel.newtechnologiestg.com/content/meregrand'
     Write-Host "Packs du jeu : $env:MEREGRAND_PACK_SERVER"
 }
+if($Action -eq 'PrepareAndroidStage'){
+    if(Get-Process -Name Unity -ErrorAction SilentlyContinue){throw 'Ferme Unity avant de préparer le projet APK.'}
+    $stageRoot=Join-Path $storage 'AndroidPlayerProjects'
+    New-Item -ItemType Directory -Path $stageRoot -Force | Out-Null
+    $arguments+=@('-batchmode','-nographics','-buildTarget','Android','-executeMethod','MereGrandAndroidStage.Batch')
+    Write-Host "Préparation du projet Android filtré depuis : $project"
+    Write-Host "Journal : $logPath"
+    $process=Start-Process -FilePath $unity -ArgumentList $arguments -WindowStyle Hidden -PassThru -Wait
+    if($process.ExitCode -ne 0){throw "Préparation Android échouée (code $($process.ExitCode)). Journal : $logPath"}
+    $pointer=Join-Path $stageRoot 'current.txt'
+    if(!(Test-Path -LiteralPath $pointer)){throw 'Préparation échouée : pointeur du projet Android absent.'}
+    $prepared=(Get-Content -LiteralPath $pointer -Raw).Trim()
+    if(!(Test-Path -LiteralPath (Join-Path $prepared 'AndroidBuildScenes.txt'))){throw 'Le projet Android filtre est incomplet.'}
+    Write-Host "Projet Android prêt sur D: : $prepared"
+    exit 0
+}
 if($Verifier){
     $cache=if($Action -eq 'AndroidDebug'){Join-Path $project 'Library'}else{(Get-Item -LiteralPath (Join-Path $project 'Library')).Target}
     $destination=if($Action -eq 'AndroidDebug'){'Builds\Android'}elseif($DiagnosticMemoire){'Builds\WindowsDiagnostic'}else{'Builds\Windows'}
@@ -81,8 +112,16 @@ if($Action -eq 'AndroidDebug') {
     }catch [IO.IOException]{
         throw 'Une autre compilation utilise déjà la sortie APK.'
     }
-    $arguments+=@('-batchmode','-nographics','-buildTarget','Android','-executeMethod','MereGrandAndroidDebugBuild.Player')
+    $buildMethod=if($UnityLibrary){'MereGrandAndroidLibraryBuild.Export'}elseif($BuildVisitPack){'MereGrandVisitPackBuild.BuildBatch'}else{'MereGrandAndroidDebugBuild.Player'}
+    $arguments+=@('-batchmode','-nographics','-buildTarget','Android','-executeMethod',$buildMethod)
     if($PackClairiere){$arguments+='-mereGrandVisitPack'}
+    if($UnityLibrary){
+        $packRoot=Join-Path $storage 'Builds\Android\PacksVisite'
+        $latestPack=Get-ChildItem -LiteralPath $packRoot -Directory -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        if(!$latestPack -or !(Test-Path -LiteralPath (Join-Path $latestPack.FullName 'pack.json'))){throw 'Pack Clairière local introuvable.'}
+        $env:MEREGRAND_UNITY_PACK_DIR=$latestPack.FullName
+        Write-Host "Pack utilisé pour l'export Unity : $($latestPack.Name)"
+    }
     $reader=$null
     $process=$null
     $started=[DateTime]::UtcNow
@@ -95,7 +134,7 @@ if($Action -eq 'AndroidDebug') {
         }
         if(!$script:reader){return}
         while($null -ne ($line=$script:reader.ReadLine())){
-            if($line -match '(?i)\b(importing|compiling|buildplayer|packing|packaging|gradle|il2cpp|shader compilation|error|exception|failed)\b|^> Task |MEREGRAND_ANDROID'){
+            if($line -match '(?i)\b(importing|compiling|buildplayer|packing|packaging|gradle|il2cpp|shader compilation|error|exception|failed)\b|^> Task |MEREGRAND_(ANDROID|UNITY_LIBRARY)'){
                 Write-Host $line
             }
         }
@@ -144,19 +183,42 @@ if($Action -eq 'AndroidDebug') {
         }
         Write-AndroidLog
         if($process.ExitCode -ne 0){throw "Build Android échoué (code $($process.ExitCode)). Journal : $logPath"}
-        $apk=Get-Item -LiteralPath $apkPath -ErrorAction SilentlyContinue
-        if(!$apk -or $apk.Length -le 0 -or $apk.LastWriteTimeUtc -lt $started -or
-           !(Select-String -LiteralPath $logPath -SimpleMatch 'MEREGRAND_ANDROID_DEBUG_OK' -Quiet)){
-            throw "Unity n’a pas confirmé la création d’un nouvel APK. Journal : $logPath"
+        if($BuildVisitPack){
+            if(!(Select-String -LiteralPath $logPath -SimpleMatch 'MEREGRAND_ANDROID_PACK_BATCH_OK' -Quiet)){
+                throw "Unity n'a pas confirmé la construction des packs distants. Journal : $logPath"
+            }
+            $packRoot=Join-Path $storage 'Builds\Android\PacksVisite'
+            $pack=Get-ChildItem -LiteralPath $packRoot -Directory | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+            if(!$pack -or !(Test-Path -LiteralPath (Join-Path $pack.FullName 'pack.json'))){throw 'Pack distant absent après sa construction.'}
+            Write-Host "Pack prêt à transférer vers Contabo : $($pack.FullName)"
+            Write-Host ('Taille : {0:N2} Gio' -f ((Get-ChildItem -LiteralPath $pack.FullName -File -Recurse | Measure-Object -Property Length -Sum).Sum/1GB))
+            Write-Host ('Durée : {0:hh\:mm\:ss} · D: {1:N2} Gio libres' -f $clock.Elapsed,(([IO.DriveInfo]::new('D')).AvailableFreeSpace/1GB))
+            exit 0
         }
-        Add-Type -AssemblyName System.IO.Compression.FileSystem
-        $zip=[IO.Compression.ZipFile]::OpenRead($apk.FullName)
-        try{
-            if(!$zip.GetEntry('AndroidManifest.xml')){throw "L'APK généré ne contient pas de manifeste Android."}
-        }finally{$zip.Dispose()}
-        Write-Host "APK généré : $($apk.FullName)"
-        Write-Host ('Taille finale : {0:N0} octets · {1:N2} Go · {2:N2} Gio' -f $apk.Length,($apk.Length/1e9),($apk.Length/1GB))
-        if($PackClairiere -and $apk.Length -gt 1500000000){Write-Host "Le pilote dépasse l'objectif APK de 1,5 Go."}
+        if($UnityLibrary){
+            $pointer=Join-Path $outputFolder 'UnityAsLibrary\current.txt'
+            if(!(Test-Path -LiteralPath $pointer) -or !(Select-String -LiteralPath $logPath -SimpleMatch 'MEREGRAND_UNITY_LIBRARY_OK' -Quiet)){
+                throw "Unity n'a pas confirmé l'export Unity Library. Journal : $logPath"
+            }
+            $export=Get-Content -LiteralPath $pointer -Raw
+            if(!(Test-Path -LiteralPath (Join-Path $export 'unityLibrary\build.gradle'))){throw 'Le module unityLibrary exporté est incomplet.'}
+            Write-Host "Moteur Unity exporté : $export"
+            Write-Host 'Le prochain build Mordeviel embarquera ce moteur dans son propre APK.'
+        }else{
+            $apk=Get-Item -LiteralPath $apkPath -ErrorAction SilentlyContinue
+            if(!$apk -or $apk.Length -le 0 -or $apk.LastWriteTimeUtc -lt $started -or
+               !(Select-String -LiteralPath $logPath -SimpleMatch 'MEREGRAND_ANDROID_DEBUG_OK' -Quiet)){
+                throw "Unity n'a pas confirmé la création d'un nouvel APK. Journal : $logPath"
+            }
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            $zip=[IO.Compression.ZipFile]::OpenRead($apk.FullName)
+            try{
+                if(!$zip.GetEntry('AndroidManifest.xml')){throw "L'APK généré ne contient pas de manifeste Android."}
+            }finally{$zip.Dispose()}
+            Write-Host "APK généré : $($apk.FullName)"
+            Write-Host ('Taille finale : {0:N0} octets · {1:N2} Go · {2:N2} Gio' -f $apk.Length,($apk.Length/1e9),($apk.Length/1GB))
+            if($PackClairiere -and $apk.Length -gt 1500000000){Write-Host "Le pilote dépasse l'objectif APK de 1,5 Go."}
+        }
         Write-Host ('Durée : {0:hh\:mm\:ss} · D: {1:N2} Gio libres' -f $clock.Elapsed,(([IO.DriveInfo]::new('D')).AvailableFreeSpace/1GB))
         exit 0
     }finally{

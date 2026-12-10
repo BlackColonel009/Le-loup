@@ -2,7 +2,7 @@
 import json
 import os
 import re
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
@@ -21,6 +21,60 @@ def catalog():
 
 def meregrand_root():
     return Path(os.getenv('MORDEVIEL_MEREGRAND_PACK_ROOT', str(Path(__file__).resolve().parents[2] / 'content/meregrand')))
+
+
+def _safe_meregrand_part(name, media=False):
+    if media:
+        if not isinstance(name, str) or not name.startswith('media/'):
+            return False
+        path = PurePosixPath(name)
+        return path.as_posix() == name and all(
+            segment not in ('', '.', '..') and re.fullmatch(r'[\w .()\-]+', segment, flags=re.UNICODE)
+            for segment in path.parts
+        )
+    return isinstance(name, str) and re.fullmatch(
+        r'(?:house|scene-\d{2}|assets-\d{3}|resources-\d{3}|characters-shared|character-support|character-[a-z]+)', name
+    ) is not None
+
+
+@router.get('/meregrand/latest')
+def meregrand_latest():
+    """Return the newest complete, immutable Mère-grand pack manifest."""
+    root_path = meregrand_root()
+    versions = sorted(
+        (path for path in root_path.iterdir() if path.is_dir() and re.fullmatch(r'clairiere-\d{8}-\d{6}-\d{3}', path.name)),
+        key=lambda path: path.name,
+        reverse=True,
+    ) if root_path.is_dir() else []
+    for directory in versions:
+        try:
+            pack = json.loads((directory / 'pack.json').read_text(encoding='utf-8'))
+        except (OSError, json.JSONDecodeError):
+            continue
+        parts = pack.get('parts')
+        if pack.get('version') != directory.name or not isinstance(parts, list) or not parts:
+            continue
+        valid = True
+        for part in parts:
+            name = part.get('name', '') if isinstance(part, dict) else ''
+            if (not _safe_meregrand_part(name, bool(part.get('media')))
+                    or not isinstance(part.get('bytes'), int) or part['bytes'] <= 0
+                    or not re.fullmatch(r'[A-Fa-f0-9]{64}', part.get('sha256', ''))):
+                valid = False
+                break
+            try:
+                file = directory / name
+                if (not file.resolve().is_relative_to(directory.resolve())
+                        or not file.is_file() or file.stat().st_size != part['bytes']):
+                    valid = False
+                    break
+            except OSError:
+                valid = False
+                break
+        if valid:
+            pack['server'] = '/content/meregrand'
+            return pack
+    raise HTTPException(404, 'Aucun pack Mère-grand complet n’est publié.')
 
 
 @router.get('/packs')
@@ -48,12 +102,10 @@ def content_file(pack_id: str, version: str, file_id: str):
     })
 
 
-@router.get('/meregrand/{version}/{file_name}')
-def meregrand_file(version: str, file_name: str):
-    """Serve a Unity-built, immutable AssetBundle only when its build manifest lists it."""
-    if not re.fullmatch(r'clairiere-\d{8}-\d{6}-\d{3}', version) or not re.fullmatch(
-        r'(?:house|scene-\d{2}|assets-\d{3}|characters-shared|character-support|character-[a-z]+)', file_name
-    ):
+@router.get('/meregrand/{version}/{file_path:path}')
+def meregrand_file(version: str, file_path: str):
+    """Serve only immutable Unity bundles or media listed in the version manifest."""
+    if not re.fullmatch(r'clairiere-\d{8}-\d{6}-\d{3}', version):
         raise HTTPException(404, 'Contenu introuvable.')
     directory = meregrand_root() / version
     metadata = directory / 'pack.json'
@@ -63,10 +115,14 @@ def meregrand_file(version: str, file_name: str):
         raise HTTPException(404, 'Pack non publié.') from None
     if pack.get('version') != version:
         raise HTTPException(404, 'Pack non publié.')
-    part = next((entry for entry in pack.get('parts', []) if entry.get('name') == file_name), None)
+    part = next((entry for entry in pack.get('parts', []) if entry.get('name') == file_path), None)
+    if not _safe_meregrand_part(file_path, bool(part and part.get('media'))):
+        raise HTTPException(404, 'Contenu introuvable.')
     if not part or not re.fullmatch(r'[A-Fa-f0-9]{64}', part.get('sha256', '')):
         raise HTTPException(404, 'Fichier introuvable dans le pack.')
-    path = directory / file_name
+    path = directory.joinpath(*PurePosixPath(file_path).parts)
+    if not path.resolve().is_relative_to(directory.resolve()):
+        raise HTTPException(404, 'Contenu introuvable.')
     try:
         if not path.is_file() or path.stat().st_size != int(part['bytes']):
             raise HTTPException(404, 'Fichier du pack incomplet.')

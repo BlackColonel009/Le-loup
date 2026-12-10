@@ -1,0 +1,264 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using UnityEditor;
+using UnityEditor.Build.Reporting;
+using UnityEngine;
+
+/// <summary>Exports the Unity player as a Gradle library for the Mordeviel Android host.</summary>
+public static class MereGrandAndroidLibraryBuild
+{
+    const string OutputRoot = @"D:\Mordeviel_Unity\SoireeDeMereGrand\Builds\Android\UnityAsLibrary";
+    const string ManifestAsset = "Assets/Resources/MereGrandVisitPackManifest.json";
+
+    static string ReadGradleProperty(string propertiesFile, string key)
+    {
+        foreach (string line in File.ReadAllLines(propertiesFile))
+        {
+            string trimmed = line.Trim();
+            if (trimmed.StartsWith(key + "=", StringComparison.Ordinal))
+                return trimmed.Substring(key.Length + 1).Trim();
+        }
+        throw new InvalidDataException("Propriété Gradle Unity absente : " + key);
+    }
+
+    static string GroovyString(string value)
+    {
+        return "'" + value.Replace("\\", "\\\\").Replace("'", "\\'") + "'";
+    }
+
+    static void PatchUnityGradleModule(string gradleFile, string propertiesFile)
+    {
+        if (!File.Exists(gradleFile))
+            throw new FileNotFoundException("Script Gradle Unity absent.", gradleFile);
+
+        string source = File.ReadAllText(gradleFile);
+        string streamingAssets = GroovyString(ReadGradleProperty(propertiesFile, "unityStreamingAssets"));
+        string ndkPath = GroovyString(ReadGradleProperty(propertiesFile, "unity.androidNdkPath"));
+        string sdkPath = GroovyString(ReadGradleProperty(propertiesFile, "unity.androidSdkPath"));
+        source = Regex.Replace(source, @"^\s*def\s+unityStreamingAssets\s*=.*$",
+            "def unityStreamingAssets = " + streamingAssets, RegexOptions.Multiline);
+        source = source.Replace("getProperty(\"unity.androidNdkPath\")", ndkPath);
+        source = source.Replace("getProperty(\"unity.androidSdkPath\")", sdkPath);
+
+        if (!source.Contains("def unityStreamingAssets ="))
+        {
+            const string androidBlock = "android {";
+            int insertionPoint = source.IndexOf(androidBlock, StringComparison.Ordinal);
+            if (insertionPoint < 0)
+                throw new InvalidDataException("Bloc android introuvable dans " + gradleFile);
+
+            string newline = source.Contains("\r\n") ? "\r\n" : "\n";
+            string declaration = "def unityStreamingAssets = " + streamingAssets + newline + newline;
+            source = source.Insert(insertionPoint, declaration);
+        }
+
+        File.WriteAllText(gradleFile, source);
+    }
+
+    public static void Export()
+    {
+        try
+        {
+            if (!File.Exists(MereGrandAndroidContentAudit.StagedSceneList))
+                throw new InvalidOperationException("Exporter depuis le projet Android préparé sur D:.");
+            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
+                throw new InvalidOperationException("La cible active doit être Android.");
+
+            string packDirectory = Environment.GetEnvironmentVariable("MEREGRAND_UNITY_PACK_DIR");
+            if (string.IsNullOrWhiteSpace(packDirectory))
+                throw new InvalidOperationException("Pack Clairière local introuvable. Préparer d’abord le pack Android.");
+            packDirectory = Path.GetFullPath(packDirectory);
+            string jsonPath = Path.Combine(packDirectory, "pack.json");
+            if (!Directory.Exists(packDirectory) || !File.Exists(jsonPath))
+                throw new FileNotFoundException("Manifeste pack.json introuvable.", jsonPath);
+            var manifest = JsonUtility.FromJson<MereGrandVisitPackManifest>(File.ReadAllText(jsonPath));
+            if (manifest == null || manifest.parts == null || manifest.parts.Length == 0 ||
+                manifest.version == null || manifest.parts.Any(part =>
+                    part == null || string.IsNullOrWhiteSpace(part.name) || part.bytes <= 0 ||
+                    !File.Exists(Path.Combine(packDirectory, part.name)) ||
+                    new FileInfo(Path.Combine(packDirectory, part.name)).Length != part.bytes))
+                throw new InvalidDataException("Le pack Clairière est incomplet ou son manifeste est invalide.");
+            string bundleManifest = Path.Combine(packDirectory, manifest.version + ".manifest");
+            if (!File.Exists(bundleManifest))
+                throw new FileNotFoundException("Manifeste Unity des AssetBundles absent.", bundleManifest);
+
+            var scenes = new[] { MereGrandVisitPackBuild.Home };
+            if (scenes.Any(scene => !File.Exists(scene)))
+                throw new FileNotFoundException("Scène d’accueil Unity absente.");
+
+            string version = "Unity-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            string output = Path.Combine(OutputRoot, version);
+            if (!output.StartsWith(@"D:\", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("L’export Unity doit rester sur D:.");
+            Directory.CreateDirectory(OutputRoot);
+            if (Directory.Exists(output)) throw new IOException("Dossier d’export déjà présent : " + output);
+
+            MereGrandCharacterRuntimeScope.Restore();
+            bool oldInternet = PlayerSettings.Android.forceInternetPermission;
+            bool oldBundle = EditorUserBuildSettings.buildAppBundle;
+            bool oldExportAsGradleProject = EditorUserBuildSettings.exportAsGoogleAndroidProject;
+            try
+            {
+                using var houseScope = new MereGrandVisitPackBuild.HouseScope();
+                using var characterScope = new MereGrandCharacterRuntimeScope();
+                using var remoteResourcesScope = new RemoteResourcesScope();
+                using var remoteMediaScope = new RemoteMediaScope();
+                File.WriteAllText(ManifestAsset, File.ReadAllText(jsonPath));
+                AssetDatabase.ImportAsset(ManifestAsset, ImportAssetOptions.ForceSynchronousImport);
+                AssetDatabase.SaveAssets();
+                PlayerSettings.Android.forceInternetPermission = true;
+                EditorUserBuildSettings.buildAppBundle = false;
+                EditorUserBuildSettings.exportAsGoogleAndroidProject = true;
+                var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                {
+                    scenes = scenes,
+                    locationPathName = output,
+                    target = BuildTarget.Android,
+                    // This preserves types used by remote bundles; the content itself stays remote.
+                    assetBundleManifestPath = bundleManifest,
+                    options = BuildOptions.Development | BuildOptions.DetailedBuildReport
+                });
+                var summary = report.summary;
+                MereGrandAndroidContentAudit.WritePacked(OutputRoot, "unity-library-packed", report);
+                File.WriteAllText(Path.Combine(OutputRoot, version + "-result.txt"),
+                    summary.result + " bytes=" + summary.totalSize + " errors=" + summary.totalErrors);
+                if (summary.result != BuildResult.Succeeded || summary.totalErrors > 0 ||
+                    !File.Exists(Path.Combine(output, "unityLibrary", "build.gradle")))
+                    throw new Exception("Export Unity Library : " + summary.result + ", erreurs=" + summary.totalErrors);
+
+                // Mordeviel embeds unityLibrary without Unity's launcher module, so Unity's
+                // gradle.properties is not on the host project's property scope. Bake only
+                // the non-compress list and SDK/NDK tool paths into the exported Gradle scripts.
+                string unityProperties = Path.Combine(output, "gradle.properties");
+                PatchUnityGradleModule(Path.Combine(output, "unityLibrary", "build.gradle"), unityProperties);
+                string launcherBuild = Path.Combine(output, "launcher", "build.gradle");
+                if (File.Exists(launcherBuild)) PatchUnityGradleModule(launcherBuild, unityProperties);
+                File.WriteAllText(Path.Combine(OutputRoot, "current.txt"), output);
+                Debug.Log("MEREGRAND_UNITY_LIBRARY_OK " + output + " bytes=" + summary.totalSize);
+            }
+            finally
+            {
+                PlayerSettings.Android.forceInternetPermission = oldInternet;
+                EditorUserBuildSettings.buildAppBundle = oldBundle;
+                EditorUserBuildSettings.exportAsGoogleAndroidProject = oldExportAsGradleProject;
+                if (File.Exists(ManifestAsset)) AssetDatabase.DeleteAsset(ManifestAsset);
+                AssetDatabase.SaveAssets();
+            }
+            EditorApplication.Exit(0);
+        }
+        catch (Exception error)
+        {
+            Debug.LogException(error);
+            try
+            {
+                MereGrandCharacterRuntimeScope.Restore();
+                MereGrandVisitPackBuild.HouseScope.Restore();
+                if (File.Exists(ManifestAsset)) AssetDatabase.DeleteAsset(ManifestAsset);
+            }
+            catch (Exception restoreError) { Debug.LogException(restoreError); }
+            EditorApplication.Exit(1);
+        }
+    }
+
+    sealed class RemoteResourcesScope : IDisposable
+    {
+        const string SourceRoot = "Assets/Resources";
+        const string TargetRoot = "Assets/MereGrandRemoteResources";
+        readonly List<(string Source, string Target)> moved = new();
+
+        internal RemoteResourcesScope()
+        {
+            var files = Directory.GetFiles(SourceRoot, "*", SearchOption.AllDirectories)
+                .Where(path => !path.EndsWith(".meta", StringComparison.OrdinalIgnoreCase))
+                .Where(path => !MereGrandCharacterResources.KeepInPlayer(Path.ChangeExtension(
+                    path.Substring((SourceRoot + Path.DirectorySeparatorChar).Length), null).Replace('\\', '/')))
+                .Select(path => (Source: path.Replace('\\', '/'),
+                    Target: (TargetRoot + "/" + path.Substring((SourceRoot + Path.DirectorySeparatorChar).Length)).Replace('\\', '/')))
+                .ToArray();
+            foreach (var file in files) Directory.CreateDirectory(Path.GetDirectoryName(file.Target));
+            AssetDatabase.Refresh();
+            try
+            {
+                foreach (var file in files)
+                {
+                    string error = AssetDatabase.MoveAsset(file.Source, file.Target);
+                    if (!string.IsNullOrEmpty(error)) throw new IOException(file.Source + " : " + error);
+                    moved.Add(file);
+                }
+                AssetDatabase.Refresh();
+                Debug.Log($"MEREGRAND_PLAYER_REMOTE_RESOURCES {moved.Count} fichiers exclus du Player; manifeste et UI de démarrage conservés.");
+            }
+            catch
+            {
+                Restore();
+                throw;
+            }
+        }
+
+        void Restore()
+        {
+            foreach (var file in moved.AsEnumerable().Reverse())
+            {
+                string error = AssetDatabase.MoveAsset(file.Target, file.Source);
+                if (!string.IsNullOrEmpty(error)) throw new IOException(file.Target + " → " + file.Source + " : " + error);
+            }
+            moved.Clear();
+            AssetDatabase.Refresh();
+            if (AssetDatabase.IsValidFolder(TargetRoot) && !Directory.EnumerateFileSystemEntries(TargetRoot).Any())
+                AssetDatabase.DeleteAsset(TargetRoot);
+        }
+
+        public void Dispose() => Restore();
+    }
+
+    sealed class RemoteMediaScope : IDisposable
+    {
+        const string SourceRoot = "Assets/StreamingAssets";
+        const string TargetRoot = "Assets/MereGrandRemoteMedia";
+        readonly System.Collections.Generic.List<(string Source, string Target)> moved = new();
+
+        internal RemoteMediaScope()
+        {
+            if (!AssetDatabase.IsValidFolder(SourceRoot)) return;
+            var files = Directory.GetFiles(SourceRoot, "*", SearchOption.AllDirectories)
+                .Where(path => !path.EndsWith(".meta", StringComparison.OrdinalIgnoreCase))
+                .Select(path => (Source: path.Replace('\\', '/'),
+                    Target: (TargetRoot + "/" + path.Substring((SourceRoot + Path.DirectorySeparatorChar).Length)).Replace('\\', '/')))
+                .ToArray();
+            foreach (var file in files) Directory.CreateDirectory(Path.GetDirectoryName(file.Target));
+            AssetDatabase.Refresh();
+            try
+            {
+                foreach (var file in files)
+                {
+                    string error = AssetDatabase.MoveAsset(file.Source, file.Target);
+                    if (!string.IsNullOrEmpty(error)) throw new IOException(file.Source + " : " + error);
+                    moved.Add(file);
+                }
+                AssetDatabase.Refresh();
+                Debug.Log($"MEREGRAND_PLAYER_REMOTE_MEDIA {moved.Count} fichiers audio/vidéo exclus du Player.");
+            }
+            catch { Restore(); throw; }
+        }
+
+        void Restore()
+        {
+            foreach (var file in moved.AsEnumerable().Reverse())
+            {
+                string error = AssetDatabase.MoveAsset(file.Target, file.Source);
+                if (!string.IsNullOrEmpty(error)) throw new IOException(file.Target + " → " + file.Source + " : " + error);
+            }
+            moved.Clear();
+            AssetDatabase.Refresh();
+            if (AssetDatabase.IsValidFolder(TargetRoot) && !Directory.EnumerateFileSystemEntries(TargetRoot).Any())
+                AssetDatabase.DeleteAsset(TargetRoot);
+        }
+
+        public void Dispose() => Restore();
+    }
+}
+#endif

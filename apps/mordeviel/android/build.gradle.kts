@@ -5,10 +5,11 @@ allprojects {
     }
 }
 
-val newBuildDir: Directory =
-    rootProject.layout.buildDirectory
-        .dir("../../build")
-        .get()
+val mordevielAndroidBuildPath = System.getenv("MORDEVIEL_ANDROID_BUILD_DIR")
+    ?: "D:/Mordeviel_Unity/Mordeviel/Builds/Android/FlutterBuild"
+val newBuildDir: Directory = rootProject.layout.dir(
+    rootProject.providers.provider { rootProject.file(mordevielAndroidBuildPath) }
+).get()
 rootProject.layout.buildDirectory.value(newBuildDir)
 
 subprojects {
