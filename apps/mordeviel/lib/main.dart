@@ -20,6 +20,7 @@ import 'challenges/challenges_screen.dart';
 import 'design/home_top_bar.dart';
 import 'design/app_version_label.dart';
 import 'social/friend_messages_overlay.dart';
+import 'community/community_screen.dart';
 
 final _appNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -328,9 +329,58 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                         onPressed: () async {
                           if (_checkingGame) return;
                           _checkingGame = true;
-                          late final MereGrandLaunchIdentity identity;
+                          late MereGrandLaunchIdentity identity;
                           try {
                             identity = await MereGrandAccess.prepare();
+                            if (identity.token == null) {
+                              final choice = await showDialog<String>(
+                                context: context,
+                                builder: (dialogContext) => AlertDialog(
+                                  title: const Text('Sauvegarde de ta partie'),
+                                  content: const Text(
+                                    'Sans connexion, cette partie ne sera pas liée à ton compte Mordeviel. Le rattachement du compte au salon est prêt ; l’enregistrement des lunes gagnées dans la bourse Mordeviel reste à raccorder.',
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(dialogContext, 'cancel'),
+                                      child: const Text('Annuler'),
+                                    ),
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(dialogContext, 'guest'),
+                                      child: const Text('Continuer sans sauvegarde'),
+                                    ),
+                                    FilledButton(
+                                      onPressed: () => Navigator.pop(dialogContext, 'login'),
+                                      child: const Text('Se connecter'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (!context.mounted || choice == null || choice == 'cancel') {
+                                _checkingGame = false;
+                                MereGrandAccess.clear();
+                                return;
+                              }
+                              if (choice == 'login') {
+                                await Navigator.of(context).push(
+                                  MaterialPageRoute<void>(builder: (_) => const CommunityScreen()),
+                                );
+                                if (!context.mounted) {
+                                  _checkingGame = false;
+                                  MereGrandAccess.clear();
+                                  return;
+                                }
+                                identity = await MereGrandAccess.prepare();
+                                if (identity.token == null) {
+                                  _checkingGame = false;
+                                  MereGrandAccess.clear();
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(content: Text('Connecte-toi à ton compte Mordeviel avant de lancer la partie.')),
+                                  );
+                                  return;
+                                }
+                              }
+                            }
                           } catch (_) {
                             _checkingGame = false;
                             if (!context.mounted) return;

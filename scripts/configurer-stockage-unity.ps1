@@ -33,7 +33,7 @@ foreach ($name in @('Library','Temp','obj')) {
     & compact.exe /C /I /Q $destination | Out-Null
     if ($entry) {
         # New subdirectories inherit lossless destination compression.
-        & robocopy.exe $source $destination /E /COPY:DAT /DCOPY:T /R:0 /W:0 /XJ /NP /NFL /NDL (('/LOG:')+(Join-Path $storage ('Logs\migration-'+$name+'.log')))
+        & robocopy.exe $source $destination /E /COPY:DAT /DCOPY:T /R:0 /W:0 /XJ /NP /NFL /NDL
         if ($LASTEXITCODE -ge 8) { throw "Copie incomplète de $name : source conservée, voir le journal sur D:." }
         # Compare every source file before removing this derived cache only.
         foreach($file in Get-ChildItem -LiteralPath $source -Recurse -File -Force) {

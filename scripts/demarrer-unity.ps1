@@ -49,6 +49,9 @@ if(!(Test-Path -LiteralPath $unity)){throw 'Éditeur Unity introuvable.'}
 $env:TEMP=Join-Path $storage 'TempProcessus'
 $env:TMP=$env:TEMP
 New-Item -ItemType Directory -Path $env:TEMP -Force | Out-Null
+$env:BEE_CACHE_DIRECTORY=Join-Path $storage 'Cache\BeeGlobal'
+$env:UPM_CACHE_ROOT=Join-Path $storage 'Cache\UPM'
+New-Item -ItemType Directory -Path $env:BEE_CACHE_DIRECTORY,$env:UPM_CACHE_ROOT -Force | Out-Null
 if($Action -eq 'AndroidDebug') {
     $androidPlayer=Join-Path (Split-Path $unity -Parent) 'Data\PlaybackEngines\AndroidPlayer'
     $sdk=Join-Path $androidPlayer 'SDK'
@@ -60,7 +63,6 @@ if($Action -eq 'AndroidDebug') {
     $env:ANDROID_NDK_HOME=$ndk
     $env:JAVA_HOME=$jdk
     $env:GRADLE_USER_HOME=Join-Path $storage 'Cache\Gradle'
-    $env:BEE_CACHE_DIRECTORY=Join-Path $storage 'Cache\BeeGlobal'
     New-Item -ItemType Directory -Path $env:GRADLE_USER_HOME -Force | Out-Null
     New-Item -ItemType Directory -Path (Join-Path $storage 'Builds\Android') -Force | Out-Null
 }

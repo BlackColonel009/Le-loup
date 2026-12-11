@@ -6,11 +6,13 @@ import secrets
 import threading
 import time
 import json
+import uuid
 import unicodedata
 from pathlib import Path
 from collections import defaultdict, deque
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from . import community
 
@@ -82,8 +84,53 @@ def _seat(data, host=False, account=None):
     name = account["nickname"] if account else data.nickname.strip()
     if len(name) < 2 or any(ord(c) < 32 or ord(c) == 127 for c in name):
         raise HTTPException(400, 'Pseudo invalide.')
-    return {'account_id': account['id'] if account else None, 'Name': name, 'IsHost': host, 'Observer': host and not data.hostPlays,
+    return {'account_id': account['id'] if account else None, 'avatar': {}, 'Name': name, 'IsHost': host, 'Observer': host and not data.hostPlays,
                 'Ready': False, 'HasStart': False, 'start': -1, 'loaded': False, 'position': [0., 0., 0.], 'yaw': 0., 'speed': 0., 'motion_at': 0., 'role': 0, 'seen': time.monotonic()}
+
+
+def _attach_account_avatar(request, seat, account):
+    if not account:
+        return
+    db = getattr(request.app.state, 'community', None)
+    if db is None:
+        return
+    from .avatars import avatar_in
+    with db.db() as connection:
+        avatar = avatar_in(connection, account['id'])
+    border = _border_definition(avatar.get('border_id'))
+    seat['avatar'] = {key: avatar.get(key) for key in ('id', 'kind', 'photo_url')}
+    seat['avatar'].update(border)
+    seat['avatar']['user_id'] = account['id']
+
+
+def _border_definition(border_id, pack_catalog=None):
+    from .avatar_styles import BORDERS
+    from . import content_packs
+    if pack_catalog is None:
+        pack_catalog = content_packs.catalog()
+    entry = next((item for item in BORDERS if item.get('id') == border_id), None)
+    if not entry:
+        return {'border_id': 'none', 'border_title': 'Sans bordure', 'border_effect': 'none',
+                'border_colors': [], 'border_asset_url': '', 'border_opening': []}
+    result = {'border_id': entry['id'], 'border_title': entry.get('title', ''),
+              'border_effect': entry.get('effect', 'none'), 'border_colors': entry.get('colors', []),
+              'border_asset': entry.get('asset', ''), 'border_opening': entry.get('opening', []),
+              'border_asset_url': ''}
+    if entry.get('asset'):
+        pack = next((item for item in pack_catalog.get('packs', [])
+                     if item.get('id') == entry.get('pack_id')), None)
+        file = next((item for item in (pack or {}).get('files', [])
+                     if item.get('asset') == entry.get('asset')), None)
+        if file:
+            result['border_asset_url'] = file.get('url', '')
+    return result
+
+
+def _border_catalog():
+    from .avatar_styles import BORDERS
+    from . import content_packs
+    pack_catalog = content_packs.catalog()
+    return {'borders': [_border_definition(item.get('id'), pack_catalog) for item in BORDERS]}
 
 
 def _eligible(seat):
@@ -104,6 +151,8 @@ def _council_seat(room, token):
 def _resume_day(room, now):
     roles = {p['role'] for p in room['seats'].values() if _eligible(p)}
     room['winner'] = 1 if roles == {1} else 2 if roles == {2} else 0
+    if room['winner']:
+        _record_event(room, 'Fin de partie', 'Les Rubines ont gagné.' if room['winner'] == 1 else 'Les Loups ont gagné.')
     room.update(phase=11 if room['winner'] else 4, day_ends=now+room['day'])
     for seat in room['seats'].values():
         seat['motion_at'] = time.monotonic()
@@ -114,12 +163,16 @@ def _advance_phase(room):
     while room['phase'] in (4, 5):
         if room['phase'] == 4 and now >= room['day_ends']:
             room['phase'] = 5
+            room['night_number'] = room.get('night_number', 0) + 1
+            _record_event(room, f"Nuit {room['night_number']}", 'La nuit tombe sur la clairière.')
             room['night_ends'] = room['day_ends'] + room['night']
             room['lantern_fault_at'] = room['day_ends'] + 22 + secrets.randbelow(24)
         elif room['phase'] == 5 and now >= room['night_ends']:
             room.update(phase=6, council_ends=room['night_ends']+5, condemned='', condemned_wolf=False,
                         council_number=room.get('council_number', 0)+1,
                         candidates=[token for token, seat in room['seats'].items() if _eligible(seat)])
+            _record_event(room, f"Jour {room['night_number'] + 1}", 'L’aube arrive. Les joueurs rejoignent le conseil.')
+            _record_event(room, 'Conseil de la clairière', f"Le conseil du jour {room['night_number'] + 1} commence.", kind='council_start')
             for seat in room['seats'].values():
                 seat.update(council_seat=-1, vote=-2, speed=0.)
         else:
@@ -142,8 +195,10 @@ def _advance_phase(room):
                 for token in present:
                     _council_seat(room, token)
                 room.update(phase=8, council_ends=now+90)
+                _record_event(room, 'Délibérations', 'Les joueurs discutent avant le vote.', kind='council_debate')
     elif phase == 8 and now >= room['council_ends']:
         room.update(phase=9, council_ends=now+room['council'])
+        _record_event(room, 'Vote du conseil', 'Les joueurs choisissent un suspect.', kind='council_vote')
     elif phase == 9 and now >= room['council_ends']:
         present = [p for p in room['seats'].values() if _eligible(p)]
         needed = len(present)//2+1
@@ -153,7 +208,12 @@ def _advance_phase(room):
                 target['eliminated'] = True
                 room.update(phase=10, council_ends=now+COUNCIL_VERDICT_SECONDS,
                             condemned=target['Name'], condemned_wolf=target['role'] == 2)
+                _record_event(room, 'Verdict du conseil', f"{target['Name']} a été condamné. " +
+                              ('Le Cobra confirme qu’il s’agissait d’un Loup.' if target['role'] == 2 else
+                               'Le Cobra confirme qu’il ne s’agissait pas du Loup.'),
+                              actor=target['Name'], kind='vote_elimination')
                 return
+        _record_event(room, 'Aucune majorité', 'Aucun joueur n’a obtenu la majorité. La partie continue.', kind='no_majority')
         _resume_day(room, now)
     elif phase == 10 and now >= room['council_ends']:
         _resume_day(room, now)
@@ -169,8 +229,62 @@ def _chat_channel(room, seat):
     return 0
 
 
-def _snapshot(code, room, seat, error=''):
+def _record_event(room, title, text, *, actor='', kind='story'):
+    events = room.setdefault('event_log', [])
+    events.append({'day': max(1, int(room.get('night_number', 0)) + 1),
+                   'night': int(room.get('night_number', 0)), 'kind': kind,
+                   'title': str(title)[:80], 'text': str(text)[:240], 'actor': str(actor)[:24]})
+    if len(events) > 400:
+        del events[:len(events) - 400]
+
+
+def _ensure_record_tables(connection):
+    connection.executescript('''
+    CREATE TABLE IF NOT EXISTS meregrand_matches(
+      match_id TEXT PRIMARY KEY, started REAL NOT NULL, ended REAL NOT NULL,
+      winner INTEGER NOT NULL, event_log TEXT NOT NULL, roster TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS meregrand_match_players(
+      match_id TEXT NOT NULL, user_id INTEGER NOT NULL, nickname TEXT NOT NULL,
+      role INTEGER NOT NULL, won INTEGER NOT NULL, avatar TEXT NOT NULL,
+      PRIMARY KEY(match_id,user_id));
+    CREATE INDEX IF NOT EXISTS meregrand_match_user ON meregrand_match_players(user_id,match_id);
+    ''')
+
+
+def _persist_finished_match(request, room):
+    if room.get('phase') != 11 or room.get('winner') not in (1, 2) or room.get('recorded'):
+        return
+    db = getattr(request.app.state, 'community', None)
+    if db is None:
+        return
+    roster = [{'nickname': p['Name'], 'role': int(p['role']), 'observer': bool(p['Observer']),
+               'avatar': p.get('avatar') or {}} for p in room['seats'].values()]
+    try:
+        with db.db() as connection:
+            _ensure_record_tables(connection)
+            connection.execute('INSERT OR IGNORE INTO meregrand_matches VALUES(?,?,?,?,?,?)',
+                               (room['match_id'], room['started_at'], time.time(), room['winner'],
+                                json.dumps(room.get('event_log', []), ensure_ascii=False),
+                                json.dumps(roster, ensure_ascii=False)))
+            for player in room['seats'].values():
+                uid = player.get('account_id')
+                if uid is None or player['Observer']:
+                    continue
+                won = int((room['winner'] == 1 and player['role'] == 1) or
+                          (room['winner'] == 2 and player['role'] == 2))
+                connection.execute('INSERT OR IGNORE INTO meregrand_match_players VALUES(?,?,?,?,?,?)',
+                                   (room['match_id'], uid, player['Name'], int(player['role']), won,
+                                    json.dumps(player.get('avatar') or {}, ensure_ascii=False)))
+        room['recorded'] = True
+    except Exception:
+        # A transient DB error must not break the live match; a later poll retries.
+        return
+
+
+def _snapshot(code, room, seat, error='', request=None):
     _advance_phase(room)
+    if request is not None:
+        _persist_finished_match(request, room)
     now = time.time()
     _advance_grab_duel(room, now)
     duel = room.get('grab_duel')
@@ -199,7 +313,10 @@ def _snapshot(code, room, seat, error=''):
     # A public seat is intentionally constructed without the secret role field.
     return {'Code': code, 'Phase': room['phase'], 'WolfCount': room['wolves'],
                 'GrabDuel': ({k: duel[k] for k in ('Id', 'Wolf', 'Rubine', 'StartAt', 'EndAt', 'WolfPresses', 'RubinePresses', 'Result')} if duel else None),
-                'Seats': [{k: p[k] for k in ('Name', 'IsHost', 'Observer', 'Ready', 'HasStart')}
+                'Seats': [{'Name': p['Name'], 'IsHost': p['IsHost'], 'Observer': p['Observer'],
+                           'Ready': p['Ready'], 'HasStart': p['HasStart'],
+                           'Role': int(p['role']) if room['phase'] == 11 else 0,
+                           'Avatar': p.get('avatar') or {}}
                        for p in room['seats'].values()],
                 'IsHost': seat['IsHost'], 'Observer': seat['Observer'], 'Ready': seat['Ready'],
                 'OwnName': seat['Name'], 'OwnStart': seat.get('start', -1), 'OwnRole': seat['role'], 'ReminderCount': 0, 'Error': error,
@@ -221,6 +338,7 @@ def _snapshot(code, room, seat, error=''):
                 'Eliminated': bool(seat.get('eliminated')), 'CouncilEndsAt': room.get('council_ends', 0),
                 'CouncilSeat': seat.get('council_seat', -1), 'OwnVote': seat.get('vote', -2),
                 'CouncilNumber': room.get('council_number', 0), 'Winner': room.get('winner', 0),
+                'MatchId': room.get('match_id', ''), 'MatchHistory': room.get('event_log', []),
                 'Candidates': [(room['seats'][t]['Name'] if _eligible(room['seats'].get(t)) else '')
                                for t in room.get('candidates', ())] if room['phase'] == 9 else [],
                 'Condemned': room.get('condemned', '') if room['phase'] == 10 else '',
@@ -284,6 +402,101 @@ def game_access(request: Request, authorization: str = Header(default='')):
             'Nickname': account['nickname'] if account else ''}
 
 
+@router.get('/profile')
+def game_profile(request: Request, authorization: str = Header(default='')):
+    """Read-only Mordeviel wallet and Soirée match history for the signed-in account."""
+    if not authorization:
+        raise HTTPException(401, 'Compte Mordeviel requis.')
+    account = _account(request, authorization)
+    db = getattr(request.app.state, 'community', None)
+    from .avatars import avatar_in
+    from .coins import balance_in, bronze_balance_in
+    with db.db() as connection:
+        avatar = avatar_in(connection, account['id'])
+        gold, bronze = balance_in(connection, account['id']), bronze_balance_in(connection, account['id'])
+        _ensure_record_tables(connection)
+        totals = connection.execute('SELECT COUNT(*) games,COALESCE(SUM(won),0) wins FROM meregrand_match_players WHERE user_id=?', (account['id'],)).fetchone()
+        rows = connection.execute('''SELECT m.match_id,m.started,m.ended,m.winner,p.role,p.won,m.event_log,m.roster
+          FROM meregrand_match_players p JOIN meregrand_matches m ON m.match_id=p.match_id
+          WHERE p.user_id=? ORDER BY m.ended DESC LIMIT 10''', (account['id'],)).fetchall()
+    recent = []
+    wins = 0
+    for row in rows:
+        won = bool(row['won'])
+        recent.append({'id': row['match_id'], 'startedAt': row['started'], 'endedAt': row['ended'],
+                       'winner': row['winner'], 'role': row['role'], 'won': won,
+                       'events': json.loads(row['event_log']), 'roster': json.loads(row['roster'])})
+    return {'id': account['id'], 'nickname': account['nickname'],
+            'avatar': {**avatar, **_border_definition(avatar.get('border_id'))},
+            'borders': _border_catalog()['borders'],
+            'portraitUrl': '/api/meregrand/rooms/profile/portrait', 'gold': gold, 'bronze': bronze,
+            'games': totals['games'], 'wins': totals['wins'], 'losses': totals['games']-totals['wins'], 'recent': recent,
+            'combatStatsAvailable': False}
+
+
+@router.get('/profile/portrait')
+def game_profile_portrait(request: Request, authorization: str = Header(default='')):
+    """Resolve the signed-in account's selected Mordeviel portrait without accepting a client path."""
+    if not authorization:
+        raise HTTPException(401, 'Compte Mordeviel requis.')
+    account = _account(request, authorization)
+    from .avatars import CATALOG, directory, avatar_in
+    from . import content_packs
+    db = getattr(request.app.state, 'community', None)
+    with db.db() as connection:
+        avatar = avatar_in(connection, account['id'])
+    if avatar.get('kind') == 'photo':
+        photo_name = str(avatar.get('photo_url') or '').rsplit('/', 1)[-1]
+        if len(photo_name) != 37 or not photo_name.endswith('.webp') or any(c not in '0123456789abcdef' for c in photo_name[:-5]):
+            raise HTTPException(404, 'Portrait indisponible.')
+        path = directory(db) / photo_name
+        if path.is_file():
+            return FileResponse(path, media_type='image/webp', headers={'Cache-Control':'private,max-age=300'})
+    entry = next((item for item in CATALOG if item['id'] == avatar.get('id')), None)
+    if not entry:
+        raise HTTPException(404, 'Portrait indisponible.')
+    pack = next((item for item in content_packs.catalog().get('packs', []) if item.get('id') == entry.get('pack_id')), None)
+    file = next((item for item in (pack or {}).get('files', []) if item.get('asset') == entry.get('asset')), None)
+    if not pack or not file:
+        raise HTTPException(404, 'Portrait indisponible.')
+    path = content_packs.root() / pack['id'] / pack['version'] / file['sha256']
+    if not path.is_file():
+        raise HTTPException(404, 'Portrait indisponible.')
+    media = 'image/png' if entry['asset'].lower().endswith('.png') else 'image/jpeg'
+    return FileResponse(path, media_type=media, headers={'Cache-Control':'private,max-age=300'})
+
+
+@router.get('/account-portrait/{target_id}')
+def game_account_portrait(target_id: int, request: Request, authorization: str = Header(default='')):
+    """Serve a lobby member's selected avatar to authenticated Mordeviel players only."""
+    if not authorization:
+        raise HTTPException(401, 'Compte Mordeviel requis.')
+    viewer = _account(request, authorization)
+    db = getattr(request.app.state, 'community', None)
+    from .avatars import CATALOG, directory, avatar_in
+    from . import content_packs
+    with db.db() as connection:
+        target = connection.execute('SELECT banned,email_verified FROM users WHERE id=?', (target_id,)).fetchone()
+        blocked = connection.execute('SELECT 1 FROM social_blocks WHERE (user_id=? AND target_id=?) OR (user_id=? AND target_id=?)',
+                                     (viewer['id'], target_id, target_id, viewer['id'])).fetchone()
+        if not target or target['banned'] or not target['email_verified'] or blocked:
+            raise HTTPException(404, 'Portrait indisponible.')
+        avatar = avatar_in(connection, target_id)
+    if avatar.get('kind') == 'photo':
+        name = str(avatar.get('photo_url') or '').rsplit('/', 1)[-1]
+        if len(name) == 37 and name.endswith('.webp') and all(c in '0123456789abcdef' for c in name[:-5]):
+            path = directory(db) / name
+            if path.is_file(): return FileResponse(path, media_type='image/webp', headers={'Cache-Control':'private,max-age=300'})
+    entry = next((item for item in CATALOG if item['id'] == avatar.get('id')), None)
+    pack = next((item for item in content_packs.catalog().get('packs', []) if item.get('id') == (entry or {}).get('pack_id')), None)
+    file = next((item for item in (pack or {}).get('files', []) if item.get('asset') == (entry or {}).get('asset')), None)
+    if not pack or not file: raise HTTPException(404, 'Portrait indisponible.')
+    path = content_packs.root() / pack['id'] / pack['version'] / file['sha256']
+    if not path.is_file(): raise HTTPException(404, 'Portrait indisponible.')
+    media = 'image/png' if entry['asset'].lower().endswith('.png') else 'image/jpeg'
+    return FileResponse(path, media_type=media, headers={'Cache-Control':'private,max-age=300'})
+
+
 @router.post('/access/ticket')
 def game_ticket(data: AccessTicketRequest, request: Request, authorization: str = Header(default='')):
     if not authorization:
@@ -324,14 +537,18 @@ def create(data: Entrance, request: Request, authorization: str = Header(default
         if len(_rooms) >= 64:
             raise HTTPException(503, 'Les salons sont occupés.')
         seat = _seat(data, True, account)
+        _attach_account_avatar(request, seat, account)
         code = f'{secrets.randbelow(1000000):06d}'
         while code in _rooms:
             code = f'{secrets.randbelow(1000000):06d}'
         token = secrets.token_urlsafe(32)
         room = {'phase': 0, 'wolves': 1, 'day': 300, 'night': 210, 'council': 120,
-                    'seats': {token: seat}, 'notice': '', 'active': time.monotonic()}
+                    'seats': {token: seat}, 'notice': '', 'active': time.monotonic(),
+                    'match_id': uuid.uuid4().hex, 'started_at': time.time(), 'night_number': 0,
+                    'event_log': [], 'recorded': False}
+        _record_event(room, 'Le salon est ouvert', 'La partie se prépare dans la clairière.')
         _rooms[code] = room
-        return {'token': token, 'state': _snapshot(code, room, seat)}
+        return {'token': token, 'state': _snapshot(code, room, seat, request=request)}
 
 
 @router.post('/{code}/join')
@@ -343,6 +560,7 @@ def join(code: str, data: Entrance, request: Request, authorization: str = Heade
         if not room or room['phase'] != 0:
             raise HTTPException(404, 'Salon indisponible.')
         seat = _seat(data, account=account)
+        _attach_account_avatar(request, seat, account)
         if sum(not p['Observer'] for p in room['seats'].values()) >= 20:
             raise HTTPException(409, 'Salon complet.')
         if any(p['Name'].casefold() == seat['Name'].casefold() for p in room['seats'].values()):
@@ -352,14 +570,14 @@ def join(code: str, data: Entrance, request: Request, authorization: str = Heade
         token = secrets.token_urlsafe(32)
         room['seats'][token] = seat
         room['active'] = time.monotonic()
-        return {'token': token, 'state': _snapshot(code, room, seat)}
+        return {'token': token, 'state': _snapshot(code, room, seat, request=request)}
 
 
 @router.get('/{code}')
-def poll(code: str, authorization: str | None = Header(default=None)):
+def poll(code: str, request: Request, authorization: str | None = Header(default=None)):
     with _lock:
         room, seat, _ = _resolve(code, authorization)
-        return _snapshot(code, room, seat)
+        return _snapshot(code, room, seat, request=request)
 
 
 
@@ -372,9 +590,10 @@ def _try_load(room):
             p['position'] = room['starts'][p['start'] * 3:p['start'] * 3 + 3]
             p['yaw'], p['speed'] = 0., 0.
     room['phase'] = 3
+    _record_event(room, 'La partie commence', 'Les joueurs arrivent dans la clairière.', kind='match_start')
 
 @router.post('/{code}/command')
-def command(code: str, data: Command, authorization: str | None = Header(default=None)):
+def command(code: str, data: Command, request: Request, authorization: str | None = Header(default=None)):
     with _lock:
         room, seat, token = _resolve(code, authorization)
         cmd, value, error = data.command, data.value, ''
@@ -388,6 +607,7 @@ def command(code: str, data: Command, authorization: str | None = Header(default
                 error = 'Élimination indisponible.'
             else:
                 seat['eliminated'], seat['speed'] = True, 0.
+                _record_event(room, 'Un joueur est éliminé', f"{seat['Name']} a été éliminé.", actor=seat['Name'], kind='elimination')
         elif seat.get('eliminated') and cmd != 17:
             error = 'Action indisponible pour un fantôme.'
         elif cmd == 24:
@@ -492,6 +712,7 @@ def command(code: str, data: Command, authorization: str | None = Header(default
                 secrets.SystemRandom().shuffle(players)
                 for i, p in enumerate(players):
                     p['role'] = 2 if i < room['wolves'] else 1
+                _record_event(room, 'Les rôles sont tirés', f"{room['wolves']} Loup(s) et {len(players)-room['wolves']} Rubine(s) ont été attribués.", kind='roles_drawn')
                 room['phase'] = 2
                 room['notice'] = ''
         elif cmd == 4 and room['phase'] == 2 and not seat['Observer'] and 0 <= value < 3:
@@ -507,6 +728,7 @@ def command(code: str, data: Command, authorization: str | None = Header(default
             seat['loaded'] = True
             if all(p['loaded'] for p in room['seats'].values() if not p['Observer']):
                 room['phase'], room['day_ends'] = 4, time.time() + room['day']
+                _record_event(room, 'Jour 1', 'Les joueurs arrivent dans la clairière. La première journée commence.', kind='day_start')
                 for p in room['seats'].values():
                     p['motion_at'] = time.monotonic()
         elif cmd == 11 and room['phase'] in (4, 5) and not seat['Observer']:
@@ -525,6 +747,7 @@ def command(code: str, data: Command, authorization: str | None = Header(default
             if room.get('malefic_night') != room['night_ends']:
                 room['malefic_night'] = room['night_ends']
                 room['malefic_name'] = seat['Name']
+                _record_event(room, 'Lune rouge', 'Le bras maudit a été activé.', actor=seat['Name'], kind='red_moon')
             elif room.get('malefic_name') != seat['Name']:
                 error = 'Le bras maudit est déjà actif.'
         elif cmd == 22:
@@ -538,6 +761,7 @@ def command(code: str, data: Command, authorization: str | None = Header(default
             else:
                 room.update(howl_author=seat['Name'], howl_night=room['night_ends'],
                             howl_at=now, howl_position=seat['position'][:])
+                _record_event(room, 'Appel de la meute', 'Le Loup maléfique a appelé les autres Loups.', actor=seat['Name'], kind='pack_howl')
         elif cmd == 23:
             now = time.time()
             wolf_message = room['phase'] == 5 and seat['role'] == 2
@@ -559,6 +783,10 @@ def command(code: str, data: Command, authorization: str | None = Header(default
             else:
                 broken = room.get('broken_lanterns', 0)
                 room['broken_lanterns'] = broken | (1 << value) if cmd == 15 else broken & ~(1 << value)
+                if cmd == 15 and not (broken & (1 << value)):
+                    _record_event(room, 'Lanterne en panne', f"Une lanterne ({value + 1}) est tombée en panne.", actor=seat['Name'], kind='lantern_broken')
+                elif cmd == 16 and (broken & (1 << value)):
+                    _record_event(room, 'Lanterne réparée', f"Une lanterne ({value + 1}) a été réparée.", actor=seat['Name'], kind='lantern_repaired')
         elif cmd == 14 and room['phase'] in (4, 5) and not seat['Observer'] and seat['role'] == 1:
             now = time.time()
             if now - seat.get('alert_at', 0) < 15:
@@ -584,7 +812,7 @@ def command(code: str, data: Command, authorization: str | None = Header(default
                 seat['position'], seat['speed'], seat['motion_at'] = route['target'][:], 0., time.monotonic()
         else:
             error = 'Commande indisponible.'
-        return _snapshot(code, room, seat, error)
+        return _snapshot(code, room, seat, error, request=request)
 
 
 @router.delete('/{code}')
