@@ -113,6 +113,7 @@ class _VillageChatState extends State<VillageChat> {
   }
 
   String get _command => switch (_channel.kind) {
+    'lobby' => 'lobby.chat',
     'day' => 'day.chat',
     'wolves' => 'wolves.chat',
     _ => 'bond.chat',
@@ -121,7 +122,7 @@ class _VillageChatState extends State<VillageChat> {
     if (!_channel.writable || _text.text.trim().isEmpty) return;
     widget.onSend(
       _command,
-      (widget.room['game'] as Map)['phase_revision'] as int,
+      (widget.room['game'] as Map?)?['phase_revision'] as int? ?? 0,
       _text.text.trim(),
       replyTo: _reply?['id'] as String?,
     );
@@ -141,7 +142,7 @@ class _VillageChatState extends State<VillageChat> {
     }
     widget.onSend(
       reaction ? 'reaction.send' : _command,
-      (widget.room['game'] as Map)['phase_revision'] as int,
+      (widget.room['game'] as Map?)?['phase_revision'] as int? ?? 0,
       stickerMessage(sticker),
       replyTo: reaction ? null : _reply?['id'] as String?,
     );
@@ -166,7 +167,8 @@ class _VillageChatState extends State<VillageChat> {
         : alive;
     return (widget.room['players'] as List? ?? [])
         .whereType<Map>()
-        .where((p) => p['id'] != self && members.contains(p['id']))
+        .where((p) => p['id'] != self && (channel.kind == 'lobby'
+            ? p['connected'] == true : members.contains(p['id'])))
         .toList();
   }
 

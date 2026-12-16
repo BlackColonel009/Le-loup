@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:audioplayers/audioplayers.dart';
 import '../audio/classic_audio.dart';
+import '../audio/secondary_audio_policy.dart';
 import 'social_api.dart';
 import 'social_service.dart';
 import 'social_notifications.dart';
@@ -180,14 +181,18 @@ class FriendMessagesService extends ChangeNotifier with WidgetsBindingObserver {
     final now = DateTime.now();
     if (_lastSound != null && now.difference(_lastSound!).inSeconds < 2) return;
     _lastSound = now;
-    unawaited(
-      (_sound ??= AudioPlayer())
-          .play(
+    final sound = _sound ??= AudioPlayer();
+    unawaited(() async {
+      try {
+        await prepareSecondaryAudioPlayer(sound);
+        await sound.play(
             AssetSource('audio/classic/message_drop.wav'),
-            volume: settings.effectLevel * .65,
-          )
-          .catchError((Object _) {}),
-    );
+            volume: settings.effectVolume(.65),
+          );
+      } catch (_) {
+        // Notification sounds must not take focus from game narration.
+      }
+    }());
   }
 
   void dismiss(int friendId) {

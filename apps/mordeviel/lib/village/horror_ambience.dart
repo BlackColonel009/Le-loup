@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:audioplayers/audioplayers.dart';
 import '../audio/classic_audio.dart';
+import '../audio/secondary_audio_policy.dart';
 import '../content/pack_store.dart';
 import '../services/immersion_preferences.dart';
 import 'owl_flight.dart';
@@ -97,8 +99,12 @@ class _HorrorAmbienceState extends State<HorrorAmbience>
 
   void _audioLevels() {
     final a = ClassicAudio.instance;
+    if (a.matchFinished || a.scene != AudioScene.host) {
+      _player?.stop();
+      return;
+    }
     _player?.setVolume(
-      a.muted || a.scene != AudioScene.host ? 0 : a.effectLevel * .45,
+      a.muted || a.scene != AudioScene.host ? 0 : a.effectVolume(.45),
     );
   }
 
@@ -133,9 +139,20 @@ class _HorrorAmbienceState extends State<HorrorAmbience>
         !a.muted &&
         a.effectLevel > 0 &&
         a.scene == AudioScene.host) {
-      (_player ??= AudioPlayer())
-          .play(DeviceFileSource(path), volume: a.effectLevel * .45)
-          .catchError((Object _) {});
+      final player = _player ??= AudioPlayer();
+      unawaited(() async {
+        try {
+          await prepareSecondaryAudioPlayer(player);
+          if (!mounted || !_allowed || !widget.night || a.matchFinished ||
+              a.muted || a.scene != AudioScene.host) return;
+          await player.play(
+            DeviceFileSource(path),
+            volume: a.effectVolume(.45),
+          );
+        } catch (_) {
+          // Horror ambience must never take focus from the narrator.
+        }
+      }());
     }
   }
 

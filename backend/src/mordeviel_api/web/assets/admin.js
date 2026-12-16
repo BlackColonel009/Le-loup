@@ -18,6 +18,12 @@ function updateAdminListControls(prefix,total,limit,step,label){
   $('#'+prefix+'-less').hidden=limit<=step||total<=step;
 }
 function logout(){adminToken=null;verification=null;editing=null;adminCards=[];cardsLimit=6;trialsLimit=5;setAdminSection('announcements-admin');$('#admin-cards').replaceChildren();$('#admin-dashboard').hidden=true;$('#admin-login').hidden=false;$('#login-form').hidden=false;$('#verify-form').hidden=true;$('#password').value='';$('#verify-code').value='';$('#card-form').reset();$('#download-form').reset();$('#download-status').textContent='';adminStatus('Session fermée.');}
+function showSource(){
+  const hosted=$('#download-mode').value==='hosted';
+  $('#hosted-fields').hidden=!hosted;
+  $('#external-fields').hidden=hosted;
+}
+$('#download-mode').addEventListener('change',showSource);
 async function loadAdmin(){
   await loadAnnouncementsAdmin();
   await loadCollectionAdmin();
@@ -25,6 +31,14 @@ async function loadAdmin(){
   fillMail(mail);
   const data=await api('/community/admin/site/cards',undefined,adminToken,'GET');adminCards=data.cards;
   const download=await api('/community/admin/site/download',undefined,adminToken,'GET');
+  $('#download-mode').value=download.download_mode||'external';
+  const files=$('#download-apk');
+  files.replaceChildren(new Option('Choisir un APK',''));
+  for(const f of (download.apks||[]).sort((a,b)=>b.date-a.date)){
+    files.add(new Option(new Date(f.date*1000).toLocaleString('fr-FR')+' · '+(f.size/1e6).toFixed(1)+' Mo · '+f.hash.slice(0,12),f.hash));
+  }
+  files.value=download.download_apk||'';
+  showSource();
   $('#download-url').value=download.download_url;$('#download-version').value=download.download_version;$('#download-enabled').checked=download.download_enabled;
   $('#admin-login').hidden=true;$('#admin-dashboard').hidden=false;
   renderAdminCards();
@@ -74,6 +88,8 @@ window.addEventListener('pagehide',()=>{adminToken=null;});
 $('#download-form').addEventListener('submit',event=>{
   event.preventDefault();busy(event.target,async()=>{
     const data=await api('/community/admin/site/download',{
+      download_mode:$('#download-mode').value,
+      download_apk:$('#download-apk').value,
       download_url:$('#download-url').value.trim(),
       download_version:$('#download-version').value.trim(),
       download_enabled:$('#download-enabled').checked

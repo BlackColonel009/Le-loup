@@ -29,6 +29,48 @@ class MainActivity : FlutterActivity() {
     }
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mordeviel/updates")
+            .setMethodCallHandler { call, result ->
+                try {
+                    val allowed = Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls()
+                    when (call.method) {
+                        "settings" -> {
+                            if (!allowed) startActivity(Intent(
+                                android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                android.net.Uri.parse("package:$packageName")
+                            ))
+                            result.success(null)
+                        }
+                        "install" -> {
+                            val file = java.io.File(cacheDir, "updates/mordeviel.apk")
+                            val apk = packageManager.getPackageArchiveInfo(file.path, 0)
+                            val expected = call.argument<String>("version")!!.split('+')
+                            val current = packageManager.getPackageInfo(packageName, 0)
+                            fun code(info: android.content.pm.PackageInfo) =
+                                androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(info)
+                            when {
+                                apk == null || apk.packageName != packageName ->
+                                    result.error("invalid", null, null)
+                                apk.versionName != expected.first() || code(apk) < code(current) ||
+                                    (expected.size > 1 && expected[1].toLong() != code(apk)) ->
+                                    result.error("version", null, null)
+                                !allowed -> result.success(false)
+                                else -> {
+                                    val uri = androidx.core.content.FileProvider.getUriForFile(
+                                        this, "$packageName.updates", file)
+                                    startActivity(Intent(Intent.ACTION_VIEW)
+                                        .setDataAndType(uri, "application/vnd.android.package-archive")
+                                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                                    result.success(true)
+                                }
+                            }
+                        }
+                        else -> result.notImplemented()
+                    }
+                } catch (_: Exception) {
+                    result.error("installer", null, null)
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mordeviel/mere_grand")
             .setMethodCallHandler { call, result ->
                 if (call.method != "launch") {

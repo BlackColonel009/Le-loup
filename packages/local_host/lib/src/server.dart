@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'night_game.dart';
+import 'chat_stickers.g.dart';
 import 'card_variants.dart';
 import 'role_rules.dart';
 import 'game_host.dart';
@@ -90,6 +91,37 @@ class LocalHost implements GameHost {
   final _tokens = <String, String>{};
   final _roles = <String, String>{};
   NightGame? _game;
+  final _lobbyMessages = <Map<String, String>>[];
+  final _lobbyLast = <String, DateTime>{};
+  int _lobbySequence = 0;
+
+  void _lobbyChat(String id, Map data) {
+    final text = data['text'];
+    if (text is! String || text.trim().isEmpty || text.length > 300) {
+      throw ArgumentError('Message de 1 à 300 caractères.');
+    }
+    validateStickerMessage(text);
+    final reply = data['reply_to'];
+    final quote = _lobbyMessages.where((m) => m['id'] == reply).firstOrNull;
+    if (reply != null && quote == null) throw ArgumentError('Message expiré.');
+    final now = DateTime.now();
+    final last = _lobbyLast[id];
+    if (last != null && now.difference(last).inMilliseconds < 1000) {
+      throw StateError('Patiente une seconde entre deux messages.');
+    }
+    _lobbyLast[id] = now;
+    _lobbyMessages.add({
+      'id': 'lobby-${++_lobbySequence}',
+      'author': id,
+      'text': text.trim(),
+      if (quote != null) ...{
+        'reply_id': quote['id']!,
+        'reply_author': quote['author']!,
+        'reply_text': quote['text']!,
+      },
+    });
+    if (_lobbyMessages.length > 50) _lobbyMessages.removeAt(0);
+  }
   Timer? _phaseTimer;
   Timer? _sentenceTimer;
 
@@ -438,6 +470,8 @@ class LocalHost implements GameHost {
       editions[id] = card.$2;
     }
     started = true;
+    _lobbyMessages.clear();
+    _lobbyLast.clear();
     for (final timer in _reconnectExpiry.values) {
       timer.cancel();
     }
@@ -531,7 +565,8 @@ class LocalHost implements GameHost {
   Stream<Map<String, dynamic>> get updates => _updates.stream;
 
   Map<String, dynamic> get publicSnapshot => {
-    'features': ['house_reactions', 'voice'],
+    'features': ['house_reactions', 'voice', 'lobby_chat'],
+    if (!started) 'lobby_messages': List.of(_lobbyMessages),
     'test_mode': _testMode,
     'has_bots': _players.values.any((p) => p['is_bot'] == true),
     'bot_count': _players.values.where((p) => p['is_bot'] == true).length,
@@ -831,9 +866,14 @@ class LocalHost implements GameHost {
         _publish();
       } else if (data['type'] == 'game.action' &&
           _peers.containsKey(socket) &&
-          _game != null) {
+          (_game != null || (!started && data['action'] == 'lobby.chat'))) {
         try {
-          _game!.act(_peers[socket]!['id'] as String, data);
+          final author = _peers[socket]!['id'] as String;
+          if (_game == null) {
+            _lobbyChat(author, data);
+          } else {
+            _game!.act(author, data);
+          }
           _publish();
         } on StateError catch (failure) {
           error(failure.message.toString());

@@ -38,6 +38,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'stickers/chat_stickers.dart';
 import 'voice/game_voice.dart';
 import 'voice/voice_bar.dart';
+import 'voice/voice_tip.dart';
 import 'voice/voice_settings.dart';
 
 class LocalLobbyScreen extends StatefulWidget {
@@ -78,7 +79,32 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
   final _voiceSpeakers = ValueNotifier<Set<String>>({});
   bool _supportsFeature(String feature) =>
       (_room?['features'] as List? ?? const []).contains(feature);
+  final _seenVoiceTips = <String>{};
+
   Widget? get _voiceControls {
+    final controls = _voiceBar;
+    if (controls == null || !_connected || !_supportsFeature('voice') ||
+        _room?['phase'] != 'lobby') return controls;
+    final enabled = _room?['voice_enabled'] == true;
+    final tip = enabled ? 'join' : 'disabled';
+    final message = enabled
+        ? 'Touche le casque pour rejoindre le vocal. Maintiens le micro pour parler et relâche pour le couper. Le cadenas garde le micro ouvert.'
+        : _host is OnlineHost
+        ? 'Tu es le MDJ. Active le vocal ci-dessous pour que les joueurs puissent se parler dès maintenant.'
+        : _room?['auto_mdj'] != null
+        ? 'Le vocal est désactivé dans ce salon automatique. Utilise l’onglet Chats pour discuter.'
+        : 'Quand le MDJ active le vocal, touche le casque pour rejoindre la discussion. En attendant, utilise l’onglet Chats.';
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (!_seenVoiceTips.contains(tip))
+          VoiceTip(message, key: ValueKey(tip), onDismiss: () => _seenVoiceTips.add(tip)),
+        controls,
+      ],
+    );
+  }
+
+  Widget? get _voiceBar {
     if (_voice == null) return null;
     if (!_supportsFeature('voice')) {
       return _host == null
@@ -91,7 +117,25 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
               ),
             );
     }
-    if (_host == null && _room?['voice_enabled'] != true) return null;
+    if (_room?['voice_enabled'] != true) {
+      if (_room?['phase'] != 'lobby') return _host is OnlineHost
+          ? TextButton.icon(
+              onPressed: () => showVoiceSettings(context, _host as OnlineHost),
+              icon: const Icon(Icons.headset_mic_outlined),
+              label: const Text('Configurer le vocal'),
+            ) : null;
+      if (_host is OnlineHost) {
+        return TextButton.icon(
+          onPressed: () => showVoiceSettings(context, _host as OnlineHost),
+          icon: const Icon(Icons.headset_mic_outlined),
+          label: const Text('Activer le vocal du salon'),
+        );
+      }
+      return const Padding(
+        padding: EdgeInsets.all(6),
+        child: Text('Vocal désactivé dans ce salon', style: TextStyle(fontSize: 12)),
+      );
+    }
     return VoiceBar(
       voice: _voice!,
       onSettings: _host is OnlineHost
@@ -653,6 +697,11 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
   Map<String, dynamic>? _pendingEnding;
 
   void _refreshVillage() {
+    final previousRoom = _villageFeed.value['room'] as Map?;
+    if (previousRoom?['phase'] == 'lobby' && _room?['phase'] != 'lobby' &&
+        _destination == VillageDestination.chat) {
+      _destination = VillageDestination.village;
+    }
     _phaseNotice.update(context, _room?['transition'] as Map?, _ambience.asset);
     if (_room != null && _connected && !_backgroundSessionStarted) {
       _backgroundSessionStarted = true;
@@ -1195,7 +1244,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
     WidgetsBinding.instance.removeObserver(this);
     unawaited(GameBackgroundSession.stop());
     unawaited(cancelGameStartedNotification());
-    ClassicAudio.instance.room(null, isHost: false);
+    ClassicAudio.instance.leaveRoom();
     _joinTimeout?.cancel();
     _subscription?.cancel();
     _client?.dispose();
@@ -1212,6 +1261,8 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
   }
 
   Future<void> _reset() async {
+    _seenVoiceTips.clear();
+    ClassicAudio.instance.leaveRoom();
     await _voice?.leave();
     await GameBackgroundSession.stop();
     await cancelGameStartedNotification();

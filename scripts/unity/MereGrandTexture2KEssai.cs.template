@@ -1,0 +1,41 @@
+#if UNITY_EDITOR
+using System;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+
+public static class MereGrandTexture2KEssai
+{
+    public static void Build()
+    {
+        try
+        {
+            if (!File.Exists("AndroidBuildScenes.txt") || EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
+                throw new InvalidOperationException("Utiliser le projet Android prepare sur D:.");
+            string[] paths = {
+                "Assets/Refonte/ClairiereIle/Source/Textures/eaf0968669ebf8ca73fa2396.jpg",
+                "Assets/MaisonInteractions/PortesVertes/texture_3e579252598e9690f1.jpg",
+                "Assets/Refonte/RubineTripo/Rubine_basecolor.JPEG"
+            };
+            foreach (string path in paths)
+            {
+                var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+                if (importer == null) throw new FileNotFoundException("Texture de l'essai absente", path);
+                var settings = importer.GetPlatformTextureSettings("Android");
+                if (!settings.overridden)
+                {
+                    settings = importer.GetDefaultPlatformTextureSettings();
+                    settings.name = "Android";
+                }
+                settings.overridden = true;
+                settings.maxTextureSize = Math.Min(settings.maxTextureSize, 2048);
+                importer.SetPlatformTextureSettings(settings);
+                importer.SaveAndReimport();
+                Debug.Log("MEREGRAND_ESSAI_2K " + path + " max=" + settings.maxTextureSize);
+            }
+            MereGrandVisitPackBuild.BuildBatch();
+        }
+        catch (Exception error) { Debug.LogException(error); EditorApplication.Exit(1); }
+    }
+}
+#endif

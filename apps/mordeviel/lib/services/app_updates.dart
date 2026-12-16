@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'public_content.dart';
+import 'server_config.dart';
 
 class AppRelease {
   const AppRelease({
@@ -8,9 +9,14 @@ class AppRelease {
     required this.installed,
     required this.url,
     required this.id,
+    this.hosted = false,
   });
   final String version, installed, id;
   final Uri url;
+  final bool hosted;
+  bool get direct => hosted && !kIsWeb && url.scheme == 'https' &&
+      url.origin == Uri.parse(publicSiteUrl).origin &&
+      url.path.toLowerCase().endsWith('.apk');
 }
 
 /// Numeric comparison (0.10.0 > 0.9.0), including an optional Android build.
@@ -77,6 +83,7 @@ Future<AppRelease?> checkAppUpdate({
     installed: '${info.version}+${info.buildNumber}',
     url: url,
     id: id,
+    hosted: data['download_mode'] == 'hosted',
   );
   return release;
 }

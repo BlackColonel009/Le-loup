@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
 import 'classic_audio.dart';
+import 'secondary_audio_policy.dart';
 import '../services/immersion_preferences.dart';
 
 /// Generic private UI sound; never identifies a secret role.
@@ -13,11 +15,17 @@ class CardFoley {
         audio.effectLevel == 0) {
       return;
     }
-    (_player ??= AudioPlayer())
-        .play(
+    final player = _player ??= AudioPlayer();
+    unawaited(() async {
+      try {
+        await prepareSecondaryAudioPlayer(player);
+        await player.play(
           AssetSource('audio/classic/card_flick.wav'),
-          volume: audio.effectLevel * .22,
-        )
-        .catchError((Object _) {});
+          volume: audio.effectVolume(.22),
+        );
+      } catch (_) {
+        // A small interface sound must never interrupt or block narration.
+      }
+    }());
   }
 }

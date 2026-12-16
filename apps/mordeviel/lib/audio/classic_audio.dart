@@ -7,6 +7,7 @@ import 'voice_profiles.dart';
 import '../village/ending_data.dart';
 import '../content/pack_store.dart';
 import '../content/pack_messages.dart';
+import 'secondary_audio_policy.dart';
 
 enum AudioScene { welcome, host, silent }
 
@@ -34,10 +35,31 @@ class AssetAudioBackend implements AudioBackend {
   final _rain = AudioPlayer();
   final _thunder = AudioPlayer();
   String? _rainAsset;
+  int _weatherGeneration = 0;
+
+  Future<void> fadeWeather() async {
+    final generation = ++_weatherGeneration;
+    if (_rainAsset == null) {
+      await weather(null, 0);
+      return;
+    }
+    final rain = _rain.volume;
+    final thunder = _thunder.volume;
+    for (var step = 15; step >= 0; step--) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      if (generation != _weatherGeneration) return;
+      await Future.wait([
+        _rain.setVolume(rain * step / 16),
+        _thunder.setVolume(thunder * step / 16),
+      ]);
+    }
+    if (generation == _weatherGeneration) await weather(null, 0);
+  }
   @override
   Stream<void> get cueFinished => _cue.onPlayerComplete;
   @override
   Future<void> music(double volume) async {
+    await prepareSecondaryAudioPlayer(_music);
     if (_music.state == PlayerState.playing) {
       await _music.setVolume(volume);
       return;
@@ -51,6 +73,7 @@ class AssetAudioBackend implements AudioBackend {
 
   @override
   Future<void> cue(String asset, double volume) async {
+    await prepareNarrationAudioPlayer(_cue);
     await _cue.stop();
     final path = PackStore.instance.pathFor('assets/audio/classic/$asset');
     if (!available(asset)) {
@@ -79,22 +102,29 @@ class AssetAudioBackend implements AudioBackend {
   Future<void> stopCue() => _cue.stop();
   @override
   Future<void> weather(String? asset, double volume) async {
+    final generation = ++_weatherGeneration;
     if (asset == null || volume == 0) {
-      await _rain.stop();
-      await _thunder.stop();
       _rainAsset = null;
+      await Future.wait([_rain.release(), _thunder.release()]);
     } else if (_rainAsset == asset) {
       await _rain.setVolume(volume);
       await _thunder.setVolume((volume * 2).clamp(0, 1));
     } else {
+      await prepareSecondaryAudioPlayer(_rain);
       await _rain.setReleaseMode(ReleaseMode.loop);
+      if (generation != _weatherGeneration) return;
       await _rain.play(AssetSource('audio/classic/$asset'), volume: volume);
+      if (generation != _weatherGeneration) {
+        await _rain.release();
+        return;
+      }
       _rainAsset = asset;
     }
   }
 
   @override
   Future<void> thunder(double volume) async {
+    await prepareSecondaryAudioPlayer(_thunder);
     await _thunder.stop();
     await _thunder.play(
       AssetSource('audio/classic/thunder.wav'),
@@ -104,15 +134,12 @@ class AssetAudioBackend implements AudioBackend {
 
   @override
   Future<void> stop() async {
-    await _cue.stop();
-    await _music.stop();
-    await _rain.stop();
-    await _thunder.stop();
-    _rainAsset = null;
+    await Future.wait([_cue.stop(), _music.stop(), weather(null, 0)]);
   }
 
   @override
   Future<void> dispose() async {
+    _weatherGeneration++;
     await _cue.dispose();
     await _music.dispose();
     await _rain.dispose();
@@ -132,6 +159,8 @@ class ClassicAudio extends ChangeNotifier with WidgetsBindingObserver {
     _completion = backend?.cueFinished.listen((_) => _cueEnded());
   }
   static final instance = ClassicAudio();
+  static const _voiceDuck = .16;
+  static const _musicReturnDuration = Duration(milliseconds: 450);
   final Duration fadeDuration;
   AudioBackend? _backend;
   final List<VoiceProfile> _profiles;
@@ -152,6 +181,9 @@ class ClassicAudio extends ChangeNotifier with WidgetsBindingObserver {
   VillageWeather _weather = const VillageWeather();
   final _weatherClock = Stopwatch();
   bool _gamePaused = false;
+  bool _finished = false;
+  bool _returningHome = false;
+  bool get matchFinished => _finished;
   int? _lastThunder;
   AudioScene scene = AudioScene.silent;
   double musicLevel = .35, voiceLevel = .85, effectLevel = .65;
@@ -162,6 +194,9 @@ class ClassicAudio extends ChangeNotifier with WidgetsBindingObserver {
   bool _conversation = false;
   bool get narrationPlaying =>
       _ducked && _cueIsVoice && !muted && narrationEnabled;
+  double effectVolume(double relativeLevel) =>
+      effectLevel * mordevielMasterMix * relativeLevel *
+      (narrationPlaying ? .25 : 1);
   void conversation(bool active) {
     if (_conversation == active || _disposed) return;
     _conversation = active;
@@ -252,8 +287,9 @@ class ClassicAudio extends ChangeNotifier with WidgetsBindingObserver {
   bool get _audible => !muted && _foreground && scene != AudioScene.silent;
   double get _bedVolume => _audible
       ? musicLevel *
+            mordevielMasterMix *
             (_ducked
-                ? .2
+                ? _voiceDuck
                 : _conversation
                 ? .5
                 : 1)
@@ -286,6 +322,9 @@ class ClassicAudio extends ChangeNotifier with WidgetsBindingObserver {
 
   void _setScene(AudioScene next) {
     if (scene == next) return;
+    if (scene == AudioScene.host) _returningHome = true;
+    _finished = false;
+    _deathTicket++;
     _cancelStory();
     scene = next;
     if (next != AudioScene.host) {
@@ -304,7 +343,9 @@ class ClassicAudio extends ChangeNotifier with WidgetsBindingObserver {
       await backend.stop();
       if (epoch != _epoch || !_audible) return;
       await backend.music(0);
-      _fadeIn(epoch);
+      _fadeIn(epoch, duration: next == AudioScene.welcome && _returningHome
+          ? const Duration(milliseconds: 1500) : null);
+      _returningHome = false;
     });
     notifyListeners();
   }
@@ -346,11 +387,33 @@ class ClassicAudio extends ChangeNotifier with WidgetsBindingObserver {
     _setScene(AudioScene.silent);
   }
 
+  void leaveRoom() {
+    if (scene == AudioScene.welcome) return;
+    _narrationGeneration++;
+    _cueTicket++;
+    _cancelStory();
+    _roomVoice = null;
+    roomAutomatic = true;
+    _narrationRoom = null;
+    _narrationRevision = -1;
+    if (scene == AudioScene.silent) {
+      _epoch++;
+      _ducked = false;
+      _queue((backend) => backend.stop());
+    } else {
+      silence();
+    }
+  }
+
   void room(Map<String, dynamic>? room, {required bool isHost}) {
+    if (room == null) {
+      leaveRoom();
+      return;
+    }
     _opening = false;
-    final voice = room?['narration_profile'] as String?;
+    final voice = room['narration_profile'] as String?;
     final next = voice == null ? null : _findVoice(voice);
-    final automatic = room?['automatic_narration'] != false;
+    final automatic = room['automatic_narration'] != false;
     if (_roomVoice?.id != next?.id || roomAutomatic != automatic) {
       _narrationGeneration++;
       _roomVoice = next;
@@ -360,7 +423,7 @@ class ClassicAudio extends ChangeNotifier with WidgetsBindingObserver {
       _queue((backend) => backend.stopCue());
       notifyListeners();
     }
-    if (room == null || !isHost) {
+    if (!isHost) {
       _narrationRoom = null;
       _narrationRevision = -1;
       silence();
@@ -368,7 +431,32 @@ class ClassicAudio extends ChangeNotifier with WidgetsBindingObserver {
     }
     _setScene(AudioScene.host);
     final game = room['game'] as Map?;
-    _updateWeather(game);
+    final ended = game?['phase'] == 'ended' || room['phase'] == 'ended';
+    final changed = ended != _finished;
+    _finished = ended;
+    if (ended && changed) {
+      _storm?.cancel();
+      _storm = null;
+      _weather = const VillageWeather();
+      _weatherClock.stop();
+      _lastThunder = null;
+      _cueTicket++;
+      if (_currentStoryAutomatic || (_stories == 0 && _ducked)) {
+        _cancelStory();
+        _ducked = false;
+        _queue((backend) => backend.stopCue());
+      }
+      final backend = _backend;
+      if (backend is AssetAudioBackend) {
+        unawaited(backend.fadeWeather().catchError((Object _) {
+          if (_finished) _queue((b) => b.weather(null, 0));
+        }));
+      } else {
+        _queue((b) => b.weather(null, 0));
+      }
+    }
+    if (!ended) _updateWeather(game);
+    if (changed) notifyListeners();
     if (game == null) {
       _narrationRoom = room['code'] as String?;
       _narrationRevision = -1;
@@ -504,6 +592,7 @@ class ClassicAudio extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> _applyWeather(AudioBackend backend) async {
+    if (_finished) return;
     try {
       await backend.weather(
         _audible &&
@@ -512,7 +601,7 @@ class ClassicAudio extends ChangeNotifier with WidgetsBindingObserver {
                 effectLevel > 0
             ? 'rain_loop.wav'
             : null,
-        effectLevel * .32 * (_ducked ? .25 : 1),
+        effectLevel * .32 * mordevielMasterMix * (_ducked ? .25 : 1),
       );
     } catch (_) {
       // Une ambiance indisponible ne doit pas empêcher l'annonce d'un rôle.
@@ -551,7 +640,7 @@ class ClassicAudio extends ChangeNotifier with WidgetsBindingObserver {
           !_ducked &&
           _weather.storm &&
           effectLevel > 0) {
-        await backend.thunder(effectLevel * .65);
+        await backend.thunder(effectLevel * .65 * mordevielMasterMix);
       }
     });
   }
@@ -627,11 +716,11 @@ class ClassicAudio extends ChangeNotifier with WidgetsBindingObserver {
   void ending(String? winner) {
     final ending = gameEndings[winner];
     _story([
+      if (ending != null) (asset: ending.cue, profile: ending.profile),
       (
         asset: winner == 'wolves' ? 'ending_dark.wav' : 'ending_bright.wav',
         profile: null,
       ),
-      if (ending != null) (asset: ending.cue, profile: ending.profile),
     ]);
   }
 
@@ -696,6 +785,7 @@ class ClassicAudio extends ChangeNotifier with WidgetsBindingObserver {
           _fade++;
           await backend.musicVolume(_bedVolume);
           await _applyWeather(backend);
+          if (epoch != _epoch || cancel.isCompleted || _disposed) break;
           final finished = Completer<void>();
           final sub = backend.cueFinished.listen((_) {
             if (!finished.isCompleted) finished.complete();
@@ -703,7 +793,7 @@ class ClassicAudio extends ChangeNotifier with WidgetsBindingObserver {
           try {
             await backend.cue(
               voice ? profile!.assetFor(cue.asset) : cue.asset,
-              voice ? voiceLevel : effectLevel,
+              (voice ? voiceLevel : effectLevel) * mordevielMasterMix,
             );
             await Future.any([
               finished.future,
@@ -767,7 +857,7 @@ class ClassicAudio extends ChangeNotifier with WidgetsBindingObserver {
       }
       await backend.cue(
         voice ? (profile ?? voiceProfile).assetFor(asset) : asset,
-        voice ? voiceLevel : effectLevel,
+        (voice ? voiceLevel : effectLevel) * mordevielMasterMix,
       );
       if (error != null) {
         error = null;
@@ -785,14 +875,19 @@ class ClassicAudio extends ChangeNotifier with WidgetsBindingObserver {
     if (_stories > 0) return;
     _ducked = false;
     if (!_disposed) notifyListeners();
-    _fadeIn(_epoch, from: musicLevel * .2);
+    _fadeIn(
+      _epoch,
+      from: musicLevel * mordevielMasterMix * _voiceDuck,
+      duration: _musicReturnDuration,
+    );
     _queue(_applyWeather);
   }
 
-  void _fadeIn(int epoch, {double from = 0}) {
+  void _fadeIn(int epoch, {double from = 0, Duration? duration}) {
     final fade = ++_fade;
+    final fadeDuration = duration ?? this.fadeDuration;
     unawaited(() async {
-      final steps = fadeDuration == Duration.zero ? 1 : 30;
+      final steps = fadeDuration == Duration.zero ? 1 : 12;
       for (var step = 1; step <= steps; step++) {
         if (fadeDuration != Duration.zero) {
           await Future<void>.delayed(fadeDuration ~/ steps);
@@ -842,7 +937,7 @@ class ClassicAudio extends ChangeNotifier with WidgetsBindingObserver {
           await backend.stopCue();
           _ducked = false;
         } else {
-          await backend.cueVolume(cueLevel);
+          await backend.cueVolume(cueLevel * mordevielMasterMix);
         }
         await backend.musicVolume(_bedVolume);
         await _applyWeather(backend);

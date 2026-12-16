@@ -40,7 +40,7 @@ function applyDownload(data) {
   });
   document.querySelectorAll('[data-download-area]').forEach(area=>area.hidden=false);
   document.querySelectorAll('[data-download-unavailable]').forEach(area=>area.hidden=true);
-  document.querySelectorAll('[data-download-info]').forEach(info=>info.textContent=(data.download_version ? 'Version '+data.download_version+' · ' : '')+'Le téléchargement s’ouvre sur un site externe. Installez l’APK Android une fois le fichier téléchargé.');
+  document.querySelectorAll('[data-download-info]').forEach(info=>info.textContent=(data.download_version ? 'Version '+data.download_version+' · ' : '')+'Une fois le téléchargement terminé, ouvre l’APK pour installer Mordeviel.');
 }
 fetch('/site-config').then(r=>r.json()).then(data=>{ applyDownload(data); if (!data.support_email || !/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(data.support_email)) return; document.querySelectorAll('[data-support-contact]').forEach(target=>{target.textContent='Vous pouvez aussi nous écrire : '; const a=document.createElement('a');a.href='mailto:'+data.support_email;a.textContent=data.support_email;target.append(a);});}).catch(()=>{});
 let gallery=[];

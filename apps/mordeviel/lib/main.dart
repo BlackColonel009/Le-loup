@@ -6,6 +6,7 @@ import 'design/opening_screen.dart';
 import 'cards/card_gallery.dart';
 import 'services/maintenance.dart';
 import 'services/app_update_gate.dart';
+import 'voice/voice_tip.dart';
 import 'village/horror_ambience.dart';
 import 'social/online_hub.dart';
 import 'social/admin_bot_launcher.dart';
@@ -118,6 +119,8 @@ class WelcomeScreen extends StatefulWidget {
 class _WelcomeScreenState extends State<WelcomeScreen>
     with WidgetsBindingObserver {
   int _accountRevision = 0;
+  String? _eventAccount;
+  bool _eventAdmin = false;
   bool _checkingGame = false;
   bool _resumeWelcomeAfterMereGrand = false;
   @override
@@ -304,6 +307,9 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                         label: const Text('Jouer en local'),
                       ),
                       const SizedBox(height: 12),
+                      const VoiceTip(
+                        'Envie de parler au village ? En ligne, touche le casque pour rejoindre le vocal quand le MDJ l’active.',
+                      ),
                       FilledButton.tonalIcon(
                         onPressed: () => _play(context, online: true),
                         icon: const Icon(Icons.public),
@@ -311,6 +317,13 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                       ),
                       AdminBotLauncher(
                         revision: _accountRevision,
+                        onIdentity: (account, admin) {
+                          if (!mounted || (_eventAccount == account && _eventAdmin == admin)) return;
+                          setState(() {
+                            _eventAccount = account;
+                            _eventAdmin = admin;
+                          });
+                        },
                         onStart: (nickname) =>
                             _play(context, testNickname: nickname),
                       ),
@@ -326,6 +339,9 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                       ),
                       const SizedBox(height: 12),
                       MereGrandTeaserButton(
+                        key: ValueKey((_eventAccount, _eventAdmin)),
+                        account: _eventAccount,
+                        admin: _eventAdmin,
                         onPressed: () async {
                           if (_checkingGame) return;
                           _checkingGame = true;

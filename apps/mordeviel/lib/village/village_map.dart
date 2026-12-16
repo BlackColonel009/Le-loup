@@ -624,7 +624,8 @@ class _VillageMapState extends State<VillageMap> with WidgetsBindingObserver {
                             child: WeatherOverlay(weather: weather),
                           ),
                         ),
-                        if (horror)
+                          if (horror && game != null && game['phase'] != 'ended' &&
+                              widget.room['phase'] != 'ended')
                           Positioned.fill(
                             child: RepaintBoundary(
                               child: HorrorAmbience(

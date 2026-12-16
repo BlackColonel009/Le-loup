@@ -1,0 +1,108 @@
+#if UNITY_EDITOR
+using System;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+
+// Copié uniquement dans un projet Android de test indépendant sur D:.
+public static class MereGrandPackTestTextures
+{
+    public static void Build()
+    {
+        try
+        {
+            if (!File.Exists("AndroidBuildScenes.txt") || EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
+                throw new InvalidOperationException("Projet Android de test requis.");
+            int limit;
+            if (!int.TryParse(Environment.GetEnvironmentVariable("MEREGRAND_TEST_TEXTURE_SIZE"), out limit) || (limit != 1024 && limit != 2048))
+                throw new InvalidOperationException("Taille de test invalide.");
+            string root = Path.GetFullPath(Environment.GetEnvironmentVariable("MEREGRAND_TEST_OUTPUT") ?? "");
+            string allowed = Path.GetFullPath(@"D:\Mordeviel_Unity\SoireeDeMereGrand\TestsTextures").TrimEnd('\\') + "\\";
+            if (!root.StartsWith(allowed, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("La sortie doit être sous TestsTextures sur D:.");
+
+            string[] paths = AssetDatabase.GetAllAssetPaths()
+                .Where(p => IsGameplayTexture(p) && !AssetDatabase.IsValidFolder(p))
+                .ToArray();
+            int updated = 0;
+            foreach (string path in paths)
+            {
+                var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+                if (importer == null) continue;
+                // AssetDatabase reports the editor/default texture dimensions,
+                // even when an Android override is also present. Limit both in
+                // this isolated test project so the audit matches the import.
+                var defaults = importer.GetDefaultPlatformTextureSettings();
+                defaults.maxTextureSize = Math.Min(defaults.maxTextureSize, limit);
+                importer.SetPlatformTextureSettings(defaults);
+                var settings = importer.GetPlatformTextureSettings("Android");
+                if (!settings.overridden)
+                {
+                    settings = importer.GetDefaultPlatformTextureSettings();
+                    settings.name = "Android";
+                }
+                settings.overridden = true;
+                settings.maxTextureSize = Math.Min(settings.maxTextureSize, limit);
+                importer.SetPlatformTextureSettings(settings);
+                importer.SaveAndReimport();
+                updated++;
+            }
+            Debug.Log("MEREGRAND_TEST_TEXTURES_SETTINGS gameplay=" + updated + " limit=" + limit);
+
+            // Refuser un résultat trompeur si un objet texture (par ex. embarqué
+            // dans un FBX ou sérialisé en .asset) dépasse encore la limite.
+            int oversized = 0;
+            foreach (string path in paths)
+            {
+                foreach (var texture in AssetDatabase.LoadAllAssetsAtPath(path).OfType<Texture2D>())
+                    if (texture.width > limit || texture.height > limit)
+                    {
+                        Debug.LogError("MEREGRAND_TEST_TEXTURE_OVERSIZED " + path + " :: " + texture.name + " " + texture.width + "x" + texture.height);
+                        oversized++;
+                    }
+            }
+            if (oversized > 0) throw new InvalidOperationException(oversized + " textures dépassent encore la limite : voir le journal.");
+
+            MereGrandCharacterRuntimeScope.Restore();
+            MereGrandVisitPackBuild.HouseScope.Restore();
+            MereGrandMobileSilhouetteBuilder.Prepare();
+            var scenes = MereGrandAndroidContentAudit.SelectedScenes();
+            using (var house = new MereGrandVisitPackBuild.HouseScope())
+            using (var pack = new MereGrandVisitPackBuild(root, scenes, null))
+                Debug.Log("MEREGRAND_ANDROID_PACK_BATCH_OK " + pack.DirectoryPath);
+            EditorApplication.Exit(0);
+        }
+        catch (Exception error)
+        {
+            Debug.LogException(error);
+            try { MereGrandCharacterRuntimeScope.Restore(); MereGrandVisitPackBuild.HouseScope.Restore(); }
+            catch (Exception restoreError) { Debug.LogException(restoreError); }
+            EditorApplication.Exit(1);
+        }
+    }
+
+    static bool IsGameplayTexture(string path)
+    {
+        if (!(path.StartsWith("Assets/", StringComparison.OrdinalIgnoreCase)) ||
+            path.StartsWith("Assets/Editor/", StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith("Assets/QualityReview/", StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith("Assets/HomeUI/", StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith("Assets/Resources/HudMordeviel/", StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith("Assets/Resources/PersonnagesPortraits/", StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith("Assets/Resources/InterfaceMereGrand/", StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith("Assets/Resources/MereGrandCollection/", StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith("Assets/Resources/Cartes2D20261130/", StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith("Assets/Resources/Wolf2026/", StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith("Assets/Resources/ComboSaisie20261207/", StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith("Assets/JMO Assets/Cartoon FX Remaster/", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        // Apply the Android test cap to 3D gameplay textures wherever their
+        // model, effects, furniture, characters, or house content is stored.
+        // UI atlases, portraits, fonts, authored map-card art, and Cartoon FX
+        // text/effect textures retain their original import/platform settings.
+        return true;
+    }
+}
+#endif

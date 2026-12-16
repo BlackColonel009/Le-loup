@@ -4,7 +4,13 @@ import 'social_api.dart';
 
 /// Administrative access is validated remotely, never inferred from a nickname.
 class AdminBotLauncher extends StatefulWidget {
-  const AdminBotLauncher({super.key, required this.onStart, this.revision = 0});
+  const AdminBotLauncher({
+    super.key,
+    required this.onStart,
+    this.revision = 0,
+    this.onIdentity,
+  });
+  final void Function(String account, bool admin)? onIdentity;
   final Future<void> Function(String nickname) onStart;
   final int revision;
   @override
@@ -38,13 +44,18 @@ class _AdminBotLauncherState extends State<AdminBotLauncher>
   Future<String?> _refresh() async {
     final sequence = ++_request;
     String? name;
+    String account = 'guest';
     DateTime? expires;
     try {
       final session = await SocialApi.instance.session();
       if (session != null && session.expiresAt.isAfter(DateTime.now())) {
+        account = 'player.${session.nickname}';
         final data = await SocialApi.instance.request('/community/me');
         // Ensure logout or account switching during the request revokes access.
         final current = await SocialApi.instance.session();
+        if (current?.token != session.token) return null;
+        final id = (data['user'] as Map?)?['id'];
+        if (id != null) account = 'id.$id';
         if ((data['user'] as Map?)?['role'] == 'admin' &&
             current?.token == session.token &&
             session.expiresAt.isAfter(DateTime.now())) {
@@ -59,6 +70,7 @@ class _AdminBotLauncherState extends State<AdminBotLauncher>
     if (!mounted || sequence != _request) return null;
     _expiry?.cancel();
     setState(() => _nickname = name);
+    widget.onIdentity?.call(account, name != null);
     if (expires != null) {
       _expiry = Timer(expires.difference(DateTime.now()), () {
         if (mounted) setState(() => _nickname = null);

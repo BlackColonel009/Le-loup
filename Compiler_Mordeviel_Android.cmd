@@ -10,7 +10,19 @@ set "TMP=%TEMP%"
 set "MEREGRAND_INCLUDE_UNITY=1"
 set "MEREGRAND_PACK_SERVER=https://mordeviel.newtechnologiestg.com/content/meregrand"
 if /I "%~1"=="-Base" goto BASE
-if /I "%~1"=="-ReprendreGradle" goto REPRENDRE_GRADLE
+if /I "%~1"=="-ReprendreGradle" goto RELEASE_APK
+if /I "%~1"=="-Release" goto RELEASE_APK
+if "%~1"=="" goto RELEASE_APK
+if /I "%~1"=="-DebugComplet" goto DEBUG_COMPLET
+echo Option inconnue.
+exit /b 2
+:RELEASE_APK
+set "PS7=%ProgramFiles%\PowerShell\7\pwsh.exe"
+if not exist "%PS7%" set "PS7=%USERPROFILE%\.cache\codex-runtimes\codex-primary-runtime\dependencies\native\powershell\pwsh.exe"
+if not exist "%PS7%" set "PS7=pwsh.exe"
+"%PS7%" -NoProfile -ExecutionPolicy Bypass -File "%ROOT%scripts\compiler-oppo-release.ps1" -Mordeviel %2
+exit /b %errorlevel%
+:DEBUG_COMPLET
 echo Preparation du projet Unity filtre sur D:...
 call "%ROOT%Compiler_Jeu.cmd" Android -PrepareAndroidStage
 if errorlevel 1 exit /b %errorlevel%

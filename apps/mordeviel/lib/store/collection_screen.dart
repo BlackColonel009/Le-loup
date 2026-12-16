@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
 import '../audio/classic_audio.dart';
+import '../audio/secondary_audio_policy.dart';
 import '../cards/card_gallery.dart';
 import '../cards/classic_role.dart';
 import '../community/community_screen.dart';
@@ -195,9 +196,10 @@ class _CollectionScreenState extends State<CollectionScreen>
       return;
     }
     await _laugh.stop();
+    await prepareSecondaryAudioPlayer(_laugh);
     await _laugh.play(
       DeviceFileSource(path),
-      volume: settings.effectLevel * .6,
+      volume: settings.effectVolume(.6),
     );
   }
 

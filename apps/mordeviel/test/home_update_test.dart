@@ -100,9 +100,10 @@ void main() {
     });
   }
   testWidgets(
-    'Decorative chains never block the poster button; reduced motion is stable',
+    'First tap breaks chains, second opens the event with reduced motion',
     (tester) async {
       var tapped = 0;
+      SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(
         MaterialApp(
           home: MediaQuery(
@@ -118,6 +119,10 @@ void main() {
           ),
         ),
       );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('mere-grand-teaser')));
+      await tester.pumpAndSettle();
+      expect(tapped, 0);
       await tester.tap(find.byKey(const ValueKey('mere-grand-teaser')));
       await tester.pumpAndSettle();
       expect(tapped, 1);

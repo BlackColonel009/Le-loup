@@ -601,6 +601,8 @@ class _VillageNavigationState extends State<VillageNavigation> {
                             ? Icons.lock_open_outlined
                             : Icons.forum_outlined,
                         pending:
+                            widget.phase == 'lobby' && channel.kind == 'lobby' &&
+                                widget.destination != VillageDestination.chat ||
                             unread > 0 ||
                             channel.private &&
                                 widget.destination != VillageDestination.chat,

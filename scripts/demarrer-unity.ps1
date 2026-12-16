@@ -82,7 +82,7 @@ if($Action -eq 'AndroidDebug' -and !$env:MEREGRAND_PACK_SERVER){
 }
 if($Action -eq 'PrepareAndroidStage'){
     if(Get-Process -Name Unity -ErrorAction SilentlyContinue){throw 'Ferme Unity avant de préparer le projet APK.'}
-    $stageRoot=Join-Path $storage 'AndroidPlayerProjects'
+    $stageRoot=if($env:MEREGRAND_TEST_STAGE_ROOT){$env:MEREGRAND_TEST_STAGE_ROOT}else{Join-Path $storage 'AndroidPlayerProjects'}
     New-Item -ItemType Directory -Path $stageRoot -Force | Out-Null
     $arguments+=@('-batchmode','-nographics','-buildTarget','Android','-executeMethod','MereGrandAndroidStage.Batch')
     Write-Host "Préparation du projet Android filtré depuis : $project"
@@ -114,7 +114,7 @@ if($Action -eq 'AndroidDebug') {
     }catch [IO.IOException]{
         throw 'Une autre compilation utilise déjà la sortie APK.'
     }
-    $buildMethod=if($UnityLibrary){'MereGrandAndroidLibraryBuild.Export'}elseif($BuildVisitPack){'MereGrandVisitPackBuild.BuildBatch'}else{'MereGrandAndroidDebugBuild.Player'}
+    $buildMethod=if($UnityLibrary){'MereGrandAndroidLibraryBuild.Export'}elseif($BuildVisitPack -and $ExecuteMethod){$ExecuteMethod}elseif($BuildVisitPack){'MereGrandVisitPackBuild.BuildBatch'}else{'MereGrandAndroidDebugBuild.Player'}
     $arguments+=@('-batchmode','-nographics','-buildTarget','Android','-executeMethod',$buildMethod)
     if($PackClairiere){$arguments+='-mereGrandVisitPack'}
     if($UnityLibrary){

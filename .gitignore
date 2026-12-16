@@ -46,3 +46,5 @@ backend/content/packs/
 /REPRISE_SOIREE_MERE_GRAND_VISAGES.md
 /idée_codex.md
 
+/backend/releases/*.apk
+/backend/.upload-*

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../cards/card_gallery.dart';
 import 'app_updates.dart';
+import 'apk_download_stub.dart' if (dart.library.io) 'apk_download.dart';
 
 class AppUpdateGate extends StatefulWidget {
   const AppUpdateGate({
@@ -25,6 +26,9 @@ class _AppUpdateGateState extends State<AppUpdateGate>
   bool _checking = false, _opening = false, _checked = false;
   Timer? _poll;
   String? _error;
+  static const _installer = MethodChannel('mordeviel/updates');
+  double? _progress;
+  bool _permission = false, _ready = false;
   @override
   void initState() {
     super.initState();
@@ -45,18 +49,27 @@ class _AppUpdateGateState extends State<AppUpdateGate>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _check();
+    if (state != AppLifecycleState.resumed) return;
+    if (_permission && !_opening) {
+      _permission = false;
+      _download(returning: true);
+    } else {
+      _check();
+    }
   }
 
   Future<void> _check() async {
-    if (_checking) return;
+    if (_checking || _opening || _permission) return;
     setState(() {
       _checking = true;
       _error = null;
     });
     try {
       final result = await (widget.check?.call() ?? checkAppUpdate());
-      if (mounted) setState(() => _release = result);
+      if (mounted) setState(() {
+        if (_release?.id != result?.id) _ready = false;
+        _release = result;
+      });
     } catch (_) {
       // A first check failing offline must not break local play. A known update
       // stays mandatory until a successful check confirms an installed release.
@@ -76,27 +89,63 @@ class _AppUpdateGateState extends State<AppUpdateGate>
     }
   }
 
-  Future<void> _download() async {
-    if (_opening || _release == null) return;
+  Future<void> _download({bool returning = false}) async {
+    if (_opening || _checking || _release == null) return;
+    _permission = false;
     setState(() {
       _opening = true;
       _error = null;
     });
     try {
       final url = _release!.url;
+      if (_release!.direct) {
+        if (!_ready) {
+          await prepareApk(_release!, (value) {
+            if (mounted) setState(() => _progress = value);
+          });
+          if (!mounted) return;
+          setState(() => _ready = true);
+        }
+        if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+        final opened = await _installer.invokeMethod<bool>(
+          'install', {'version': _release!.version},
+        );
+        if (!mounted || opened == true) return;
+        setState(() => _error = 'Autorise Mordeviel à installer des applications, puis reviens ici.');
+        if (!returning) {
+          _permission = true;
+          await _installer.invokeMethod<void>('settings');
+        }
+        return;
+      }
       final opened =
           await (widget.launch?.call(url) ??
               launchUrl(url, mode: LaunchMode.externalApplication));
       if (!opened) throw StateError('unavailable');
+    } on PlatformException catch (error) {
+      _permission = false;
+      _ready = false;
+      if (mounted) setState(() => _error = switch (error.code) {
+        'version' => 'La version du fichier ne correspond pas à la mise à jour annoncée.',
+        'invalid' => 'APK invalide ou incompatible avec Mordeviel.',
+        _ => 'Impossible d’ouvrir l’installateur Android. Réessaie.',
+      });
+    } on FormatException {
+      if (mounted) setState(() => _error = 'Fichier incomplet ou empreinte incorrecte. Réessaie.');
     } catch (_) {
+      _permission = false;
       if (mounted) {
         setState(
-          () => _error =
-              'Impossible d’ouvrir le téléchargement. Réessaie ou copie le lien ci-dessous.',
+          () => _error = _release!.direct
+              ? 'Téléchargement impossible. Vérifie ta connexion et l’espace disponible.'
+              : 'Impossible d’ouvrir le téléchargement. Réessaie ou copie le lien ci-dessous.',
         );
       }
     } finally {
-      if (mounted) setState(() => _opening = false);
+      if (mounted) setState(() {
+        _opening = false;
+        _progress = null;
+      });
     }
   }
 
@@ -154,16 +203,21 @@ class _AppUpdateGateState extends State<AppUpdateGate>
                               style: TextStyle(height: 1.5),
                             ),
                             const SizedBox(height: 22),
+                            if (_opening && _release!.direct)
+                              LinearProgressIndicator(value: _progress),
                             SizedBox(
                               width: double.infinity,
                               child: FilledButton.icon(
                                 onPressed: _opening || _checking
                                     ? null
-                                    : _download,
+                                    : () => _download(),
                                 icon: const Icon(Icons.download_rounded),
                                 label: Text(
                                   _opening
-                                      ? 'Ouverture du téléchargement…'
+                                      ? _progress == null
+                                          ? 'Préparation…'
+                                          : 'Téléchargement · ${(_progress! * 100).floor()} %'
+                                      : _ready ? 'Installer la mise à jour'
                                       : 'Télécharger la mise à jour',
                                 ),
                               ),

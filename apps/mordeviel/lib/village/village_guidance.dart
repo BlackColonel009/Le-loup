@@ -28,6 +28,17 @@ class VillageChannel {
     final active =
         connected && game['paused'] != true && game['closed'] != true;
     final alive = own?['alive'] == true;
+    if (phase == 'lobby' && room['lobby_messages'] is List) {
+      return VillageChannel(
+        kind: 'lobby',
+        title: 'Discussion du salon',
+        description: isHost ? 'Échanges des joueurs avant la partie.' :
+            'Discutez librement avant la distribution des cartes.',
+        scope: 'lobby:${room['code']}',
+        messages: room['lobby_messages'] as List,
+        writable: active && !isHost,
+      );
+    }
     if (publicOnly ||
         ['day', 'mayor_election', 'voting', 'vote_result'].contains(phase)) {
       return VillageChannel(

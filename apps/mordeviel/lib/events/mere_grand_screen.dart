@@ -5,6 +5,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../audio/classic_audio.dart';
+import '../audio/secondary_audio_policy.dart';
 import '../services/immersion_preferences.dart';
 
 const mereGrandOpeningDuration = Duration(milliseconds: 3900);
@@ -106,11 +107,12 @@ class _MereGrandPosterScreenState extends State<MereGrandPosterScreen>
           settings.effectLevel > 0) {
         try {
           final sound = _sound = AudioPlayer();
+          await prepareSecondaryAudioPlayer(sound);
           await sound.setSource(
             AssetSource('audio/classic/mere_grand_opening.wav'),
           );
           if (!mounted) return;
-          await sound.setVolume(settings.effectLevel * .75);
+          await sound.setVolume(settings.effectVolume(.75));
           _preparedSound = true;
         } catch (_) {
           // An unavailable sound output must never block the poster.
@@ -134,7 +136,9 @@ class _MereGrandPosterScreenState extends State<MereGrandPosterScreen>
     final settings = ClassicAudio.instance;
     unawaited(
       _sound
-              ?.setVolume(settings.muted ? 0 : settings.effectLevel * .75)
+              ?.setVolume(
+                settings.muted ? 0 : settings.effectVolume(.75),
+              )
               .catchError((Object _) {}) ??
           Future<void>.value(),
     );

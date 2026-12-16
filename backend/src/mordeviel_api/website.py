@@ -4,10 +4,10 @@ import hashlib
 import os
 import re
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, model_validator
@@ -68,15 +68,44 @@ def site_config(*, db: Annotated[Store, Depends(store)]):
     )
 
 
-def download_settings(db):
+RELEASES = Path(os.getenv('MORDEVIEL_APK_DIR', '/var/www/Le-loup/backend/releases'))
+
+
+def hosted_url(digest):
+    if not re.fullmatch('[a-f0-9]{64}', digest):
+        return ''
+    name = f'mordeviel-{digest}.apk'
+    if not (RELEASES / name).is_file():
+        return ''
+    return f'https://mordeviel.newtechnologiestg.com/app-update/{name}?sha256={digest}'
+
+
+@router.get('/app-update/mordeviel-{digest}.apk')
+def download_android(digest: str, *, db: Annotated[Store, Depends(store)]):
+    data = download_settings(db)
+    if (not data['download_enabled'] or data['download_mode'] != 'hosted'
+            or data['download_apk'] != digest or not data['download_url']):
+        raise HTTPException(404, 'Version indisponible.')
+    return FileResponse(RELEASES / f'mordeviel-{digest}.apk', filename='Mordeviel.apk',
+                        media_type='application/vnd.android.package-archive', headers=HEADERS)
+
+
+def download_settings(db, *, admin=False):
     with db.db() as connection:
         values = dict(
             connection.execute(
-                "SELECT key,value FROM settings WHERE key IN ('site_download_url','site_download_enabled','site_download_version')"
+                "SELECT key,value FROM settings WHERE key GLOB 'site_download_*'"
             ).fetchall()
         )
+    mode = values.get('site_download_mode', 'external')
+    digest = values.get('site_download_apk', '')
+    url = values.get('site_download_url', '')
+    if not admin and mode == 'hosted':
+        url = hosted_url(digest)
     return {
-        "download_url": values.get("site_download_url", ""),
+        "download_mode": mode,
+        "download_apk": digest,
+        "download_url": url,
         "download_enabled": values.get("site_download_enabled", "0") == "1",
         "download_version": values.get("site_download_version", ""),
     }
@@ -89,12 +118,15 @@ def app_update(*, db: Annotated[Store, Depends(store)]):
     enabled = data['download_enabled'] and bool(re.fullmatch(r'\d+\.\d+\.\d+(?:\+\d+)?', version)) and bool(url)
     return JSONResponse({
         'enabled': enabled, 'platform': 'android', 'required': True,
+        'download_mode': data['download_mode'],
         'version': version if enabled else '', 'download_url': url if enabled else '',
         'release_id': hashlib.sha256(f'{version}\n{url}'.encode()).hexdigest() if enabled else '',
     }, headers={**HEADERS, 'Cache-Control': 'no-store'})
 
 
 class DownloadSettings(BaseModel):
+    download_mode: Literal['hosted', 'external'] = 'external'
+    download_apk: str = Field(default='', pattern='^([a-f0-9]{64})?$')
     download_url: str = Field(default="", max_length=2048)
     download_enabled: bool = False
     download_version: str = Field(default="", max_length=40)
@@ -117,7 +149,7 @@ class DownloadSettings(BaseModel):
                 )
             # Validate malformed ports too, without contacting the destination.
             _ = url.port
-        if self.download_enabled and not self.download_url:
+        if self.download_enabled and self.download_mode == 'external' and not self.download_url:
             raise ValueError("Ajoute le lien avant d’activer le téléchargement.")
         if self.download_enabled and not re.fullmatch(r'\d+\.\d+\.\d+(?:\+\d+)?', self.download_version):
             raise ValueError('Indique la version réelle de l’APK, par exemple 0.3.4. Augmente ce numéro à chaque mise à jour.')
@@ -130,7 +162,13 @@ def admin_download(
     admin: Annotated[dict, Depends(administrator)],
     db: Annotated[Store, Depends(store)],
 ):
-    return download_settings(db)
+    data = download_settings(db, admin=True)
+    data['apks'] = [
+        dict(hash=digest, size=p.stat().st_size, date=p.stat().st_mtime)
+        for p in RELEASES.glob('mordeviel-*.apk')
+        if hosted_url(digest := p.stem.removeprefix('mordeviel-'))
+    ]
+    return data
 
 
 @router.put("/community/admin/site/download")
@@ -140,8 +178,12 @@ def save_download(
     admin: Annotated[dict, Depends(administrator)],
     db: Annotated[Store, Depends(store)],
 ):
+    if data.download_mode == 'hosted' and data.download_enabled and not hosted_url(data.download_apk):
+        raise HTTPException(409, 'Transfère puis sélectionne un APK disponible.')
     with db.db() as connection:
         for key, value in (
+            ('site_download_mode', data.download_mode),
+            ('site_download_apk', data.download_apk),
             ("site_download_url", data.download_url),
             ("site_download_enabled", "1" if data.download_enabled else "0"),
             ("site_download_version", data.download_version),
