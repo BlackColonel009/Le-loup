@@ -48,3 +48,4 @@ backend/content/packs/
 
 /backend/releases/*.apk
 /backend/.upload-*
+gameplay_concept
