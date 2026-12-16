@@ -7,6 +7,15 @@ import android.content.Intent
 import android.os.Build
 import android.app.Notification
 import android.app.NotificationManager
+import androidx.credentials.CredentialManager
+import androidx.credentials.CredentialManagerCallback
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.GetCredentialResponse
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.core.content.ContextCompat
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 
 class MainActivity : FlutterActivity() {
     private var messageChannel: MethodChannel? = null
@@ -29,6 +38,35 @@ class MainActivity : FlutterActivity() {
     }
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mordeviel/google")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "signIn") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                try {
+                    val option = GetSignInWithGoogleOption.Builder(call.arguments as String).build()
+                    val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
+                    CredentialManager.create(this).getCredentialAsync(
+                        this, request, null, ContextCompat.getMainExecutor(this),
+                        object : CredentialManagerCallback<GetCredentialResponse, GetCredentialException> {
+                            override fun onResult(response: GetCredentialResponse) {
+                                val token = runCatching {
+                                    GoogleIdTokenCredential.createFrom(response.credential.data).idToken
+                                }.getOrNull()
+                                if (token == null) result.error("invalid", null, null)
+                                else result.success(token)
+                            }
+                            override fun onError(e: GetCredentialException) {
+                                if (e is GetCredentialCancellationException) result.success(null)
+                                else result.error("google", null, null)
+                            }
+                        }
+                    )
+                } catch (_: Exception) {
+                    result.error("google", null, null)
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mordeviel/updates")
             .setMethodCallHandler { call, result ->
                 try {

@@ -102,10 +102,12 @@ class Store:
                 ("muted_until", "REAL NOT NULL DEFAULT 0"),
                 ("email", "TEXT"),
                 ("email_verified", "INTEGER NOT NULL DEFAULT 0"),
+                ("google_sub", "TEXT"),
             ]:
                 if name not in columns:
                     db.execute(f"ALTER TABLE users ADD COLUMN {name} {definition}")
             db.execute("CREATE UNIQUE INDEX IF NOT EXISTS user_email ON users(email)")
+            db.execute("CREATE UNIQUE INDEX IF NOT EXISTS user_google_sub ON users(google_sub)")
             from .avatar_styles import initialize as initialize_avatar_styles
             initialize_avatar_styles(db)
             from .shop import PRODUCTS
@@ -353,6 +355,117 @@ def login(*, data: Credentials, request: Request, db: Annotated[Store, Depends(s
             db.limit(("verify", user["id"]), 3, 300)
             result["challenge_id"] = issue(db, user["id"], user["email"], "verify")
     return result
+
+
+class GoogleLogin(BaseModel):
+    id_token: str = Field(min_length=20, max_length=8192)
+    password: str | None = Field(default=None, max_length=128)
+
+
+@router.get("/google/config")
+def google_config():
+    return {"client_id": os.getenv("MORDEVIEL_GOOGLE_WEB_CLIENT_ID", "").strip()}
+
+
+def verified_google_claims(token, audience):
+    from google.auth import exceptions
+    from google.auth.transport.requests import Request as GoogleRequest
+    from google.oauth2.id_token import verify_oauth2_token
+
+    transport = GoogleRequest()
+
+    def fetch(*args, **kwargs):
+        kwargs["timeout"] = 5
+        return transport(*args, **kwargs)
+
+    try:
+        return verify_oauth2_token(token, fetch, audience=audience)
+    except exceptions.TransportError:
+        raise HTTPException(503, "Google est indisponible. Réessaie plus tard.") from None
+    except (ValueError, exceptions.GoogleAuthError):
+        raise HTTPException(401, "Connexion Google invalide ou expirée.") from None
+
+
+def google_identity(token: str, request: Request, db: Store):
+    from .email_security import normalize_email
+
+    audience = google_config()["client_id"]
+    if not audience:
+        raise HTTPException(503, "Connexion Google non configurée.")
+    db.limit(("login", request.client.host), 20, 60)
+    claims = verified_google_claims(token, audience)
+    sub = claims.get("sub")
+    if not isinstance(sub, str) or not sub or claims.get("email_verified") is not True:
+        raise HTTPException(401, "Compte Google non vérifié.")
+    email = normalize_email(claims.get("email") or "")
+    return sub, email, email.endswith("@gmail.com") or bool(claims.get("hd"))
+
+
+class GoogleRegistration(Credentials):
+    id_token: str = Field(min_length=20, max_length=8192)
+    nickname: str = Field(min_length=2, max_length=24)
+
+
+@router.post("/google/register", status_code=201)
+def google_register(*, data: GoogleRegistration, request: Request, db: Annotated[Store, Depends(store)]):
+    from .email_security import issue, require_mailer
+
+    sub, email, verified = google_identity(data.id_token, request, db)
+    name = data.nickname.strip()
+    if len(name) < 2:
+        raise HTTPException(422, "Pseudo de 2 à 24 caractères requis.")
+    if not verified:
+        require_mailer()
+    db.limit(("register", request.client.host), 10, 3600)
+    salt = secrets.token_hex(16)
+    password = hashlib.scrypt(
+        data.password.encode(), salt=bytes.fromhex(salt), n=16384, r=8, p=1
+    ).hex()
+    try:
+        with db.db() as connection:
+            result = connection.execute(
+                "INSERT INTO users(nickname,name_key,salt,password,email,email_verified,google_sub) "
+                "VALUES(?,?,?,?,?,?,?)",
+                (name, name.casefold(), salt, password, email, int(verified), sub),
+            )
+            user = {"id": result.lastrowid}
+    except sqlite3.IntegrityError:
+        raise HTTPException(409, "Pseudo ou compte Google déjà utilisé.") from None
+    if not verified:
+        challenge = issue(db, user["id"], email, "verify")
+        return {**session(db, user), "verification_required": True, "challenge_id": challenge}
+    return session(db, user)
+
+
+@router.post("/google")
+def google_login(*, data: GoogleLogin, request: Request, db: Annotated[Store, Depends(store)]):
+    sub, email, _ = google_identity(data.id_token, request, db)
+    with db.db() as connection:
+        user = connection.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
+        if not user:
+            if connection.execute("SELECT 1 FROM users WHERE google_sub=?", (sub,)).fetchone():
+                raise HTTPException(409, "Ce compte Google est déjà associé. Connecte-toi par pseudo.")
+            return {"registration_required": True, "email": email}
+        if not user["email_verified"] or user["banned"]:
+            raise HTTPException(403, "Utilise un compte Mordeviel actif avec cette adresse vérifiée.")
+        if user["google_sub"] and user["google_sub"] != sub:
+            raise HTTPException(403, "Un autre compte Google est déjà associé.")
+        if not user["google_sub"]:
+            if data.password is None:
+                return {"link_required": True, "email": email}
+            digest = hashlib.scrypt(
+                data.password.encode(), salt=bytes.fromhex(user["salt"]), n=16384, r=8, p=1
+            ).hex()
+            if not hmac.compare_digest(digest, user["password"]):
+                raise HTTPException(401, "Mot de passe Mordeviel incorrect.")
+            linked = connection.execute(
+                "UPDATE OR IGNORE users SET google_sub=? WHERE id=? AND google_sub IS NULL "
+                "AND email=? AND password=? AND banned=0 AND email_verified=1",
+                (sub, user["id"], email, user["password"]),
+            )
+            if linked.rowcount != 1:
+                raise HTTPException(409, "Association impossible. Vérifie ton compte Mordeviel.")
+    return session(db, user)
 
 
 @router.post("/logout")

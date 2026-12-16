@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:local_host/local_host.dart';
 import '../services/server_config.dart';
 import 'official_content.dart';
@@ -169,6 +170,60 @@ class _CommunityScreenState extends State<CommunityScreen> {
     }
   }
 
+  Future<void> _googleLogin() => _run(() async {
+    final config = await _request('google/config');
+    final client = config['client_id'];
+    if (!mounted) return;
+    if (client is! String || client.isEmpty) {
+      throw StateError('Google est indisponible. Utilise ton mot de passe.');
+    }
+    String? token;
+    try {
+      token = await const MethodChannel('mordeviel/google')
+          .invokeMethod<String>('signIn', client);
+    } on PlatformException {
+      throw StateError('Connexion Google impossible. Vérifie le compte Google du téléphone ou utilise ton mot de passe.');
+    }
+    if (token == null || !mounted) return;
+    var data = await _request('google', method: 'POST', body: {'id_token': token});
+    if (!mounted) return;
+    if (data['registration_required'] == true) {
+      final profile = await showDialog<Map<String, String>>(
+        context: context,
+        builder: (_) => _GoogleProfileDialog(email: data['email'] as String),
+      );
+      if (!mounted || profile == null) return;
+      data = await _request(
+        'google/register',
+        method: 'POST',
+        body: {'id_token': token, ...profile},
+      );
+    } else if (data['link_required'] == true) {
+      var password = '';
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: const Text('Associer mon compte Google'),
+          content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('Pour associer ${data['email']}, confirme une seule fois ton mot de passe Mordeviel.'),
+            TextField(
+              obscureText: true, autocorrect: false, enableSuggestions: false,
+              decoration: const InputDecoration(labelText: 'Mot de passe Mordeviel'),
+              onChanged: (value) => password = value,
+            ),
+          ])),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Annuler')),
+            FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Associer')),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      data = await _request('google', method: 'POST', body: {'id_token': token, 'password': password});
+    }
+    await _acceptSession(data);
+  });
+
   Future<void> _authenticate() => _run(() async {
     if (_name.text.trim().length < 2 || _password.text.length < 8) {
       throw StateError(
@@ -186,6 +241,10 @@ class _CommunityScreenState extends State<CommunityScreen> {
         if (_register) 'email': _email.text.trim(),
       },
     );
+    await _acceptSession(data);
+  });
+
+  Future<void> _acceptSession(Map<String, dynamic> data) async {
     if (!mounted) return;
     if (data['user'] is! Map ||
         (data['user'] as Map)['nickname'] is! String ||
@@ -253,7 +312,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
         rethrow;
       }
     }
-  });
+  }
 
   void _backToLogin() {
     _poll?.cancel();
@@ -527,6 +586,14 @@ class _CommunityScreenState extends State<CommunityScreen> {
           const Text(
             'Discute, partage tes idées et pose tes questions. Crée ton compte avec ton pseudo, ton email et un mot de passe.',
           ),
+          if (Platform.isAndroid) ...[
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: _busy ? null : _googleLogin,
+              child: const Text('Continuer avec Google'),
+            ),
+            const Text('Crée ton profil de jeu ou retrouve ton compte existant.'),
+          ],
           const SizedBox(height: 20),
           TextField(
             controller: _name,
@@ -801,5 +868,76 @@ class _TicketScreenState extends State<_TicketScreen> {
         ),
       ],
     ),
+  );
+}
+
+class _GoogleProfileDialog extends StatefulWidget {
+  const _GoogleProfileDialog({required this.email});
+  final String email;
+
+  @override
+  State<_GoogleProfileDialog> createState() => _GoogleProfileDialogState();
+}
+
+class _GoogleProfileDialogState extends State<_GoogleProfileDialog> {
+  final _form = GlobalKey<FormState>();
+  String _nickname = '', _password = '';
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Crée ton profil de jeu'),
+    content: SingleChildScrollView(
+      child: Form(
+        key: _form,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(widget.email),
+            const SizedBox(height: 12),
+            const Text(
+              'Tu pourras te connecter avec Google ou avec ton pseudo et ton mot de passe Mordeviel.',
+            ),
+            TextFormField(
+              maxLength: 24,
+              autocorrect: false,
+              decoration: const InputDecoration(labelText: 'Pseudo de jeu'),
+              onChanged: (value) => _nickname = value.trim(),
+              validator: (_) => _nickname.length < 2 ? '2 caractères minimum' : null,
+            ),
+            TextFormField(
+              obscureText: true,
+              enableSuggestions: false,
+              autocorrect: false,
+              maxLength: 128,
+              decoration: const InputDecoration(
+                labelText: 'Nouveau mot de passe Mordeviel',
+                helperText: '8 caractères minimum',
+              ),
+              onChanged: (value) => _password = value,
+              validator: (_) => _password.length < 8 ? '8 caractères minimum' : null,
+            ),
+            TextFormField(
+              obscureText: true,
+              enableSuggestions: false,
+              autocorrect: false,
+              decoration: const InputDecoration(labelText: 'Confirme le mot de passe'),
+              validator: (value) => value == _password ? null : 'Les mots de passe diffèrent.',
+            ),
+          ],
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+      FilledButton(
+        onPressed: () {
+          if (_form.currentState!.validate()) {
+            Navigator.pop(context, {'nickname': _nickname, 'password': _password});
+          }
+        },
+        child: const Text('Créer mon compte'),
+      ),
+    ],
   );
 }

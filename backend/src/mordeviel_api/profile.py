@@ -113,8 +113,9 @@ def verify_email(
             )
             if not error:
                 connection.execute(
-                    "UPDATE users SET email=?,email_verified=1 WHERE id=?",
-                    (row["email"], user["id"]),
+                    "UPDATE users SET google_sub=CASE WHEN email=? THEN google_sub END, "
+                    "email=?,email_verified=1 WHERE id=?",
+                    (row["email"], row["email"], user["id"]),
                 )
                 connection.execute(
                     "UPDATE email_challenges SET used=1 WHERE user_id=?",
