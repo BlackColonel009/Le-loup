@@ -33,7 +33,7 @@ def _safe_meregrand_part(name, media=False):
             for segment in path.parts
         )
     return isinstance(name, str) and re.fullmatch(
-        r'(?:house|scene-\d{2}|assets-\d{3}|resources-\d{3}|characters-shared|character-support|character-[a-z]+)', name
+        r'(?:house|scene-\d{2,3}|assets-\d{3}|resources-\d{3}|characters-shared|character-support|character-[a-z]+)', name
     ) is not None
 
 
