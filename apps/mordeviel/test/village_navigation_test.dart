@@ -46,14 +46,11 @@ void main() {
       expect(find.text('Bulletins secrets'), findsOneWidget);
       update(() => phase = 'wolves');
       await tester.pumpAndSettle();
-      expect(
-        find.text('Le conseil se réunit au lever du jour'),
-        findsOneWidget,
-      );
-      expect(find.text('Messages autorisés'), findsNothing);
-      await tester.ensureVisible(find.text('Voir la phase en cours'));
+      // The council now keeps public chat available at night.
+      await tester.tap(find.text('Discussion').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Voir la phase en cours'));
+      expect(find.text('Messages autorisés'), findsOneWidget);
+      await tester.tap(find.text('Réunion et vote'));
       await tester.pumpAndSettle();
       expect(find.text('Bulletins secrets'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -105,7 +102,7 @@ void main() {
     );
     expect(find.text('Message secret'), findsNothing);
     expect(find.byType(TextField), findsNothing);
-    expect(find.text('Discussion fermée'), findsOneWidget);
+    expect(find.text('Discussion libre'), findsOneWidget);
     expect(sent, isFalse);
   });
 }

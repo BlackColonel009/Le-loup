@@ -1,8 +1,14 @@
+import 'design/home_village.dart';
+import 'audio/village_whispers.dart';
 import 'package:flutter/material.dart';
 import 'lobby.dart';
+import 'content/game_language.dart';
+import 'content/language_screen.dart';
 import 'audio/classic_audio.dart';
 import 'design/game_theme.dart';
+import 'design/village_guide.dart';
 import 'design/opening_screen.dart';
+import 'design/legend_movie.dart';
 import 'cards/card_gallery.dart';
 import 'services/maintenance.dart';
 import 'services/app_update_gate.dart';
@@ -27,6 +33,7 @@ final _appNavigatorKey = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await GameLanguage.instance.init().catchError((Object _) {});
   await ImmersionPreferences.instance.initialize().catchError((Object _) {});
   await HorrorPreferences.instance.initialize().catchError((Object _) {});
   final ready = ClassicAudio.instance.initialize().catchError((Object _) {
@@ -60,7 +67,8 @@ class MordevielApp extends StatelessWidget {
         ),
       ),
     ),
-    home: _Entrance(ready: ready, checkMaintenance: checkMaintenance),
+    home: ListenableBuilder(listenable:GameLanguage.instance,builder:(_,child)=>
+      GameLanguage.instance.choose ? const LanguageScreen(initial:true) : _Entrance(ready: ready, checkMaintenance: checkMaintenance)),
   );
 }
 
@@ -108,9 +116,11 @@ class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({
     super.key,
     this.checkMaintenance,
+    this.homeClock,
     this.showCollectorOnLaunch = false,
   });
   final bool showCollectorOnLaunch;
+  final DateTime Function()? homeClock;
   final Future<Map<String, dynamic>> Function()? checkMaintenance;
   @override
   State<WelcomeScreen> createState() => _WelcomeScreenState();
@@ -123,6 +133,25 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   bool _eventAdmin = false;
   bool _checkingGame = false;
   bool _resumeWelcomeAfterMereGrand = false;
+  bool _guiding = false;
+  bool _showLegend = false, _playingLegend = false, _started = false;
+  bool _guestWatched = false;
+
+  Future<void> _legend({bool replay=false}) async {
+    if (_playingLegend || !mounted) return;
+    _playingLegend=true;
+    try {
+      final seen=await LegendHistory.show(context,replay:replay,
+        justWatched:_guestWatched && _eventAccount?.startsWith('id.')==true,
+        onGuestFinish:()=>_guestWatched=true);
+      if (_eventAccount?.startsWith('id.')==true) _guestWatched=false;
+      if(mounted)setState(()=>_showLegend=seen);
+    } catch(e) {
+      debugPrint('Introduction indisponible: $e');
+    } finally {
+      _playingLegend=false;
+    }
+  }
   @override
   void initState() {
     super.initState();
@@ -152,9 +181,45 @@ class _WelcomeScreenState extends State<WelcomeScreen>
 
   Future<void> _collectorAfterHowl() async {
     await ClassicAudio.instance.welcomeHowlFinished;
+    await _legend();
+    _started=true;
+    if (!mounted) return;
+    final visited = await _visitVillage(automatic: true);
+    if (!mounted) return;
+    if (visited) {
+      await showCreatorGift(context, welcomeOnly: true);
+      return;
+    }
     if (mounted) await showCreatorGift(context);
     if (mounted) await showChallengeDiscovery(context);
     if (mounted) await showDailyCollector(context);
+  }
+
+  Future<bool> _visitVillage({bool automatic = false}) async {
+    if (_guiding || _checkingGame) return true;
+    _guiding = true;
+    try {
+      final result = await openVillageGuide(context, automatic: automatic);
+      if (!mounted || result == null) return false;
+      switch (result) {
+        case GuideDestination.cards:
+          await Navigator.of(context).push<void>(
+            MaterialPageRoute(builder: (_) => const CardGalleryScreen()),
+          );
+        case GuideDestination.online:
+          await _play(context, online: true);
+        case GuideDestination.community:
+          await Navigator.of(context).push<void>(
+            MaterialPageRoute(builder: (_) => const CommunityScreen()),
+          );
+          if (mounted) setState(() => _accountRevision++);
+        case GuideDestination.home:
+          break;
+      }
+      return true;
+    } finally {
+      _guiding = false;
+    }
   }
 
   Future<void> _openChallenges() async {
@@ -181,14 +246,14 @@ class _WelcomeScreenState extends State<WelcomeScreen>
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Petite maintenance'),
+          title: const LocalText('Petite maintenance'),
           content: Text(
             availability['message'] as String? ?? maintenanceMessage,
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Compris'),
+              child: const LocalText('Compris'),
             ),
           ],
         ),
@@ -215,41 +280,50 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => VillageWhispers(
+    clock: widget.homeClock,
+    available: () => !_guiding && !_checkingGame && !_playingLegend &&
+        (!_resumeWelcomeAfterMereGrand) && (!widget.showCollectorOnLaunch || _started),
+    child: Scaffold(
     appBar: HomeTopBar(
+      onReplay: _showLegend ? () => _legend(replay:true) : null,
       onAccountChanged: () {
         if (mounted) setState(() => _accountRevision++);
       },
     ),
     body: TavernBackground(
+      clock: widget.homeClock,
       dim: .35,
       animate: true,
       child: SafeArea(
         child: LayoutBuilder(
           builder: (context, size) {
             final wide = size.maxWidth >= 850;
+            final short = size.maxHeight < 620;
+            final split = wide || (size.maxWidth >= 620 && size.maxWidth > size.maxHeight);
             final identity = Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 SizedBox(
-                  height: wide ? 12 : (size.maxHeight * .04).clamp(12, 40),
+                  height: wide ? 12 : 2,
                 ),
                 Image.asset(
                   'assets/branding/logo.png',
-                  height: wide ? 280 : (size.maxHeight * .24).clamp(130, 210),
+                  height: split ? (size.maxHeight*.27).clamp(64,220) : (size.maxHeight * .13).clamp(64, 130),
                   fit: BoxFit.contain,
-                  semanticLabel: 'Logo de Mordeviel Legendary',
+                  semanticLabel: tr('Logo de Mordeviel Legendary'),
                 ),
-                const SizedBox(height: 10),
-                Text(
+                SizedBox(height: short?2:4),
+                LocalText(
                   'Mordeviel',
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.displayMedium?.copyWith(
                     color: GameTheme.ivory,
-                    fontSize: 36,
+                    fontSize: short ? 23 : 36,
                   ),
                 ),
-                const Text(
+                if (!short || split) ...[
+                const LocalText(
                   'LEGENDARY',
                   textAlign: TextAlign.center,
                   style: TextStyle(
@@ -258,21 +332,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                     letterSpacing: 4,
                   ),
                 ),
-                const SizedBox(height: 6),
-                const Text(
-                  'by Logan R.D',
-                  style: TextStyle(color: GameTheme.gold),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Le village s’endort.\nÀ qui faites-vous confiance ?',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: GameTheme.ivory,
-                    fontSize: 17,
-                    height: 1.6,
-                  ),
-                ),
+                ],
               ],
             );
             final actions = Column(
@@ -280,7 +340,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Container(
-                  padding: const EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: GameTheme.ink.withValues(alpha: .78),
                     borderRadius: BorderRadius.circular(24),
@@ -291,29 +351,13 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        'Une nuit. Des secrets.',
-                        style: Theme.of(context).textTheme.headlineSmall,
+                      HomeVillage(
+                        cards: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CardGalleryScreen())),
+                        online: () => _play(context, online: true),
+                        local: () => _play(context),
                       ),
-                      const SizedBox(height: 10),
-                      const Text(
-                        'Rassemble tes amis. Un maître du jeu guide le village ; chacun protège son identité.',
-                        style: TextStyle(color: GameTheme.muted, height: 1.5),
-                      ),
-                      const SizedBox(height: 24),
-                      FilledButton.icon(
-                        onPressed: () => _play(context),
-                        icon: const Icon(Icons.cottage_outlined),
-                        label: const Text('Jouer en local'),
-                      ),
-                      const SizedBox(height: 12),
                       const VoiceTip(
                         'Envie de parler au village ? En ligne, touche le casque pour rejoindre le vocal quand le MDJ l’active.',
-                      ),
-                      FilledButton.tonalIcon(
-                        onPressed: () => _play(context, online: true),
-                        icon: const Icon(Icons.public),
-                        label: const Text('Jouer en ligne'),
                       ),
                       AdminBotLauncher(
                         revision: _accountRevision,
@@ -323,19 +367,10 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                             _eventAccount = account;
                             _eventAdmin = admin;
                           });
+                          if (_started && account.startsWith('id.')) _legend();
                         },
                         onStart: (nickname) =>
                             _play(context, testNickname: nickname),
-                      ),
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const CardGalleryScreen(),
-                          ),
-                        ),
-                        icon: const Icon(Icons.style_outlined),
-                        label: const Text('Découvrir les cartes'),
                       ),
                       const SizedBox(height: 12),
                       MereGrandTeaserButton(
@@ -352,22 +387,22 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                               final choice = await showDialog<String>(
                                 context: context,
                                 builder: (dialogContext) => AlertDialog(
-                                  title: const Text('Sauvegarde de ta partie'),
-                                  content: const Text(
+                                  title: const LocalText('Sauvegarde de ta partie'),
+                                  content: const LocalText(
                                     'Sans connexion, cette partie ne sera pas liée à ton compte Mordeviel. Le rattachement du compte au salon est prêt ; l’enregistrement des lunes gagnées dans la bourse Mordeviel reste à raccorder.',
                                   ),
                                   actions: [
                                     TextButton(
                                       onPressed: () => Navigator.pop(dialogContext, 'cancel'),
-                                      child: const Text('Annuler'),
+                                      child: const LocalText('Annuler'),
                                     ),
                                     TextButton(
                                       onPressed: () => Navigator.pop(dialogContext, 'guest'),
-                                      child: const Text('Continuer sans sauvegarde'),
+                                      child: const LocalText('Continuer sans sauvegarde'),
                                     ),
                                     FilledButton(
                                       onPressed: () => Navigator.pop(dialogContext, 'login'),
-                                      child: const Text('Se connecter'),
+                                      child: const LocalText('Se connecter'),
                                     ),
                                   ],
                                 ),
@@ -391,7 +426,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                                   _checkingGame = false;
                                   MereGrandAccess.clear();
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('Connecte-toi à ton compte Mordeviel avant de lancer la partie.')),
+                                    const SnackBar(content: LocalText('Connecte-toi à ton compte Mordeviel avant de lancer la partie.')),
                                   );
                                   return;
                                 }
@@ -402,7 +437,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                             if (!context.mounted) return;
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text(
+                                content: LocalText(
                                   'Connecte-toi à ton compte dans Mordeviel pour ouvrir ce jeu.',
                                 ),
                               ),
@@ -425,7 +460,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                             ClassicAudio.instance.welcome();
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text(
+                                content: LocalText(
                                   'Le jeu n’est pas encore intégré à Mordeviel. Réessaie après la mise à jour du moteur.',
                                 ),
                               ),
@@ -433,14 +468,20 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                           }
                         },
                       ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 12),
+                      TextButton.icon(
+                        onPressed: () => _visitVillage(),
+                        icon: const Icon(Icons.auto_stories_outlined),
+                        label: const LocalText('Revoir la visite du village'),
+                      ),
+                      const SizedBox(height: 8),
                       const Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(Icons.wifi, color: GameTheme.gold, size: 16),
                           SizedBox(width: 8),
                           Flexible(
-                            child: Text(
+                            child: LocalText(
                               'Même Wi-Fi · 4 à 20 joueurs + MDJ',
                               textAlign: TextAlign.center,
                               style: TextStyle(
@@ -455,7 +496,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                   ),
                 ),
                 const SizedBox(height: 16),
-                const Text(
+                const LocalText(
                   'ÉDITION CLASSIQUE',
                   textAlign: TextAlign.center,
                   style: TextStyle(
@@ -465,6 +506,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                   ),
                 ),
                 const SizedBox(height: 8),
+                const LocalText('by Logan R.D',style:TextStyle(color:GameTheme.gold)),
                 const AppVersionLabel(),
               ],
             );
@@ -480,23 +522,24 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                 Expanded(
                   child: Center(
                     child: SingleChildScrollView(
-                      padding: EdgeInsets.all(wide ? 48 : 24),
+                      padding: EdgeInsets.symmetric(horizontal:wide?36:14,vertical:10),
                       child: ConstrainedBox(
                         constraints: BoxConstraints(
-                          maxWidth: wide ? 1080 : 480,
+                          maxWidth: split ? 1080 : 480,
                         ),
-                        child: wide
+                        child: split
                             ? Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Expanded(child: identity),
-                                  const SizedBox(width: 64),
-                                  Expanded(child: actions),
+                                  SizedBox(width: wide?48:16),
+                                  Expanded(flex:wide?1:2,child: actions),
                                 ],
                               )
                             : Column(
                                 children: [
                                   identity,
-                                  const SizedBox(height: 32),
+                                  const SizedBox(height: 6),
                                   actions,
                                 ],
                               ),
@@ -510,5 +553,5 @@ class _WelcomeScreenState extends State<WelcomeScreen>
         ),
       ),
     ),
-  );
+  ));
 }

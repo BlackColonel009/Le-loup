@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -24,7 +25,7 @@ class _AppVersionLabelState extends State<AppVersionLabel> {
     builder: (context, snapshot) {
       final info = snapshot.data;
       return Text(
-        info == null ? 'Version indisponible' : 'Version ${info.version}',
+        info == null ? tr('Version indisponible') : 'Version ${info.version}',
         textAlign: TextAlign.center,
         style: const TextStyle(color: Colors.white60, fontSize: 12),
       );

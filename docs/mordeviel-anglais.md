@@ -1,0 +1,65 @@
+# Mordeviel en anglais
+
+## État du 16 décembre 2026 — première version locale
+
+Le français reste la langue embarquée. Les préférences audio, de visite et d’introduction permettent de reconnaître une installation existante. Si aucune trace ne subsiste, le choix initial réapparaît. Changement dans les réglages audio, rubrique Langue. Le pack actif est protégé de la suppression.
+
+Le pack Mordeviel `language-en` contient 438 fichiers, dont 436 WAV issus des profils de jeu, un dictionnaire de 2 877 entrées et la vidéo anglaise. Les voix de jeu sont des synthèses Windows avec traitements différents par personnage. Le narrateur de l'introduction utilise Qwen local. Les traductions Argos et les voix sont à relire et écouter avant diffusion. Les modèles de vote, les minuteries, le journal, les variantes de rôles et les répliques prédéfinies des bots passent par le dictionnaire anglais. Les pseudos et les messages humains sont conservés. Les réponses libres d’Ollama, les messages serveur hors catalogue et les textes intégrés aux images peuvent encore apparaître en français. Les extraits audio et les effets Horreur restent à évaluer sur téléphone. Le contenu Unity est indépendant.
+
+### Distribution
+
+Archive locale `D:\Mordeviel_Unity\Mordeviel\English\language-en-79ee01008fb981e3.tar.gz`. Elle contient uniquement le dossier language-en, son manifeste active.json et les fichiers de la version. Déployer le backend mis à jour puis extraire cette archive dans `backend/content/packs` ou dans la racine configurée par MORDEVIEL_CONTENT_ROOT. Ne pas remplacer catalog.json par le catalogue de test sur D:. Ne rien déposer dans content/meregrand. Vérifier la réponse de GET /content/packs avec l’en-tête X-Mordeviel-Languages égal à 1 puis sans cet en-tête pour les anciens clients. Distribuer ensuite l’APK mis à jour. Aucun déploiement effectué.
+
+### Reproduction
+
+Les prises de l’intro utilisent `tools/audio/create_intro_sorcier.py --english --take 1` et `tools/audio/score_intro.py CHEMIN_FFMPEG --english`. Le script `tools/audio/english_voices.ps1` écrit les voix de jeu sur D:. Les scripts translate_english.py et build_english.py dans tools/content prennent le répertoire English de D: en argument. Le premier requiert le modèle Argos fr-en 1.9, SentencePiece et CTranslate2. Le second ne touche pas au catalogue français. Pour le test de transfert Flutter passer `--dart-define=EN_PACK_TEST=D:/Mordeviel_Unity/Mordeviel/English/packs` dans la copie de test sur D:.
+
+Plan proposé le 16 décembre 2026. Traductions et voix à valider avant production.
+
+## 1. Préparer un parcours pilote
+
+Inventorier les textes de Flutter, du catalogue partagé, des messages serveur et des images. Lister les annonces vocales par identifiant, édition, personnage, durée disponible et moment de déclenchement. Commencer par l’accueil, le Sage, le salon Classique et une nuit suivie d’un vote.
+
+Proposer un anglais international. Conserver Mordeviel et les pseudos. Tester « Game Master » pour le MDJ, « Guardian » pour le Salvateur, « Elder » pour l’Ancien et « Gold Moons » pour les Lunes d’or. Valider le vocabulaire avec les règles sous les yeux.
+
+## 2. Séparer langue et logique
+
+Activer les traductions Flutter avec gen_l10n et les fichiers ARB français et anglais. Prévoir les pluriels et les variables. Détecter la langue du téléphone, conserver le français par défaut si elle est inconnue et mémoriser les préférences de texte, de voix et de sous-titres séparément.
+
+Les rôles, actions, votes et récompenses gardent leurs identifiants. Envoyer les événements système sous forme de codes avec paramètres et traduire chez chaque joueur. Garder un texte de secours pour les anciennes versions. Conserver les messages humains tels quels et définir la langue des bots au niveau du salon.
+
+## 3. Faire passer une audition au sorcier
+
+Produire deux essais anglais de la première scène avec le même personnage, l’un posé, l’autre plus inquiétant. Valider la prononciation de Mordeviel, la diction et le jeu sur haut-parleur de téléphone. Proposition de texte à chronométrer avant enregistrement intégral.
+
+| Temps | Narration pilote |
+| --- | --- |
+| 0–10 s | Mordeviel… A peaceful village, deep in a forgotten forest. But when night falls, the nightmare awakens. |
+| 11–19 s | Wolves hide among the villagers and hunt each night. Some villagers have gifts that can hold them at bay. |
+| 21–31 s | At dawn, the village mourns its dead. Debate. Trust no one… then vote. But beware. An innocent soul may burn. |
+| 33–39 s | Will you be the hunter… or the prey? Let the hunt begin. |
+
+Exporter musique et bruitages séparément de la narration. Recaler les baisses de volume sur les voix anglaises. Remplacer le texte incrusté « Entrer dans le village » par « Enter the village » sur le montage anglais. Vérifier la zone tactile et les sous-titres. Proposer la relecture après changement de langue sans imposer à nouveau la vidéo.
+
+## 4. Étendre progressivement les voix
+
+Après validation du pilote, produire les annonces du MDJ, les personnages et les fins de partie en Classique, puis Intense et Horreur. Préparer un pack vocal anglais téléchargeable avec manifeste, tailles et empreintes. Conserver les sons communs en un exemplaire. Si une voix manque, afficher le sous-titre et respecter la durée de la phase. Prévenir avant tout basculement audio vers le français.
+
+## 5. Valider avant diffusion
+
+Jouer une partie avec deux téléphones réglés dans des langues différentes. Comparer les phases, les votes et les gains. Tester les boutons étroits, les notifications, les appels vocaux, les interruptions, la reconnexion et le jeu hors ligne. Contrôler que les effets ne coupent jamais le narrateur. Faire relire et écouter par un anglophone. Étendre ensuite aux défis, à la boutique, au site, aux mails et au module Unity.
+
+
+### Vérification locale du pack anglais du 16 décembre 2026
+
+Version `43c3431aab4c2438`. Analyse Dart de lib sans anomalie et 70 tests Flutter ciblés réussis sur D:, dont le compteur initial du vote, le retour au français, le transfert interrompu et le redémarrage hors ligne. Aperçu Flutter simulé dans `D:/Mordeviel_Unity/Mordeviel/English/english-vote.png`. Validation Android et écoute en partie encore nécessaires. Aucun déploiement Contabo.
+
+### Voix du Sage et prestige
+
+Le pack `1c18304c819b96d1` ajoute les trois répliques anglaises dans `sage/` (level, title, immortal). Le français reste dans les ressources de l’application. Régénérer les prises avec `tools/audio/create_intro_sorcier.py --prestige D:/Mordeviel_Unity/Mordeviel/Temp --take 1`, puis ajouter `--english` pour la deuxième langue. Les prises doivent être traitées et renommées avant de reconstruire le pack. Distribuer la nouvelle version du pack avec la mise à jour. Un ancien pack conserve les sous-titres anglais et les effets communs sans basculer sur une voix française.
+
+### Murmures du village
+
+La version `aa445a781ed34013` contient aussi 24 pistes `whispers/0.wav` à `whispers/23.wav`. Une ancienne version sans ces pistes reste silencieuse lors des pauses en anglais. Tester le volume sur téléphone avant diffusion.
+
+Le pack 79ee01008fb981e3 ajoute les deux annonces du coffre de bienvenue du Sage.

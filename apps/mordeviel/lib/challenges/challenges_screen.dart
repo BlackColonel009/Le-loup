@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../cards/card_gallery.dart';
@@ -176,13 +177,13 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
     final choice = await showDialog<String>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: const Text('Votre nouveau portrait'),
+        title: const LocalText('Votre nouveau portrait'),
         content: SizedBox(
           width: 350,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
+              const LocalText(
                 'Choisissez un portrait. Ce cadeau vous appartient définitivement.',
               ),
               const SizedBox(height: 18),
@@ -198,7 +199,7 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialog),
-            child: const Text('Plus tard'),
+            child: const LocalText('Plus tard'),
           ),
         ],
       ),
@@ -213,14 +214,14 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
       if (mounted) {
         setState(() => challenge['choice'] = choice);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Portrait ajouté à votre collection.')),
+          const SnackBar(content: LocalText('Portrait ajouté à votre collection.')),
         );
       }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text(error.toString())));
+        ).showSnackBar(SnackBar(content: LocalText(error.toString())));
       }
     }
   }
@@ -255,7 +256,7 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
         .toList();
     return Scaffold(
       appBar: AppBar(
-        title: Text(_recap ? 'Bilan de vos défis' : 'Le carnet des défis'),
+        title: Text(_recap ? tr('Bilan de vos défis') : tr('Le carnet des défis')),
       ),
       body: TavernBackground(
         dim: .94,
@@ -290,8 +291,8 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
                         const SizedBox(height: 14),
                         Text(
                           _recap
-                              ? 'Votre légende grandit'
-                              : 'Chaque nuit laisse une trace',
+                              ? tr('Votre légende grandit')
+                              : tr('Chaque nuit laisse une trace'),
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.headlineSmall
                               ?.copyWith(color: challengeGold),
@@ -299,8 +300,8 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
                         const SizedBox(height: 12),
                         Text(
                           _recap
-                              ? 'Vos actions de cette partie, vos prochains trésors.'
-                              : '42 défis · des récompenses permanentes\nAvatars, bordures et stickers à gagner.',
+                              ? tr('Vos actions de cette partie, vos prochains trésors.')
+                              : tr('42 défis · des récompenses permanentes\nAvatars, bordures et stickers à gagner.'),
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             height: 1.5,
@@ -319,8 +320,8 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
                                   avatar: const Icon(Icons.explore, size: 17),
                                   label: Text(
                                     _recap
-                                        ? '${list.length} progrès'
-                                        : '${list.length} défis',
+                                        ? trf("{0} progrès", [list.length])
+                                        : trf("{0} défis", [list.length]),
                                   ),
                                 ),
                                 Chip(
@@ -330,7 +331,7 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
                                     color: challengeGold,
                                   ),
                                   label: Text(
-                                    '$earned défi${earned == 1 ? '' : 's'} accompli${earned == 1 ? '' : 's'}',
+                                    trf("{0} défi{1} accompli{2}", [earned, earned == 1 ? '' : 's', earned == 1 ? '' : 's']),
                                   ),
                                 ),
                               ],
@@ -345,7 +346,7 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
                       child: Center(child: CircularProgressIndicator()),
                     ),
                   if (_error != null) ...[
-                    Text(_error!, textAlign: TextAlign.center),
+                    LocalText(_error!, textAlign: TextAlign.center),
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
                       onPressed: _requiresLogin
@@ -361,8 +362,8 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
                       icon: Icon(_requiresLogin ? Icons.login : Icons.refresh),
                       label: Text(
                         _requiresLogin
-                            ? 'Me connecter à la communauté'
-                            : 'Réessayer',
+                            ? tr('Me connecter à la communauté')
+                            : tr('Réessayer'),
                       ),
                     ),
                   ],
@@ -373,7 +374,7 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
                           padding: const EdgeInsets.all(16),
                           child: Column(
                             children: [
-                              const Text(
+                              const LocalText(
                                 'Connectez votre compte pour conserver vos progrès et réclamer vos cadeaux.',
                                 textAlign: TextAlign.center,
                               ),
@@ -388,7 +389,7 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
                                   if (mounted) _load();
                                 },
                                 icon: const Icon(Icons.login),
-                                label: const Text(
+                                label: const LocalText(
                                   'Me connecter à la communauté',
                                 ),
                               ),
@@ -410,7 +411,7 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const Text(
+                            const LocalText(
                               'VOS CADEAUX VOUS ATTENDENT',
                               style: TextStyle(
                                 color: challengeGold,
@@ -420,14 +421,14 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
                               ),
                             ),
                             const SizedBox(height: 8),
-                            const Text(
+                            const LocalText(
                               'Bravo ! Des défis sont terminés. Récupérez vos récompenses pour les ajouter à votre collection.',
                             ),
                             const SizedBox(height: 14),
                             FilledButton.icon(
                               onPressed: () => _claimRewards(),
                               icon: const Icon(Icons.redeem),
-                              label: const Text('Réclamer mes récompenses'),
+                              label: const LocalText('Réclamer mes récompenses'),
                             ),
                           ],
                         ),
@@ -445,7 +446,7 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
                     if (_recap && list.isEmpty && _data?['eligible'] != false)
                       const Padding(
                         padding: EdgeInsets.all(20),
-                        child: Text(
+                        child: LocalText(
                           'Aucun nouveau palier cette fois. Vos récompenses et vos progrès précédents restent acquis.',
                           textAlign: TextAlign.center,
                         ),
@@ -469,7 +470,7 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
                             'Accomplis',
                           ])
                             ChoiceChip(
-                              label: Text(filter),
+                              label: LocalText(filter),
                               selected: _filter == filter,
                               onSelected: (_) =>
                                   setState(() => _filter = filter),
@@ -482,16 +483,16 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
                         runSpacing: 8,
                         children: [
                           ChoiceChip(
-                            label: const Text('Tous les coffres'),
+                            label: const LocalText('Tous les coffres'),
                             selected: _tier == null,
                             onSelected: (_) => setState(() => _tier = null),
                           ),
                           for (final tier in RewardChestTier.values)
                             ChoiceChip(
                               label: Text(switch (tier) {
-                                RewardChestTier.classic => 'Classique · facile',
-                                RewardChestTier.epic => 'Épique · moyen',
-                                RewardChestTier.premium => 'Premium · élevé',
+                                RewardChestTier.classic => tr('Classique · facile'),
+                                RewardChestTier.epic => tr('Épique · moyen'),
+                                RewardChestTier.premium => tr('Premium · élevé'),
                               }),
                               selected: _tier == tier,
                               onSelected: (_) => setState(() => _tier = tier),
@@ -520,7 +521,7 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
                         _load();
                       },
                       icon: const Icon(Icons.menu_book),
-                      label: const Text('Consulter tous mes défis'),
+                      label: const LocalText('Consulter tous mes défis'),
                     ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
@@ -530,7 +531,7 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
                       ),
                     ),
                     icon: const Icon(Icons.face_retouching_natural),
-                    label: const Text('Mes portraits et bordures'),
+                    label: const LocalText('Mes portraits et bordures'),
                   ),
                   const SizedBox(height: 12),
                   FilledButton.icon(
@@ -538,8 +539,8 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
                     icon: const Icon(Icons.cottage_outlined),
                     label: Text(
                       widget.matchId == null
-                          ? 'Continuer mon aventure'
-                          : 'Retourner au village',
+                          ? tr('Continuer mon aventure')
+                          : tr('Retourner au village'),
                     ),
                   ),
                 ],

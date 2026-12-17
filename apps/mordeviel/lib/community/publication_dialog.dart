@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'admin_dashboard.dart' show AdminRequest;
@@ -101,18 +102,18 @@ class _PublicationDialogState extends State<PublicationDialog> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Effacer ce brouillon ?'),
-        content: const Text(
+        title: const LocalText('Effacer ce brouillon ?'),
+        content: const LocalText(
           'La publication déjà visible, s’il y en a une, restera inchangée.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Conserver'),
+            child: const LocalText('Conserver'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Effacer'),
+            child: const LocalText('Effacer'),
           ),
         ],
       ),
@@ -135,7 +136,7 @@ class _PublicationDialogState extends State<PublicationDialog> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_busy,
     child: AlertDialog(
-      title: const Text('Publication officielle'),
+      title: const LocalText('Publication officielle'),
       content: SizedBox(
         width: 480,
         child: _loading
@@ -154,9 +155,9 @@ class _PublicationDialogState extends State<PublicationDialog> {
                       items: const [
                         DropdownMenuItem(
                           value: 'announcement',
-                          child: Text('Annonce'),
+                          child: LocalText('Annonce'),
                         ),
-                        DropdownMenuItem(value: 'faq', child: Text('FAQ')),
+                        DropdownMenuItem(value: 'faq', child: LocalText('FAQ')),
                       ],
                       onChanged: _busy
                           ? null
@@ -169,8 +170,8 @@ class _PublicationDialogState extends State<PublicationDialog> {
                       controller: _title,
                       enabled: !_busy,
                       maxLength: 160,
-                      decoration: const InputDecoration(
-                        labelText: 'Titre ou question',
+                      decoration: InputDecoration(
+                        labelText: tr('Titre ou question'),
                       ),
                     ),
                     TextField(
@@ -179,8 +180,8 @@ class _PublicationDialogState extends State<PublicationDialog> {
                       minLines: 3,
                       maxLines: 10,
                       maxLength: 6000,
-                      decoration: const InputDecoration(
-                        labelText: 'Texte ou réponse',
+                      decoration: InputDecoration(
+                        labelText: tr('Texte ou réponse'),
                       ),
                     ),
                     if (_error != null)
@@ -197,18 +198,18 @@ class _PublicationDialogState extends State<PublicationDialog> {
       actions: [
         TextButton(
           onPressed: _busy || _loading ? null : _discard,
-          child: const Text('Effacer le brouillon'),
+          child: const LocalText('Effacer le brouillon'),
         ),
         TextButton(
           onPressed: _busy ? null : () => Navigator.pop(context),
-          child: const Text('Fermer'),
+          child: const LocalText('Fermer'),
         ),
         FilledButton(
           onPressed: _busy || _loading ? null : _publish,
           child: Text(
             widget.item == null
-                ? 'Publier dans le jeu'
-                : 'Enregistrer dans le jeu',
+                ? tr('Publier dans le jeu')
+                : tr('Enregistrer dans le jeu'),
           ),
         ),
       ],

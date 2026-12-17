@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 enum VillageDestination { village, council, chat, actions, preparation }
 
 /// Uses only public room state and this participant's authorized private data.
@@ -32,8 +33,8 @@ class VillageChannel {
       return VillageChannel(
         kind: 'lobby',
         title: 'Discussion du salon',
-        description: isHost ? 'Échanges des joueurs avant la partie.' :
-            'Discutez librement avant la distribution des cartes.',
+        description: isHost ? tr('Échanges des joueurs avant la partie.') :
+            tr('Discutez librement avant la distribution des cartes.'),
         scope: 'lobby:${room['code']}',
         messages: room['lobby_messages'] as List,
         writable: active && !isHost,
@@ -44,14 +45,14 @@ class VillageChannel {
       return VillageChannel(
         kind: 'day',
         title: game['chat_context'] == 'council'
-            ? 'Discussion du conseil'
-            : 'Discussion libre',
+            ? tr('Discussion du conseil')
+            : tr('Discussion libre'),
         scope: 'day:${game['chat_epoch'] ?? game['night'] ?? 0}',
         description: game['paused'] == true
-            ? 'Partie en pause · lecture des échanges.'
+            ? tr('Partie en pause · lecture des échanges.')
             : game['chat_open'] == true
-            ? 'Tout le village · nouvel échange à chaque ouverture du vote.'
-            : 'Le MDJ a fermé la parole · les messages restent lisibles.',
+            ? tr('Tout le village · nouvel échange à chaque ouverture du vote.')
+            : tr('Le MDJ a fermé la parole · les messages restent lisibles.'),
         messages: game['day_messages'] as List? ?? const [],
         writable:
             connected &&
@@ -73,10 +74,10 @@ class VillageChannel {
         kind: bond['kind'] as String,
         private: true,
         title: bond['kind'] == 'lovers'
-            ? 'Échange des amoureux'
-            : 'Échange des Sœurs',
+            ? tr('Échange des amoureux')
+            : tr('Échange des Sœurs'),
         description:
-            'Entre vous · ${(remaining / 1000).ceil()} s restantes · effacé à la fermeture.',
+            trf("Entre vous · {0} s restantes · effacé à la fermeture.", [(remaining / 1000).ceil()]),
         scope: '${bond['kind']}:${game['phase_revision'] ?? 0}',
         messages: bond['messages'] as List? ?? const [],
         writable: active && bond['open'] == true,
@@ -162,7 +163,7 @@ class VillageGuidance {
     }
     if (phase == 'lobby') {
       return VillageGuidance(
-        isHost ? 'Rassemble ton village' : 'Prépare-toi pour la partie',
+        isHost ? tr('Rassemble ton village') : tr('Prépare-toi pour la partie'),
         'Retrouve les habitants, la composition et le bouton Prêt dans Préparation.',
         'Ouvrir la préparation',
         VillageDestination.preparation,
@@ -189,8 +190,8 @@ class VillageGuidance {
     if (!isHost && own?['can_vote'] == true && own?['vote_submitted'] != true) {
       return VillageGuidance(
         phase == 'mayor_election'
-            ? 'Ton bulletin pour le Maire est attendu'
-            : 'C’est le moment de voter',
+            ? tr('Ton bulletin pour le Maire est attendu')
+            : tr('C’est le moment de voter'),
         'Rejoins Réunion et vote. Tu peux choisir un suspect ou voter blanc.',
         'Voter maintenant',
         VillageDestination.council,
@@ -227,7 +228,7 @@ class VillageGuidance {
             ['day', 'vote_result', 'voting'].contains(phase) ||
             chosen != null && own?['ability'] == null;
         return VillageGuidance(
-          optional ? 'Un pouvoir est disponible' : 'À toi de jouer',
+          optional ? tr('Un pouvoir est disponible') : tr('À toi de jouer'),
           'Les cibles et le bouton de confirmation se trouvent dans Actions.',
           'Ouvrir mon action',
           VillageDestination.actions,
@@ -249,8 +250,8 @@ class VillageGuidance {
     if (channel.private) {
       return VillageGuidance(
         channel.kind == 'wolves'
-            ? 'Le chat de la meute est ouvert'
-            : 'Ton échange privé est ouvert',
+            ? tr('Le chat de la meute est ouvert')
+            : tr('Ton échange privé est ouvert'),
         channel.description,
         'Rejoindre le chat',
         VillageDestination.chat,

@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 
@@ -49,27 +50,27 @@ class _DailyRoomInfoState extends State<DailyRoomInfo> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'MDJ automatique · ${widget.data['target']} places prévues',
+            trf("MDJ automatique · {0} places prévues", [widget.data['target']]),
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
           if (!widget.playing)
             Text(
-              '${widget.data['humans'] ?? 0} humains présents · '
-              '${widget.data['ready_humans'] ?? 0} prêts',
+              trf("{0} humains présents · ", [widget.data['humans'] ?? 0]) +
+              trf("{0} prêts", [widget.data['ready_humans'] ?? 0]),
             ),
           Text(
             widget.playing
-                ? 'Partie en cours · prochaine session après le résultat'
+                ? tr('Partie en cours · prochaine session après le résultat')
                 : seconds == null
-                ? 'Délai de 2 min dès qu’un humain est prêt'
+                ? tr('Délai de 2 min dès qu’un humain est prêt')
                 : seconds == 0
-                ? 'Préparation de la partie…'
-                : 'Ajout des bots dans ${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
+                ? tr('Préparation de la partie…')
+                : trf("Ajout des bots dans {0}:{1}", [seconds ~/ 60, (seconds % 60).toString().padLeft(2, '0')]),
           ),
           Text(
             available
-                ? '1 partie par jour et par thème · Lunes d’or selon le résultat'
-                : 'Participation utilisée · retour à minuit, heure de Lomé',
+                ? tr('1 partie par jour et par thème · Lunes d’or selon le résultat')
+                : tr('Participation utilisée · retour à minuit, heure de Lomé'),
           ),
         ],
       ),

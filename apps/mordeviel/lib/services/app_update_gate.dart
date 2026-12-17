@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -177,8 +178,8 @@ class _AppUpdateGateState extends State<AppUpdateGate>
                           const SizedBox(height: 22),
                           Text(
                             _release == null
-                                ? 'Préparation du village…'
-                                : 'Mise à jour disponible',
+                                ? tr('Préparation du village…')
+                                : tr('Mise à jour disponible'),
                             textAlign: TextAlign.center,
                             style: Theme.of(context).textTheme.headlineSmall,
                           ),
@@ -193,11 +194,11 @@ class _AppUpdateGateState extends State<AppUpdateGate>
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              'Version installée : ${_release!.installed}',
+                              trf("Version installée : {0}", [_release!.installed]),
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 12),
-                            const Text(
+                            const LocalText(
                               'Une nouvelle version de Mordeviel vous attend. Installez la mise à jour avant de continuer votre aventure.',
                               textAlign: TextAlign.center,
                               style: TextStyle(height: 1.5),
@@ -215,10 +216,10 @@ class _AppUpdateGateState extends State<AppUpdateGate>
                                 label: Text(
                                   _opening
                                       ? _progress == null
-                                          ? 'Préparation…'
-                                          : 'Téléchargement · ${(_progress! * 100).floor()} %'
-                                      : _ready ? 'Installer la mise à jour'
-                                      : 'Télécharger la mise à jour',
+                                          ? tr('Préparation…')
+                                          : trf("Téléchargement · {0} %", [(_progress! * 100).floor()])
+                                      : _ready ? tr('Installer la mise à jour')
+                                      : tr('Télécharger la mise à jour'),
                                 ),
                               ),
                             ),
@@ -226,7 +227,7 @@ class _AppUpdateGateState extends State<AppUpdateGate>
                             TextButton.icon(
                               onPressed: _checking || _opening ? null : _check,
                               icon: const Icon(Icons.refresh),
-                              label: const Text('Vérifier à nouveau'),
+                              label: const LocalText('Vérifier à nouveau'),
                             ),
                           ],
                           if (_checking)
@@ -236,7 +237,7 @@ class _AppUpdateGateState extends State<AppUpdateGate>
                             ),
                           if (_error != null) ...[
                             const SizedBox(height: 12),
-                            Text(_error!, textAlign: TextAlign.center),
+                            LocalText(_error!, textAlign: TextAlign.center),
                             if (_release != null)
                               TextButton.icon(
                                 onPressed: () async {
@@ -248,7 +249,7 @@ class _AppUpdateGateState extends State<AppUpdateGate>
                                   if (context.mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       const SnackBar(
-                                        content: Text(
+                                        content: LocalText(
                                           'Lien de téléchargement copié.',
                                         ),
                                       ),
@@ -256,7 +257,7 @@ class _AppUpdateGateState extends State<AppUpdateGate>
                                   }
                                 },
                                 icon: const Icon(Icons.copy),
-                                label: const Text(
+                                label: const LocalText(
                                   'Copier le lien de téléchargement',
                                 ),
                               ),

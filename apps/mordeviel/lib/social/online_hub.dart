@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -61,13 +62,13 @@ class _OnlineHubScreenState extends State<OnlineHubScreen> {
   }
 
   Future<void> _create() async {
-    final name = TextEditingController(text: 'Une nuit entre compagnons');
+    final name = TextEditingController(text: tr('Une nuit entre compagnons'));
     var public = true, theme = 'classic';
     final selected = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (dialog) => StatefulBuilder(
         builder: (context, update) => AlertDialog(
-          title: const Text('Ouvrir les portes du village'),
+          title: const LocalText('Ouvrir les portes du village'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -75,29 +76,29 @@ class _OnlineHubScreenState extends State<OnlineHubScreen> {
                 TextField(
                   controller: name,
                   maxLength: 60,
-                  decoration: const InputDecoration(labelText: 'Nom du salon'),
+                  decoration: InputDecoration(labelText: tr('Nom du salon')),
                 ),
                 DropdownButtonFormField<String>(
                   initialValue: theme,
-                  decoration: const InputDecoration(labelText: 'Thématique'),
+                  decoration: InputDecoration(labelText: tr('Thématique')),
                   items: [
                     for (final id in ['classic', 'intense', 'horror', 'mixed'])
-                      DropdownMenuItem(value: id, child: Text(themeName(id))),
+                      DropdownMenuItem(value: id, child: LocalText(themeName(id))),
                   ],
                   onChanged: (v) => update(() => theme = v ?? 'classic'),
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Salon public'),
+                  title: const LocalText('Salon public'),
                   subtitle: Text(
                     public
-                        ? 'Visible dans la liste des salons.'
-                        : 'Accessible par code ou invitation.',
+                        ? tr('Visible dans la liste des salons.')
+                        : tr('Accessible par code ou invitation.'),
                   ),
                   value: public,
                   onChanged: (v) => update(() => public = v),
                 ),
-                const Text(
+                const LocalText(
                   'Les cartes peuvent avoir des variantes de pouvoirs. Le Codex présente la composition et les règles avant le lancement.',
                   style: TextStyle(fontSize: 12),
                 ),
@@ -107,7 +108,7 @@ class _OnlineHubScreenState extends State<OnlineHubScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialog),
-              child: const Text('Annuler'),
+              child: const LocalText('Annuler'),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialog, {
@@ -117,7 +118,7 @@ class _OnlineHubScreenState extends State<OnlineHubScreen> {
                 'theme': theme,
                 'public': public,
               }),
-              child: const Text('Créer le salon'),
+              child: const LocalText('Créer le salon'),
             ),
           ],
         ),
@@ -140,26 +141,26 @@ class _OnlineHubScreenState extends State<OnlineHubScreen> {
     final value = await showDialog<String>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: const Text('Le mot de passe du village'),
+        title: const LocalText('Le mot de passe du village'),
         content: TextField(
           controller: code,
           keyboardType: TextInputType.number,
           maxLength: 6,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: const InputDecoration(
-            labelText: 'Code du salon · 6 chiffres',
+          decoration: InputDecoration(
+            labelText: tr('Code du salon · 6 chiffres'),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialog),
-            child: const Text('Annuler'),
+            child: const LocalText('Annuler'),
           ),
           FilledButton(
             onPressed: () {
               if (code.text.length == 6) Navigator.pop(dialog, code.text);
             },
-            child: const Text('Rejoindre'),
+            child: const LocalText('Rejoindre'),
           ),
         ],
       ),
@@ -221,7 +222,7 @@ class _OnlineHubScreenState extends State<OnlineHubScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Animé par ${r['host']}',
+                        trf("Animé par {0}", [r['host']]),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
@@ -235,7 +236,7 @@ class _OnlineHubScreenState extends State<OnlineHubScreen> {
               runSpacing: 6,
               children: [
                 Chip(
-                  label: Text(themeName(theme)),
+                  label: LocalText(themeName(theme)),
                   visualDensity: VisualDensity.compact,
                 ),
                 Chip(
@@ -246,10 +247,10 @@ class _OnlineHubScreenState extends State<OnlineHubScreen> {
                 Chip(
                   label: Text(
                     r['phase'] != 'lobby'
-                        ? 'Partie commencée'
+                        ? tr('Partie commencée')
                         : joinable
-                        ? 'Préparation · Ouvert'
-                        : 'Complet ou verrouillé',
+                        ? tr('Préparation · Ouvert')
+                        : tr('Complet ou verrouillé'),
                   ),
                   visualDensity: VisualDensity.compact,
                 ),
@@ -257,7 +258,7 @@ class _OnlineHubScreenState extends State<OnlineHubScreen> {
             ),
             if (theme == 'mixed')
               Text(
-                'Environnement ${themeName(r['environment'])} · Cartes de plusieurs collections',
+                trf("Environnement {0} · Cartes de plusieurs collections", [themeName(r['environment'])]),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             if (r['auto_mdj'] is Map)
@@ -281,12 +282,12 @@ class _OnlineHubScreenState extends State<OnlineHubScreen> {
                 icon: const Icon(Icons.login),
                 label: Text(
                   joinable
-                      ? 'Rejoindre'
+                      ? tr('Rejoindre')
                       : (r['auto_mdj'] as Map?)?['available_today'] == false
-                      ? 'Déjà joué aujourd’hui'
+                      ? tr('Déjà joué aujourd’hui')
                       : r['phase'] == 'lobby'
-                      ? 'Salon complet'
-                      : 'Partie en cours',
+                      ? tr('Salon complet')
+                      : tr('Partie en cours'),
                 ),
               ),
             ),
@@ -303,7 +304,7 @@ class _OnlineHubScreenState extends State<OnlineHubScreen> {
         .toList();
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Les villages en ligne'),
+        title: const LocalText('Les villages en ligne'),
         actions: const [SocialActionBar()],
       ),
       body: RefreshIndicator(
@@ -329,12 +330,12 @@ class _OnlineHubScreenState extends State<OnlineHubScreen> {
                     size: 32,
                   ),
                   const SizedBox(height: 12),
-                  Text(
+                  LocalText(
                     'Une place autour du feu',
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
                   const SizedBox(height: 10),
-                  const Text(
+                  const LocalText(
                     'Rejoins un village, retrouve tes amis ou ouvre ton propre salon. La prochaine histoire commence ici.',
                   ),
                 ],
@@ -345,7 +346,7 @@ class _OnlineHubScreenState extends State<OnlineHubScreen> {
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(_error!),
+                child: LocalText(_error!),
               ),
             if (!_signed && !_busy)
               FilledButton.icon(
@@ -358,7 +359,7 @@ class _OnlineHubScreenState extends State<OnlineHubScreen> {
                   await _load();
                 },
                 icon: const Icon(Icons.account_circle_outlined),
-                label: const Text('Me connecter pour jouer en ligne'),
+                label: const LocalText('Me connecter pour jouer en ligne'),
               ),
             if (_signed) ...[
               const SizedBox(height: 12),
@@ -373,7 +374,7 @@ class _OnlineHubScreenState extends State<OnlineHubScreen> {
                     'mixed',
                   ])
                     ChoiceChip(
-                      label: Text(id == 'all' ? 'Tous' : themeName(id)),
+                      label: Text(id == 'all' ? tr('Tous') : tr(themeName(id))),
                       selected: _filter == id,
                       onSelected: (_) => setState(() => _filter = id),
                     ),
@@ -384,13 +385,13 @@ class _OnlineHubScreenState extends State<OnlineHubScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Salons publics · ${shown.length}',
+                      trf("Salons publics · {0}", [shown.length]),
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                   ),
                   IconButton(
                     onPressed: _load,
-                    tooltip: 'Actualiser',
+                    tooltip: tr('Actualiser'),
                     icon: const Icon(Icons.refresh),
                   ),
                 ],
@@ -406,12 +407,12 @@ class _OnlineHubScreenState extends State<OnlineHubScreen> {
                         color: Color(0xFFE1BA78),
                       ),
                       SizedBox(height: 16),
-                      Text(
+                      LocalText(
                         'Les villages attendent leur première lumière.',
                         textAlign: TextAlign.center,
                       ),
                       SizedBox(height: 8),
-                      Text(
+                      LocalText(
                         'Crée un salon ou rejoins tes amis avec leur code.',
                         textAlign: TextAlign.center,
                       ),
@@ -444,7 +445,7 @@ class _OnlineHubScreenState extends State<OnlineHubScreen> {
                           child: OutlinedButton.icon(
                             onPressed: _busy ? null : _joinCode,
                             icon: const Icon(Icons.key),
-                            label: const Text('Avec un code'),
+                            label: const LocalText('Avec un code'),
                           ),
                         ),
                         SizedBox(
@@ -452,7 +453,7 @@ class _OnlineHubScreenState extends State<OnlineHubScreen> {
                           child: FilledButton.icon(
                             onPressed: _busy ? null : _create,
                             icon: const Icon(Icons.add),
-                            label: const Text('Créer un salon'),
+                            label: const LocalText('Créer un salon'),
                           ),
                         ),
                       ],

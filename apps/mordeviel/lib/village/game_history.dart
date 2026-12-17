@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 import '../cards/classic_role.dart';
 import 'narrative_journal.dart';
@@ -23,9 +24,9 @@ class GameHistoryScreen extends StatelessWidget {
           .where((p) => p['id'] == id)
           .map((p) => p['nickname'] as String)
           .firstOrNull ??
-      'Personne';
+      tr('Personne');
   String names(dynamic ids) => (ids as List? ?? []).map(name).join(', ');
-  String role(dynamic id) => id is String ? configuredRole(id).name : 'Joueur';
+  String role(dynamic id) => id is String ? configuredRole(id).name : tr('Joueur');
 
   String describe(Map e) {
     final actor = e['kind'] == 'action' && e['role'] is String
@@ -35,191 +36,191 @@ class GameHistoryScreen extends StatelessWidget {
     final selected = names(e['targets']);
     switch (e['kind']) {
       case 'deal':
-        return 'Les rôles sont attribués secrètement aux joueurs.';
+        return tr('Les rôles sont attribués secrètement aux joueurs.');
       case 'phase':
-        return e['label'] as String;
+        return tr(e['label'] as String);
       case 'sentence':
-        return '$target : sentence « ${e['label']} ».';
+        return trf("{0} : sentence « {1} ».", [target, tr((e['label']).toString())]);
       case 'death':
-        return '$target (${role(e['role'])}) est éliminé : ${switch (e['cause']) {
-          'night' => 'attaque de la meute',
-          'poison' => 'potion de mort',
-          'sacrifice' => 'sacrifice du Gardien',
-          'hunter' => 'tir du Chasseur',
-          'love' => 'mort de chagrin',
-          'white_wolf' => 'attaque du Loup Blanc',
-          _ => 'vote du village',
-        }}.';
+        return trf("{0} ({1}) est éliminé : {2}.", [target, role(e['role']), switch (e['cause']) {
+          'night' => tr('attaque de la meute'),
+          'poison' => tr('potion de mort'),
+          'sacrifice' => tr('sacrifice du Gardien'),
+          'hunter' => tr('tir du Chasseur'),
+          'love' => tr('mort de chagrin'),
+          'white_wolf' => tr('attaque du Loup Blanc'),
+          _ => tr('vote du village'),
+        }]);
       case 'effect':
         return switch (e['effect']) {
           'sulfuron_bluff' =>
-            '$actor annonce ${role(e['announced_role'])} pour $target. Vrai rôle : ${role(e['true_role'])}.',
+            trf("{0} annonce {1} pour {2}. Vrai rôle : {3}.", [actor, role(e['announced_role']), target, role(e['true_role'])]),
           'sulfuron_reveal' =>
-            '$actor révèle la carte de $target : ${role(e['true_role'])}.',
+            trf("{0} révèle la carte de {1} : {2}.", [actor, target, role(e['true_role'])]),
           'sulfuron_revenge' =>
-            '$actor révèle son accusateur $target : ${role(e['true_role'])}.',
+            trf("{0} révèle son accusateur {1} : {2}.", [actor, target, role(e['true_role'])]),
           'sulfuron_revived' =>
-            '$actor ressuscite après ${e['cause'] == 'vote' ? 'sa première sentence' : 'l’attaque de la meute'}. Vies restantes : ${e['remaining_lives']}.',
+            trf("{0} ressuscite après {1}. Vies restantes : {2}.", [actor, e['cause'] == 'vote' ? tr('sa première sentence') : tr('l’attaque de la meute'), e['remaining_lives']]),
           'sulfuron_soul_gained' =>
-            '$actor gagne une vie après la condamnation de $target.',
-          'infection' => '$target rejoint la meute.',
+            trf("{0} gagne une vie après la condamnation de {1}.", [actor, target]),
+          'infection' => trf("{0} rejoint la meute.", [target]),
           'angel_becomes_villager' =>
-            '$target devient ${e['edition'] == 'intense' ? 'Éclaireur Intense' : 'Simple Villageois'} après son épreuve.',
+            trf("{0} devient {1} après son épreuve.", [target, e['edition'] == 'intense' ? tr('Éclaireur Intense') : tr('Simple Villageois')]),
           'infection_pending' =>
-            '$target porte une infection en attente de conversion.',
+            trf("{0} porte une infection en attente de conversion.", [target]),
           'watch_result' =>
-            '$actor a observé $target : ${switch (e['count']) {
-              0 => 'aucune action',
-              1 => 'une action',
-              _ => 'plusieurs actions',
-            }}.',
+            trf("{0} a observé {1} : {2}.", [actor, target, switch (e['count']) {
+              0 => tr('aucune action'),
+              1 => tr('une action'),
+              _ => tr('plusieurs actions'),
+            }]),
           'hunter_ward' =>
-            'Le bouclier transmis par le Franc-tireur arrête une attaque sur $target.',
+            trf("Le bouclier transmis par le Franc-tireur arrête une attaque sur {0}.", [target]),
           'curse_lifted' =>
-            'L’exécution d’un loup lève la malédiction visant $target.',
+            trf("L’exécution d’un loup lève la malédiction visant {0}.", [target]),
           'inherited_resistance' =>
-            'La résistance transmise par l’Ancien sauve $target.',
+            trf("La résistance transmise par l’Ancien sauve {0}.", [target]),
           'presage_saved' =>
-            'Le présage de $actor sauve $target et lui coûte sa résistance.',
+            trf("Le présage de {0} sauve {1} et lui coûte sa résistance.", [actor, target]),
           'sister_redirect' =>
-            'Le serment transfère l’attaque de $target vers ${name(e['recipient'])}.',
+            trf("Le serment transfère l’attaque de {0} vers {1}.", [target, name(e['recipient'])]),
           'elder_curse' =>
-            'La malédiction de l’Ancien désactive les pouvoirs du Village.',
+            tr('La malédiction de l’Ancien désactive les pouvoirs du Village.'),
           'elder_resists' =>
-            '$target résiste à sa première attaque de la meute.',
+            trf("{0} résiste à sa première attaque de la meute.", [target]),
           'protected' =>
-            'La protection du Salvateur bloque l’attaque sur $target.',
+            trf("La protection du Salvateur bloque l’attaque sur {0}.", [target]),
           'poison_blocked' =>
-            'La protection renforcée bloque le poison visant $target.',
-          'guardian_sacrifice' => '$actor offre sa vie pour sauver $target.',
+            trf("La protection renforcée bloque le poison visant {0}.", [target]),
+          'guardian_sacrifice' => trf("{0} offre sa vie pour sauver {1}.", [actor, target]),
           'role_veiled' =>
-            'Le rôle de $target est voilé jusqu’au réveil suivant.',
+            trf("Le rôle de {0} est voilé jusqu’au réveil suivant.", [target]),
           'saved' =>
-            'La potion de vie sauve $target et annule son éventuelle infection.',
+            trf("La potion de vie sauve {0} et annule son éventuelle infection.", [target]),
           'no_pack_victim' =>
-            'Sans accord unanime, la meute n’élimine personne.',
-          _ => 'Un effet de jeu est résolu pour $target.',
+            tr('Sans accord unanime, la meute n’élimine personne.'),
+          _ => trf("Un effet de jeu est résolu pour {0}.", [target]),
         };
       case 'mayor_election':
         return e['target'] == null
-            ? 'Élection du Maire : aucun candidat départagé.'
-            : '${name(e['target'])} est élu Maire. Bulletins : ${(e['ballots'] as Map).entries.map((b) => '${name(b.key)} → ${b.value == null ? 'blanc' : name(b.value)}').join(', ')}.';
+            ? tr('Élection du Maire : aucun candidat départagé.')
+            : trf("{0} est élu Maire. Bulletins : {1}.", [name(e['target']), (e['ballots'] as Map).entries.map((b) => '${name(b.key)} → ${b.value == null ? 'blanc' : name(b.value)}').join(', ')]);
       case 'mayor_succession':
         return e['sealed'] == true && e['valid'] == false
-            ? 'Le successeur du testament de ${name(e['actor'])} est mort : une nouvelle élection est proposée.'
-            : '${name(e['actor'])} transmet le titre de Maire à ${name(e['target'])}${e['sealed'] == true ? ' par testament scellé' : ''}.';
+            ? trf("Le successeur du testament de {0} est mort : une nouvelle élection est proposée.", [name(e['actor'])])
+            : trf("{0} transmet le titre de Maire à {1}{2}.", [name(e['actor']), name(e['target']), e['sealed'] == true ? tr(' par testament scellé') : '']);
       case 'vote_round':
-        return 'Premier scrutin à égalité : ${e['reason'] == 'mayor_revote' ? 'le Maire impose un second scrutin' : 'le Médiateur doit choisir entre relancer le scrutin et son sacrifice'}. Bulletins : ${(e['ballots'] as Map? ?? {}).entries.map((b) => '${name(b.key)} → ${b.value == null ? 'blanc' : name(b.value)}').join(', ')}.';
+        return trf("Premier scrutin à égalité : {0}. Bulletins : {1}.", [e['reason'] == 'mayor_revote' ? tr('le Maire impose un second scrutin') : tr('le Médiateur doit choisir entre relancer le scrutin et son sacrifice'), (e['ballots'] as Map? ?? {}).entries.map((b) => '${name(b.key)} → ${b.value == null ? 'blanc' : name(b.value)}').join(', ')]);
       case 'vote_result':
         final details = <String>[
           for (final b in (e['ballots'] as Map? ?? {}).entries)
-            '${name(b.key)} → ${b.value == null ? 'vote blanc' : name(b.value)}',
+            '${name(b.key)} → ${b.value == null ? tr('vote blanc') : name(b.value)}',
           if ((e['abstained'] as List? ?? []).isNotEmpty)
-            'Abstentions : ${names(e['abstained'])}',
-          'Résultat : ${switch (e['reason']) {
-            'tie' => 'égalité, aucune élimination',
-            'blank' => 'le vote blanc l’emporte',
-            'abstention' => 'aucun bulletin reçu',
-            'scapegoat' => 'égalité : le Bouc émissaire est désigné',
-            'idiot_grace' => '${name(e['graced'])} est gracié et perd son vote',
-            _ => '${name(e['eliminated'])} est désigné',
-          }}.',
-          '${e['cast']} bulletin(s) / ${e['eligible']} votant(s) · ${e['blank']} vote(s) blanc(s).',
+            trf("Abstentions : {0}", [names(e['abstained'])]),
+          trf("Résultat : {0}.", [switch (e['reason']) {
+            'tie' => tr('égalité, aucune élimination'),
+            'blank' => tr('le vote blanc l’emporte'),
+            'abstention' => tr('aucun bulletin reçu'),
+            'scapegoat' => tr('égalité : le Bouc émissaire est désigné'),
+            'idiot_grace' => trf("{0} est gracié et perd son vote", [name(e['graced'])]),
+            _ => trf("{0} est désigné", [name(e['eliminated'])]),
+          }]),
+          trf("{0} bulletin(s) / {1} votant(s) · {2} vote(s) blanc(s).", [e['cast'], e['eligible'], e['blank']]),
         ];
         return details.join('\n');
     }
     return switch (e['action']) {
       'vote.cast' =>
-        '$actor → ${e['target'] == null ? 'vote blanc' : target} (bulletin confirmé).',
-      'wolves.choose' => '$actor propose $target à la meute.',
+        trf("{0} → {1} (bulletin confirmé).", [actor, e['target'] == null ? tr('vote blanc') : target]),
+      'wolves.choose' => trf("{0} propose {1} à la meute.", [actor, target]),
       'wolves.scent' =>
-        '$actor flaire $selected : ${e['result']?['protected'] == true ? 'protection détectée' : 'aucune protection détectée'}.',
-      'wolves.veil' => '$actor demande de voiler la victime commune.',
+        trf("{0} flaire {1} : {2}.", [actor, selected, e['result']?['protected'] == true ? tr('protection détectée') : tr('aucune protection détectée')]),
+      'wolves.veil' => trf("{0} demande de voiler la victime commune.", [actor]),
       'seer.compare' =>
-        '$actor compare $selected : ${e['result']?['same_camp'] == true ? 'même camp' : 'camps différents'}.',
+        trf("{0} compare {1} : {2}.", [actor, selected, e['result']?['same_camp'] == true ? tr('même camp') : tr('camps différents')]),
       'seer.double' =>
-        '$actor utilise ses deux visions interdites sur $selected.',
+        trf("{0} utilise ses deux visions interdites sur {1}.", [actor, selected]),
       'metamorph.peek' =>
-        '$actor consulte les camps de $selected avant son échange.',
+        trf("{0} consulte les camps de {1} avant son échange.", [actor, selected]),
       'guardian.ward' =>
-        '$actor renforce la protection de $selected contre le poison.',
+        trf("{0} renforce la protection de {1} contre le poison.", [actor, selected]),
       'guardian.sacrifice' =>
-        '$actor accepte de mourir à la place de $selected en cas de mort nocturne directe.',
+        trf("{0} accepte de mourir à la place de {1} en cas de mort nocturne directe.", [actor, selected]),
       'seer.inspect' =>
-        '$actor observe $target : ${e['vision']?['kind'] == 'camp' ? switch (e['vision']?['value']) {
-                'wolves' => 'Loups-Garous',
-                'village' => 'Village',
-                _ => 'Solitaire',
-              } : role(e['vision']?['value'])}.',
+        trf("{0} observe {1} : {2}.", [actor, target, e['vision']?['kind'] == 'camp' ? switch (e['vision']?['value']) {
+                'wolves' => tr('Loups-Garous'),
+                'village' => tr('Village'),
+                _ => tr('Solitaire'),
+              } : role(e['vision']?['value'])]),
       'witch.potions' =>
-        '$actor : ${e['save'] == true ? 'potion de vie sur ${name(e['victim'])}' : 'aucune potion de vie'} ; ${e['kill'] != null ? 'potion de mort sur ${name(e['kill'])}' : 'aucune potion de mort'}.',
-      'hunter.shoot' => '$actor tire sur $target.',
+        '$actor : ${e['save'] == true ? trf("potion de vie sur {0}", [name(e['victim'])]) : tr('aucune potion de vie')} ; ${e['kill'] != null ? trf("potion de mort sur {0}", [name(e['kill'])]) : tr('aucune potion de mort')}.',
+      'hunter.shoot' => trf("{0} tire sur {1}.", [actor, target]),
       'hunter.ward' =>
-        '$actor renonce au tir et transmet un bouclier à $selected.',
+        trf("{0} renonce au tir et transmet un bouclier à {1}.", [actor, selected]),
       'villager.watch' =>
-        '$actor observe la maison de $selected pour cette nuit.',
-      'witch.delay' => '$actor utilise son poison différé sur $selected.',
+        trf("{0} observe la maison de {1} pour cette nuit.", [actor, selected]),
+      'witch.delay' => trf("{0} utilise son poison différé sur {1}.", [actor, selected]),
       'witch.curse' =>
-        '$actor condamne $selected au prochain crépuscule, sauf exécution d’un loup.',
+        trf("{0} condamne {1} au prochain crépuscule, sauf exécution d’un loup.", [actor, selected]),
       'alpha.terror' =>
-        '$actor remplace son attaque supplémentaire par la terreur sur $selected.',
+        trf("{0} remplace son attaque supplémentaire par la terreur sur {1}.", [actor, selected]),
       'white_wolf.defer' =>
-        '$actor reporte son attaque personnelle à la nuit suivante.',
+        trf("{0} reporte son attaque personnelle à la nuit suivante.", [actor]),
       'white_wolf.outsider' =>
-        '$actor chasse $selected hors de la meute et annonce la présence d’un traître.',
+        trf("{0} chasse {1} hors de la meute et annonce la présence d’un traître.", [actor, selected]),
       'infection.immediate' =>
-        '$actor choisit une conversion de $selected à la résolution de cette nuit.',
+        trf("{0} choisit une conversion de {1} à la résolution de cette nuit.", [actor, selected]),
       'infection.dormant' =>
-        '$actor laisse une infection dormante chez $selected.',
+        trf("{0} laisse une infection dormante chez {1}.", [actor, selected]),
       'infection.activate' =>
-        '$actor active son infection dormante chez $selected.',
-      'idiot.ballot' => '$actor engage son unique bulletin exceptionnel.',
+        trf("{0} active son infection dormante chez {1}.", [actor, selected]),
+      'idiot.ballot' => trf("{0} engage son unique bulletin exceptionnel.", [actor]),
       'idiot.contagion' =>
-        '$actor prive publiquement $selected du prochain scrutin.',
-      'piper.triple' => '$actor utilise son triple charme sur $selected.',
+        trf("{0} prive publiquement {1} du prochain scrutin.", [actor, selected]),
+      'piper.triple' => trf("{0} utilise son triple charme sur {1}.", [actor, selected]),
       'piper.illusion' =>
-        '$actor ajoute $selected comme faux charmé, sans effet sur sa victoire.',
+        trf("{0} ajoute {1} comme faux charmé, sans effet sur sa victoire.", [actor, selected]),
       'little_girl.false_whisper' =>
-        '$actor dépose un faux murmure anonyme dans la meute.',
-      'elder.transfer' => '$actor transmet sa résistance intacte à $selected.',
+        trf("{0} dépose un faux murmure anonyme dans la meute.", [actor]),
+      'elder.transfer' => trf("{0} transmet sa résistance intacte à {1}.", [actor, selected]),
       'elder.presage' =>
-        '$actor prédit publiquement une attaque sur $selected.',
+        trf("{0} prédit publiquement une attaque sur {1}.", [actor, selected]),
       'scapegoat.revote' =>
-        '$actor relance le scrutin et renonce à son bulletin de ce tour.',
-      'scapegoat.accept' => '$actor accepte son sacrifice pour l’égalité.',
+        trf("{0} relance le scrutin et renonce à son bulletin de ce tour.", [actor]),
+      'scapegoat.accept' => trf("{0} accepte son sacrifice pour l’égalité.", [actor]),
       'scapegoat.mark' =>
-        '$actor demande à $selected de révéler son camp ou de perdre son prochain vote.',
-      'mark.reveal' => '$actor choisit de révéler publiquement son camp.',
+        trf("{0} demande à {1} de révéler son camp ou de perdre son prochain vote.", [actor, selected]),
+      'mark.reveal' => trf("{0} choisit de révéler publiquement son camp.", [actor]),
       'mark.refuse' =>
-        '$actor garde son camp secret et perd son prochain vote.',
+        trf("{0} garde son camp secret et perd son prochain vote.", [actor]),
       'mayor.strategy' =>
-        '$actor renonce au vote double pour un éventuel second scrutin.',
+        trf("{0} renonce au vote double pour un éventuel second scrutin.", [actor]),
       'mayor.testament' =>
-        '$actor scelle son testament en faveur de $selected.',
-      'lovers.break_agree' => '$actor accepte la rupture du pacte amoureux.',
-      'lovers.break_decline' => '$actor refuse de rompre le pacte amoureux.',
-      'sisters.chat_agree' => '$actor accepte la rencontre privée des Sœurs.',
-      'sisters.chat_decline' => '$actor refuse la rencontre privée des Sœurs.',
+        trf("{0} scelle son testament en faveur de {1}.", [actor, selected]),
+      'lovers.break_agree' => trf("{0} accepte la rupture du pacte amoureux.", [actor]),
+      'lovers.break_decline' => trf("{0} refuse de rompre le pacte amoureux.", [actor]),
+      'sisters.chat_agree' => trf("{0} accepte la rencontre privée des Sœurs.", [actor]),
+      'sisters.chat_decline' => trf("{0} refuse la rencontre privée des Sœurs.", [actor]),
       'sisters.transfer_agree' =>
-        '$actor désigne $selected comme sœur dont l’attaque sera transférée.',
+        trf("{0} désigne {1} comme sœur dont l’attaque sera transférée.", [actor, selected]),
       'metamorph.swap' =>
-        '$actor échange les cartes de $selected.${e['new_roles'] is Map ? ' Nouveaux rôles : ${(e['new_roles'] as Map).entries.map((r) => '${name(r.key)} : ${role(r.value)}').join(', ')}.' : ''}',
-      'cupid.link' => '$actor lie les amoureux : $selected.',
-      'guardian.protect' => '$actor protège $selected.',
-      'alpha.choose' => '$actor choisit une seconde victime : $selected.',
-      'white_wolf.choose' => '$actor attaque $selected.',
-      'infection.convert' => '$actor tente d’infecter $selected.',
-      'piper.charm' => '$actor charme $selected.',
-      'sulfuron.bluff' => '$actor choisit $selected pour son Bluff.',
-      'sulfuron.reveal' => '$actor lance une Révélation-piège aléatoire.',
+        trf("{0} échange les cartes de {1}.{2}", [actor, selected, e['new_roles'] is Map ? trf(" Nouveaux rôles : {0}.", [(e['new_roles'] as Map).entries.map((r) => '${name(r.key)} : ${role(r.value)}').join(', ')]) : '']),
+      'cupid.link' => trf("{0} lie les amoureux : {1}.", [actor, selected]),
+      'guardian.protect' => trf("{0} protège {1}.", [actor, selected]),
+      'alpha.choose' => trf("{0} choisit une seconde victime : {1}.", [actor, selected]),
+      'white_wolf.choose' => trf("{0} attaque {1}.", [actor, selected]),
+      'infection.convert' => trf("{0} tente d’infecter {1}.", [actor, selected]),
+      'piper.charm' => trf("{0} charme {1}.", [actor, selected]),
+      'sulfuron.bluff' => trf("{0} choisit {1} pour son Bluff.", [actor, selected]),
+      'sulfuron.reveal' => trf("{0} lance une Révélation-piège aléatoire.", [actor]),
       'sulfuron.mark' =>
-        '$actor marque son accusateur $selected pour le prochain appel.',
+        trf("{0} marque son accusateur {1} pour le prochain appel.", [actor, selected]),
       'scapegoat.voters' =>
-        '$actor autorise à voter le lendemain : ${selected.isEmpty ? 'personne' : selected}.',
+        trf("{0} autorise à voter le lendemain : {1}.", [actor, selected.isEmpty ? 'personne' : selected]),
       'little_girl.peek' =>
-        '$actor espionne la meute : ${e['spotted'] == true ? 'repérée' : 'non repérée'}.',
-      'night.pass' => '$actor passe son action.',
-      _ => '$actor confirme une action.',
+        trf("{0} espionne la meute : {1}.", [actor, e['spotted'] == true ? tr('repérée') : tr('non repérée')]),
+      'night.pass' => trf("{0} passe son action.", [actor]),
+      _ => trf("{0} confirme une action.", [actor]),
     };
   }
 
@@ -233,19 +234,19 @@ class GameHistoryScreen extends StatelessWidget {
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Historique de la partie'),
+          title: const LocalText('Historique de la partie'),
           bottom: ended
-              ? const TabBar(
+              ? TabBar(
                   tabs: [
-                    Tab(text: 'Les joueurs'),
-                    Tab(text: 'Les manches'),
+                    Tab(text: tr('Les joueurs')),
+                    Tab(text: tr('Les manches')),
                   ],
                 )
               : null,
         ),
         body: !ended
             ? const Center(
-                child: Text('Le bilan sera disponible à la fin de la partie.'),
+                child: LocalText('Le bilan sera disponible à la fin de la partie.'),
               )
             : TabBarView(
                 children: [
@@ -298,7 +299,7 @@ class GameHistoryScreen extends StatelessWidget {
                                                 as String? ??
                                             'classic',
                                       ).name
-                                    : 'Rôle non enregistré',
+                                    : tr('Rôle non enregistré'),
                                 textAlign: TextAlign.center,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
@@ -306,7 +307,7 @@ class GameHistoryScreen extends StatelessWidget {
                               if ((game['winner_ids'] as List? ?? []).contains(
                                 p['id'],
                               ))
-                                const Text(
+                                const LocalText(
                                   '✦ Victoire',
                                   style: TextStyle(color: Colors.amber),
                                 ),
@@ -320,7 +321,7 @@ class GameHistoryScreen extends StatelessWidget {
                       ? const Center(
                           child: Padding(
                             padding: EdgeInsets.all(24),
-                            child: Text(
+                            child: LocalText(
                               'Aucun historique détaillé disponible pour cette partie. Les nouvelles parties l’enregistreront après la mise à jour du serveur.',
                             ),
                           ),

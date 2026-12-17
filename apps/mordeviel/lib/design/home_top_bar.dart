@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../audio/audio_settings.dart';
@@ -21,7 +22,8 @@ enum _Destination { store, friends, invitations, challenges }
 
 /// The home identity uses the same equipped portrait and effects as the profile.
 class HomeTopBar extends StatefulWidget implements PreferredSizeWidget {
-  const HomeTopBar({super.key, this.onAccountChanged});
+  const HomeTopBar({super.key, this.onAccountChanged, this.onReplay});
+  final VoidCallback? onReplay;
   final VoidCallback? onAccountChanged;
   @override
   Size get preferredSize => const Size.fromHeight(76);
@@ -233,10 +235,11 @@ class _HomeTopBarState extends State<HomeTopBar>
 
   @override
   Widget build(BuildContext context) {
-    final nickname = _social.nickname ?? 'Mon profil';
+    final nickname = _social.nickname ?? tr('Mon profil');
     final menuNews =
         _social.friendRequests + _social.invitations + _social.challengeRewards;
     final packNews = _packNews.length;
+    final compact = widget.onReplay != null && MediaQuery.sizeOf(context).width < 385;
     return AppBar(
       toolbarHeight: widget.preferredSize.height,
       leadingWidth: 48,
@@ -246,7 +249,7 @@ class _HomeTopBarState extends State<HomeTopBar>
         bottom: BorderSide(color: Color(0xFF50432E), width: .6),
       ),
       leading: IconButton(
-        tooltip: 'Communauté',
+        tooltip: tr('Communauté'),
         icon: const Icon(Icons.groups_outlined),
         onPressed: () => _open(const CommunityScreen()),
       ),
@@ -270,22 +273,24 @@ class _HomeTopBarState extends State<HomeTopBar>
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Row(
                       children: [
-                        RepaintBoundary(
+                        if (!compact) RepaintBoundary(
                           child: PlayerAvatar(
                             key: const ValueKey('home-equipped-avatar'),
                             avatar: _social.avatar,
-                            nickname: nickname == 'Mon profil' ? '' : nickname,
+                            nickname: _social.nickname == null ? '' : nickname,
                             size: 48,
                           ),
                         ),
-                        const SizedBox(width: 7),
+                        if (!compact) const SizedBox(width: 7),
                         Expanded(
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
+                              const LocalText(
                                 'MON VILLAGE',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: _gold,
                                   fontSize: 8,
@@ -310,7 +315,7 @@ class _HomeTopBarState extends State<HomeTopBar>
                                 ),
                                 child: Semantics(
                                   label:
-                                      'Ma bourse : ${_social.coinBalance} Lunes d’or',
+                                      trf("Ma bourse : {0} Lunes d’or", [_social.coinBalance]),
                                   button: true,
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
@@ -345,7 +350,7 @@ class _HomeTopBarState extends State<HomeTopBar>
           PopupMenuButton<_Destination>(
             key: const ValueKey('home-menu'),
             tooltip: menuNews > 0
-                ? 'Menu · $menuNews nouveauté(s)'
+                ? trf("Menu · {0} nouveauté(s)", [menuNews])
                 : 'Menu du village',
             position: PopupMenuPosition.under,
             offset: const Offset(0, 8),
@@ -412,10 +417,20 @@ class _HomeTopBarState extends State<HomeTopBar>
         ],
       ),
       actions: [
+        if (widget.onReplay != null)
+          IconButton(
+            tooltip: tr('Revoir la légende de Mordeviel'),
+            onPressed: widget.onReplay,
+            icon: const Badge(
+              backgroundColor: Color(0xff972f25),
+              label: Icon(Icons.replay, size: 11, color: Colors.white),
+              child: Icon(Icons.play_circle_fill, color: Color(0xffffd688), size: 32),
+            ),
+          ),
         IconButton(
           tooltip: packNews > 0
-              ? 'Mes téléchargements · $packNews pack(s) à compléter'
-              : 'Mes téléchargements',
+              ? trf("Mes téléchargements · {0} pack(s) à compléter", [packNews])
+              : tr('Mes téléchargements'),
           icon: _news(
             count: packNews,
             key: const ValueKey('home-download-news'),

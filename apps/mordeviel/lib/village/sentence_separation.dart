@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'electricity.dart';
@@ -33,7 +34,7 @@ class SentenceSeparation extends StatelessWidget {
             ),
       ];
       return Semantics(
-        label: 'Carte séparée après le vote du village',
+        label: tr('Carte séparée après le vote du village'),
         child: Stack(
           clipBehavior: Clip.none,
           fit: StackFit.expand,

@@ -1,3 +1,5 @@
+import 'village_bubble.dart';
+import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 import '../social/friend_messages_service.dart';
 import '../profile/player_avatar.dart';
@@ -81,7 +83,7 @@ class _CommunityConversationState extends State<CommunityConversation> {
   ).toLocal();
   String _day(DateTime date) {
     final now = DateTime.now();
-    if (DateUtils.isSameDay(now, date)) return 'Aujourd’hui';
+    if (DateUtils.isSameDay(now, date)) return GameLanguage.instance.english ? 'Today' : 'Aujourd’hui';
     return MaterialLocalizations.of(context).formatMediumDate(date);
   }
 
@@ -106,14 +108,14 @@ class _CommunityConversationState extends State<CommunityConversation> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      const LocalText(
                         'La place du village',
                         style: TextStyle(fontFamily: 'Cormorant', fontSize: 25),
                       ),
                       Text(
                         widget.nickname == null
-                            ? 'Questions, rencontres et entraide · discussion publique'
-                            : 'Bienvenue ${widget.nickname} · discussion publique',
+                            ? tr('Questions, rencontres et entraide · discussion publique')
+                            : trf("Bienvenue {0} · discussion publique", [widget.nickname]),
                         style: const TextStyle(
                           fontSize: 11,
                           color: Color(0xFFB5BCBA),
@@ -123,19 +125,19 @@ class _CommunityConversationState extends State<CommunityConversation> {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Règles de la communauté',
+                  tooltip: tr('Règles de la communauté'),
                   icon: const Icon(Icons.shield_outlined, size: 21),
                   onPressed: () => showDialog<void>(
                     context: context,
                     builder: (context) => AlertDialog(
-                      title: const Text('Le respect du village'),
-                      content: const Text(
+                      title: const LocalText('Le respect du village'),
+                      content: const LocalText(
                         'Évite les insultes et les termes sexuels. Après trois avertissements consécutifs, le chat est restreint pendant trois heures. Pour un problème personnel, contacte le support privé. Appuie sur un portrait pour consulter le profil et ajouter le joueur à tes amis.',
                       ),
                       actions: [
                         TextButton(
                           onPressed: () => Navigator.pop(context),
-                          child: const Text('Compris'),
+                          child: const LocalText('Compris'),
                         ),
                       ],
                     ),
@@ -148,7 +150,7 @@ class _CommunityConversationState extends State<CommunityConversation> {
         if (widget.muted)
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Text(
+            child: LocalText(
               'Chat temporairement restreint. Tu peux lire les échanges et contacter le support privé.',
               style: TextStyle(color: Color(0xFFE8BD80)),
             ),
@@ -168,7 +170,7 @@ class _CommunityConversationState extends State<CommunityConversation> {
                             color: Color(0xFFD6AE70),
                           ),
                           SizedBox(height: 16),
-                          Text(
+                          LocalText(
                             'Le feu du village n’attend que vous.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
@@ -177,7 +179,7 @@ class _CommunityConversationState extends State<CommunityConversation> {
                             ),
                           ),
                           SizedBox(height: 8),
-                          Text(
+                          LocalText(
                             'Lance une discussion, pose ta question ou salue les autres joueurs.',
                             textAlign: TextAlign.center,
                           ),
@@ -225,7 +227,10 @@ class _CommunityConversationState extends State<CommunityConversation> {
                               ),
                             ),
                           ),
-                        _bubble(message),
+                        if(message['_village'] is Map)
+                          VillageBubble(key:ValueKey((message['_village'] as Map)['room_id']??(message['_village'] as Map)['event_id']),event:message['_village'] as Map)
+                        else
+                          _bubble(message),
                       ],
                     );
                   },
@@ -278,7 +283,7 @@ class _CommunityConversationState extends State<CommunityConversation> {
                         if (!widget.busy && !widget.muted) widget.onSend();
                       },
                       decoration: InputDecoration(
-                        hintText: 'Ton message au village…',
+                        hintText: tr('Ton message au village…'),
                         counterText: '',
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
@@ -288,7 +293,7 @@ class _CommunityConversationState extends State<CommunityConversation> {
                           vertical: 14,
                         ),
                         prefixIcon: IconButton(
-                          tooltip: 'Stickers',
+                          tooltip: tr('Stickers'),
                           onPressed: widget.busy || widget.muted
                               ? null
                               : () {
@@ -300,7 +305,7 @@ class _CommunityConversationState extends State<CommunityConversation> {
                         suffixIcon: ValueListenableBuilder(
                           valueListenable: widget.controller,
                           builder: (context, value, _) => IconButton.filled(
-                            tooltip: 'Envoyer',
+                            tooltip: tr('Envoyer'),
                             onPressed:
                                 widget.busy ||
                                     widget.muted ||
@@ -343,7 +348,7 @@ class _CommunityConversationState extends State<CommunityConversation> {
 
     final portrait = Semantics(
       button: true,
-      label: 'Voir le profil de ${message['nickname']}',
+      label: trf("Voir le profil de {0}", [message['nickname']]),
       child: InkWell(
         onTap: uid == null ? null : profile,
         borderRadius: BorderRadius.circular(30),
@@ -395,7 +400,7 @@ class _CommunityConversationState extends State<CommunityConversation> {
                         child: InkWell(
                           onTap: uid == null ? null : profile,
                           child: Text(
-                            mine ? 'Toi' : message['nickname'] as String,
+                            mine ? tr('Toi') : message['nickname'] as String,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -427,7 +432,7 @@ class _CommunityConversationState extends State<CommunityConversation> {
                       SizedBox.square(
                         dimension: 28,
                         child: PopupMenuButton<String>(
-                          tooltip: 'Options du message',
+                          tooltip: tr('Options du message'),
                           padding: EdgeInsets.zero,
                           iconSize: 17,
                           onSelected: (choice) {
@@ -443,19 +448,19 @@ class _CommunityConversationState extends State<CommunityConversation> {
                             if (!widget.muted && widget.onReply != null)
                               const PopupMenuItem(
                                 value: 'reply',
-                                child: Text('Répondre'),
+                                child: LocalText('Répondre'),
                               ),
                             if (uid != null)
                               const PopupMenuItem(
                                 value: 'profile',
-                                child: Text(
+                                child: LocalText(
                                   'Voir le profil et les options d’amitié',
                                 ),
                               ),
                             if (!mine)
                               const PopupMenuItem(
                                 value: 'report',
-                                child: Text('Signaler ce message'),
+                                child: LocalText('Signaler ce message'),
                               ),
                           ],
                         ),

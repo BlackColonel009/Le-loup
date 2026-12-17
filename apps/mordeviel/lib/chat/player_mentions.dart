@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 import 'package:local_host/local_host.dart' show normalizeBotText;
 
@@ -64,7 +65,7 @@ class PlayerMentionSuggestions extends StatelessWidget {
                   if (text.length > 300) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
-                        content: Text('Le message dépasse 300 caractères.'),
+                        content: LocalText('Le message dépasse 300 caractères.'),
                       ),
                     );
                     return;

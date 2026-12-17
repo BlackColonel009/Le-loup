@@ -188,3 +188,38 @@ def test_personal_profiles_show_authoritative_balance_without_exposing_it_to_vis
     assert 'coin_balance' not in api.get(f'/social/profiles/{uid}', headers=other).json()
     assert 'bronze_balance' not in api.get(f'/social/profiles/{uid}', headers=other).json()
     assert api.get('/coins/me', headers=other).json()['bronze_balance'] == 0
+
+
+def test_welcome_chest_new_account_concurrency_and_legacy(collection_api):
+    api, headers, _ = collection_api
+    url = '/coins/gifts/welcome/claim'
+    assert api.post(url).status_code == 401
+    wallet = api.get('/coins/me', headers=headers).json()
+    uid = wallet['user_id']
+    assert wallet['welcome_chest']['amount'] == 1800
+    assert api.get('/coins/gifts/creator',headers=headers).json()['welcome_chest'] == wallet['welcome_chest']
+    fund(api, uid, 27)
+    owned = next(k for k,v in STICKERS.items() if v.get('pack')=='rewards' and k!='rewards_villager_suspect')
+    with api.app.state.community.db() as c:
+        c.execute("INSERT OR IGNORE INTO collection_owned VALUES(?,?,'shop',0)",(uid,'sticker-'+owned))
+        c.execute('UPDATE bronze_wallets SET balance=91 WHERE user_id=?',(uid,))
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        replies = list(pool.map(lambda _: api.post(url, headers=headers, json={'amount':999999}).json(),range(3)))
+    assert sorted(r['amount_credited'] for r in replies) == [0,0,1800]
+    assert all(r['balance']==1827 and r['bronze_balance']==2591 for r in replies)
+    assert sum(r['bronze_credited'] for r in replies)==2500
+    stickers = replies[0]['stickers']
+    assert len(set(stickers))==3
+    assert not {owned,'rewards_villager_suspect'}.intersection(stickers)
+    assert all(r['stickers']==stickers for r in replies)
+    with api.app.state.community.db() as c:
+        for sid in stickers:
+            require_sticker_access(c,uid,STICKERS[sid])
+    assert api.get('/coins/me',headers=headers).json()['gifts'][0]['stickers']==stickers
+    assert api.get('/coins/me',headers=headers).json()['welcome_chest'] is None
+    assert api.post('/coins/gifts/creator/claim',headers=headers).json()['balance']==1927
+    old, token, _ = account(api, 'BeforeChest')
+    with api.app.state.community.db() as c:
+        c.execute('UPDATE users SET welcome_chest=0 WHERE id=?',(old,))
+    assert api.get('/coins/me',headers=token).json()['welcome_chest'] is None
+    assert api.post(url,headers=token).status_code==403

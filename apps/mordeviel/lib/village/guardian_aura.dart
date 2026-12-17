@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
@@ -34,7 +35,7 @@ class _GuardianAuraState extends State<GuardianAura>
   @override
   Widget build(BuildContext context) => IgnorePointer(
     child: Semantics(
-      label: 'Protection du Salvateur',
+      label: tr('Protection du Salvateur'),
       image: true,
       child: RepaintBoundary(
         child: AnimatedBuilder(

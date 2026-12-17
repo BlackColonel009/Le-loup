@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../audio/classic_audio.dart';
@@ -16,7 +17,7 @@ Future<void> showSulfuronScene(
 }) => showGeneralDialog<void>(
   context: context,
   barrierDismissible: false,
-  barrierLabel: 'Le piège de Sulfuron',
+  barrierLabel: tr('Le piège de Sulfuron'),
   barrierColor: const Color(0xED080608),
   pageBuilder: (_, _, _) =>
       _SulfuronScene(event, playerName, ambience, voteUsed),
@@ -95,18 +96,18 @@ class _SulfuronSceneState extends State<_SulfuronScene>
   Widget build(BuildContext context) {
     if (_concealed) {
       return AlertDialog(
-        title: const Text('Carte masquée'),
+        title: const LocalText('Carte masquée'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Continuer'),
+            child: const LocalText('Continuer'),
           ),
           FilledButton(
             onPressed: () {
               setState(() => _concealed = false);
               _reveal();
             },
-            child: const Text('Afficher la carte'),
+            child: const LocalText('Afficher la carte'),
           ),
         ],
       );
@@ -145,16 +146,16 @@ class _SulfuronSceneState extends State<_SulfuronScene>
                       builder: (_, _) => RevelationParchment(
                         progress: _motion.value,
                         text:
-                            '${widget.name} est ${['seer', 'witch', 'little_girl'].contains(role)
+                            trf("{0} est {1} {2}", [widget.name, ['seer', 'witch', 'little_girl'].contains(role)
                                 ? 'une'
                                 : role == 'sisters'
                                 ? 'les'
-                                : 'un'} ${configuredRole(role).name}',
+                                : 'un', configuredRole(role).name]),
                       ),
                     ),
                   const SizedBox(height: 8),
                   Text(
-                    _revelation ? widget.name : 'Sulfuron · Le Fourbe',
+                    _revelation ? widget.name : tr('Sulfuron · Le Fourbe'),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 12),
@@ -228,8 +229,8 @@ class _SulfuronSceneState extends State<_SulfuronScene>
                     const SizedBox(height: 8),
                     Text(
                       _bluff
-                          ? 'Annonce de Sulfuron · cette carte peut être fausse.'
-                          : 'Carte révélée par Sulfuron.',
+                          ? tr('Annonce de Sulfuron · cette carte peut être fausse.')
+                          : tr('Carte révélée par Sulfuron.'),
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: Color(0xFFFFC76B)),
                     ),
@@ -249,24 +250,24 @@ class _SulfuronSceneState extends State<_SulfuronScene>
                               ? math.max(0, lives - 1)
                               : lives;
                           return Text(
-                            '$count vie${count > 1 ? 's' : ''} en réserve',
+                            trf("{0} vie{1} en réserve", [count, count > 1 ? 's' : '']),
                             style: Theme.of(context).textTheme.titleMedium,
                           );
                         },
                       ),
                     Text(
                       _gain
-                          ? 'La carte révélée a été consumée. Une vie vous ramènera après une attaque de la meute.'
+                          ? tr('La carte révélée a été consumée. Une vie vous ramènera après une attaque de la meute.')
                           : widget.event['cause'] == 'vote'
-                          ? 'La première sentence n’a pas suffi. Un second vote sera définitif.'
-                          : 'Une vie volée vous a ramené après l’attaque de la meute.',
+                          ? tr('La première sentence n’a pas suffi. Un second vote sera définitif.')
+                          : tr('Une vie volée vous a ramené après l’attaque de la meute.'),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 8),
                     Text(
                       widget.ambience == CardAmbience.classic
-                          ? 'Le vote, le poison, le Chasseur et le chagrin restent mortels.'
-                          : '${widget.voteUsed ? 'Protection au vote déjà consommée.' : 'Une vie peut aussi déjouer votre première condamnation.'}${widget.ambience == CardAmbience.horror ? ' Après cette résurrection au vote, marquez un accusateur dans Actions.' : ''}',
+                          ? tr('Le vote, le poison, le Chasseur et le chagrin restent mortels.')
+                          : '${widget.voteUsed ? tr('Protection au vote déjà consommée.') : tr('Une vie peut aussi déjouer votre première condamnation.')}${widget.ambience == CardAmbience.horror ? tr(' Après cette résurrection au vote, marquez un accusateur dans Actions.') : ''}',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
@@ -274,7 +275,7 @@ class _SulfuronSceneState extends State<_SulfuronScene>
                   const SizedBox(height: 18),
                   FilledButton(
                     onPressed: () => Navigator.pop(context),
-                    child: const Text('Continuer'),
+                    child: const LocalText('Continuer'),
                   ),
                 ],
               ),
@@ -357,7 +358,7 @@ class _StolenLifeCard extends StatelessWidget {
                                     translation: Offset(0, -roll),
                                     child: Opacity(
                                       opacity: 1 - roll,
-                                      child: Text('+1', style: style),
+                                      child: LocalText('+1', style: style),
                                     ),
                                   ),
                                 if (lives == 1 || roll > 0)
@@ -427,7 +428,7 @@ class RevelationParchment extends StatelessWidget {
           ),
           child: Column(
             children: [
-              Text(
+              LocalText(
                 'Sulfuron révèle un joueur',
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -498,7 +499,7 @@ class BottomUpGifBurningCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'La carte brûle du bas vers le haut',
+    label: tr('La carte brûle du bas vers le haut'),
     child: Stack(
       fit: StackFit.expand,
       children: [

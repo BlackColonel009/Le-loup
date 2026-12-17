@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/public_content.dart';
@@ -64,7 +65,7 @@ Future<void> showDailyCollector(BuildContext context) async {
                   Align(
                     alignment: Alignment.topRight,
                     child: IconButton(
-                      tooltip: 'Continuer l’aventure',
+                      tooltip: tr('Continuer l’aventure'),
                       icon: const Icon(Icons.close),
                       onPressed: () => Navigator.pop(dialog, false),
                     ),
@@ -74,13 +75,13 @@ Future<void> showDailyCollector(BuildContext context) async {
                     height: 180,
                     fit: BoxFit.contain,
                   ),
-                  Text(
+                  LocalText(
                     'Psst… mes trouvailles du jour !',
                     style: Theme.of(dialog).textTheme.headlineSmall,
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 10),
-                  const Text(
+                  const LocalText(
                     '« De l’or, des ombres et quelques secrets… J’ai déniché ces merveilles pour toi. Reviens demain : mes étagères ne gardent jamais les mêmes trésors. »',
                     textAlign: TextAlign.center,
                   ),
@@ -133,7 +134,7 @@ Future<void> showDailyCollector(BuildContext context) async {
                           const SizedBox(width: 9),
                           Expanded(
                             child: Text(
-                              '${p['title']} · ${p['theme'] == 'intense' ? 'Intense' : 'Horreur'}',
+                              '${p['title']} · ${p['theme'] == 'intense' ? tr('Intense') : tr('Horreur')}',
                             ),
                           ),
                         ],
@@ -143,7 +144,7 @@ Future<void> showDailyCollector(BuildContext context) async {
                     Padding(
                       padding: const EdgeInsets.only(top: 12),
                       child: Text(
-                        'Accès gratuit · encore ${data['free_days_remaining']} jours',
+                        trf("Accès gratuit · encore {0} jours", [data['free_days_remaining']]),
                         style: const TextStyle(color: Color(0xFFD6B16D)),
                       ),
                     ),
@@ -151,11 +152,11 @@ Future<void> showDailyCollector(BuildContext context) async {
                   FilledButton.icon(
                     onPressed: () => Navigator.pop(dialog, true),
                     icon: const Icon(Icons.auto_awesome),
-                    label: const Text('Voir les trouvailles'),
+                    label: const LocalText('Voir les trouvailles'),
                   ),
                   TextButton(
                     onPressed: () => Navigator.pop(dialog, false),
-                    child: const Text('Continuer l’aventure'),
+                    child: const LocalText('Continuer l’aventure'),
                   ),
                 ],
               ),

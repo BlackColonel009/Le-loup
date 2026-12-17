@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import '../services/server_config.dart';
 import '../services/public_content.dart';
 
@@ -28,9 +29,9 @@ String onlineInvitationText(String code, {String? downloadUrl}) {
       download.host.isNotEmpty &&
       download.userInfo.isEmpty &&
       !RegExp(r'\s').hasMatch(downloadUrl ?? '');
-  return '🐺 Rejoins mon village dans Mordeviel !\n\n'
-      'Site : $publicSiteUrl\n'
-      'Code du salon : $code\n\n'
-      'Dans l’application : Jouer en ligne → Rejoindre le village.'
-      '${validDownload ? '\n\nTu n’as pas encore l’application ?\nTélécharger l’APK Android : $downloadUrl' : ''}';
+  return tr('🐺 Rejoins mon village dans Mordeviel !\n\n')
+       + trf("Site : {0}\n", [publicSiteUrl])
+       + trf("Code du salon : {0}\n\n", [code]) +
+      tr('Dans l’application : Jouer en ligne → Rejoindre le village.') +
+      '${validDownload ? trf("\n\nTu n’as pas encore l’application ?\nTélécharger l’APK Android : {0}", [downloadUrl]) : ''}';
 }

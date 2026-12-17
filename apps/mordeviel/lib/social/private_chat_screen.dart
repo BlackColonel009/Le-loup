@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../stickers/chat_stickers.dart';
@@ -142,7 +143,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen>
           ).difference(DateTime.now());
     final expiry = left == null
         ? 'La conversation s’efface 24 h après le premier message.'
-        : 'Effacement automatique dans ${left.inHours.clamp(0, 24)} h ${left.inMinutes.remainder(60).clamp(0, 59)} min.';
+        : trf("Effacement automatique dans {0} h {1} min.", [left.inHours.clamp(0, 24), left.inMinutes.remainder(60).clamp(0, 59)]);
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.nickname),
@@ -150,7 +151,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen>
           IconButton(
             onPressed: _load,
             icon: const Icon(Icons.refresh),
-            tooltip: 'Actualiser',
+            tooltip: tr('Actualiser'),
           ),
         ],
       ),
@@ -164,12 +165,12 @@ class _PrivateChatScreenState extends State<PrivateChatScreen>
                 if (_error != null)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Text(_error!),
+                    child: LocalText(_error!),
                   ),
                 Expanded(
                   child: _messages.isEmpty
                       ? const Center(
-                          child: Text('Votre discussion privée commence ici.'),
+                          child: LocalText('Votre discussion privée commence ici.'),
                         )
                       : ListView.builder(
                           reverse: true,
@@ -203,7 +204,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen>
                                       children: [
                                         Flexible(
                                           child: Text(
-                                            mine ? 'Toi' : widget.nickname,
+                                            mine ? tr('Toi') : widget.nickname,
                                             style: const TextStyle(
                                               fontSize: 12,
                                               color: Color(0xFFE3C58C),
@@ -211,7 +212,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen>
                                           ),
                                         ),
                                         IconButton(
-                                          tooltip: 'Répondre',
+                                          tooltip: tr('Répondre'),
                                           visualDensity: VisualDensity.compact,
                                           icon: const Icon(
                                             Icons.reply,
@@ -281,10 +282,10 @@ class _PrivateChatScreenState extends State<PrivateChatScreen>
                           focusNode: _focus,
                           maxLength: 300,
                           decoration: InputDecoration(
-                            labelText: 'Ton message privé',
+                            labelText: tr('Ton message privé'),
                             border: const OutlineInputBorder(),
                             prefixIcon: IconButton(
-                              tooltip: 'Stickers',
+                              tooltip: tr('Stickers'),
                               icon: const Icon(Icons.emoji_emotions_outlined),
                               onPressed: _sending
                                   ? null
@@ -301,7 +302,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen>
                             suffixIcon: IconButton(
                               onPressed: _sending ? null : _send,
                               icon: const Icon(Icons.send),
-                              tooltip: 'Envoyer',
+                              tooltip: tr('Envoyer'),
                             ),
                           ),
                           onSubmitted: (_) => _send(),

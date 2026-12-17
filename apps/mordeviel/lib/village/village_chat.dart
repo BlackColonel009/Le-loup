@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:local_host/local_host.dart' show stickerMessage;
@@ -149,6 +150,17 @@ class _VillageChatState extends State<VillageChat> {
     if (!reaction) setState(() => _reply = null);
   }
 
+  String _body(dynamic author,String text){
+    if(!GameLanguage.instance.english)return text;
+    final players=(widget.room['players'] as List? ?? const []).whereType<Map>();
+    if(!players.any((p)=>p['id']==author && p['is_bot']==true))return text;
+    for(final player in players){
+      final prefix='@${player['nickname']} ';
+      if(text.startsWith(prefix))return prefix+tr(text.substring(prefix.length));
+    }
+    return tr(text);
+  }
+
   String _name(dynamic id) => id == 'unknown'
       ? 'Présence inconnue'
       : (widget.room['players'] as List? ?? const [])
@@ -233,7 +245,7 @@ class _VillageChatState extends State<VillageChat> {
                           const SizedBox(width: 9),
                           Expanded(
                             child: Text(
-                              channel.title,
+                              tr(channel.title),
                               maxLines: compact ? 1 : 2,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -253,7 +265,7 @@ class _VillageChatState extends State<VillageChat> {
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Text(
-                              status,
+                              tr(status),
                               style: TextStyle(
                                 fontSize: 10,
                                 color: color,
@@ -268,8 +280,8 @@ class _VillageChatState extends State<VillageChat> {
                           padding: const EdgeInsets.only(top: 6),
                           child: Text(
                             spectator
-                                ? 'Tu suis les débats du jour sans écrire ni voter.'
-                                : channel.description,
+                                ? tr('Tu suis les débats du jour sans écrire ni voter.')
+                                : tr(channel.description),
                             style: const TextStyle(
                               fontSize: 12,
                               color: GameTheme.muted,
@@ -309,9 +321,9 @@ class _VillageChatState extends State<VillageChat> {
                                     child: Text(
                                       channel.writable
                                           ? channel.private
-                                                ? 'Votre échange commence ici.'
-                                                : 'Le village attend vos premiers mots.'
-                                          : 'Aucun message pour le moment.',
+                                                ? tr('Votre échange commence ici.')
+                                                : tr('Le village attend vos premiers mots.')
+                                          : tr('Aucun message pour le moment.'),
                                       textAlign: TextAlign.center,
                                       style: const TextStyle(
                                         color: GameTheme.muted,
@@ -385,8 +397,8 @@ class _VillageChatState extends State<VillageChat> {
                             onSubmitted: (_) => _send(),
                             decoration: InputDecoration(
                               hintText: channel.private
-                                  ? 'Ton message privé…'
-                                  : '@ -- pour taguer un villageois ou un bot',
+                                  ? tr('Ton message privé…')
+                                  : tr('@ -- pour taguer un villageois ou un bot'),
                               counterText: '',
                               filled: false,
                               border: InputBorder.none,
@@ -397,7 +409,7 @@ class _VillageChatState extends State<VillageChat> {
                                 horizontal: 9,
                               ),
                               prefixIcon: IconButton(
-                                tooltip: 'Stickers',
+                                tooltip: tr('Stickers'),
                                 onPressed: () => _sticker(),
                                 icon: const Icon(Icons.emoji_emotions_outlined),
                               ),
@@ -413,7 +425,7 @@ class _VillageChatState extends State<VillageChat> {
                                       horizontal: 10,
                                     ),
                                   ),
-                                  child: const Text('Envoyer'),
+                                  child: const LocalText('Envoyer'),
                                 ),
                               ),
                             ),
@@ -429,7 +441,7 @@ class _VillageChatState extends State<VillageChat> {
                                 Icons.add_reaction_outlined,
                                 size: 18,
                               ),
-                              label: const Text(
+                              label: const LocalText(
                                 'Réagir sur ma maison',
                                 style: TextStyle(fontSize: 12),
                               ),
@@ -449,16 +461,16 @@ class _VillageChatState extends State<VillageChat> {
                               Expanded(
                                 child: Text(
                                   !widget.connected
-                                      ? 'Reconnecte-toi pour retrouver les échanges.'
+                                      ? tr('Reconnecte-toi pour retrouver les échanges.')
                                       : spectator
-                                      ? 'Mode spectateur · lecture des échanges du jour.'
+                                      ? tr('Mode spectateur · lecture des échanges du jour.')
                                       : widget.isHost
-                                      ? 'Vue du MDJ : lecture des échanges autorisés.'
+                                      ? tr('Vue du MDJ : lecture des échanges autorisés.')
                                       : paused
-                                      ? 'Le MDJ a mis la partie en pause.'
+                                      ? tr('Le MDJ a mis la partie en pause.')
                                       : channel.available
-                                      ? 'Le MDJ contrôle l’ouverture de ce canal.'
-                                      : 'Suis les appels du MDJ dans Actions.',
+                                      ? tr('Le MDJ contrôle l’ouverture de ce canal.')
+                                      : tr('Suis les appels du MDJ dans Actions.'),
                                   style: const TextStyle(
                                     fontSize: 12,
                                     color: GameTheme.muted,
@@ -540,7 +552,7 @@ class _VillageChatState extends State<VillageChat> {
                         children: [
                           Flexible(
                             child: Text(
-                              mine ? 'Toi · $name' : name,
+                              mine ? trf("Toi · {0}", [name]) : name,
                               style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
@@ -550,7 +562,7 @@ class _VillageChatState extends State<VillageChat> {
                           ),
                           if (channel.writable && message['id'] != null)
                             IconButton(
-                              tooltip: 'Répondre',
+                              tooltip: tr('Répondre'),
                               visualDensity: VisualDensity.compact,
                               icon: const Icon(Icons.reply, size: 18),
                               onPressed: () {
@@ -565,11 +577,11 @@ class _VillageChatState extends State<VillageChat> {
                         MessageReply(
                           reply: {
                             'sender': _name(message['reply_author']),
-                            'text': message['reply_text'],
+                            'text': _body(message['reply_author'],message['reply_text'] as String? ?? ''),
                           },
                         ),
                       ChatMessageBody(
-                        text: message['text'] as String,
+                        text: _body(message['author'],message['text'] as String),
                         selectable: false,
                       ),
                     ],

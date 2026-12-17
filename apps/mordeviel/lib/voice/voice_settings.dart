@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 import 'package:local_host/local_host.dart';
 
@@ -58,23 +59,23 @@ class _VoiceSettingsState extends State<_VoiceSettings> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
+              LocalText(
                 'La parole au village',
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: 8),
-              const Text(
+              const LocalText(
                 'Le jour, le conseil peut parler. Pendant leur appel, les loups disposent de leur canal privé. Les spectateurs restent muets.',
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Activer le vocal du salon'),
+                title: const LocalText('Activer le vocal du salon'),
                 value: room['voice_enabled'] == true,
                 onChanged: _busy ? null : (v) => _save(enabled: v),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Autoriser les joueurs à parler'),
+                title: const LocalText('Autoriser les joueurs à parler'),
                 value: room['voice_open'] != false,
                 onChanged: _busy ? null : (v) => _save(open: v),
               ),
@@ -96,9 +97,9 @@ class _VoiceSettingsState extends State<_VoiceSettings> {
                         ),
                 ),
               if (_error != null)
-                Text(_error!, style: const TextStyle(color: Color(0xFFFFB7A5))),
+                LocalText(_error!, style: const TextStyle(color: Color(0xFFFFB7A5))),
               const SizedBox(height: 12),
-              const Text(
+              const LocalText(
                 'Micro coupé au départ, au changement de phase et en arrière-plan. Le vocal reste facultatif.',
                 style: TextStyle(fontSize: 12),
               ),

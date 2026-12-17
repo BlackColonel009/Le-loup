@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 import '../services/immersion_preferences.dart';
 
@@ -46,7 +47,7 @@ class _NarrativeJournalState extends State<NarrativeJournal> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                LocalText(
                   'Le grimoire du village',
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                     color: const Color(0xFFE5C58C),
@@ -54,7 +55,7 @@ class _NarrativeJournalState extends State<NarrativeJournal> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '${widget.events.length} événements · ${widget.events.where((e) => e['kind'] == 'death').length} éliminations',
+                  trf("{0} événements · {1} éliminations", [widget.events.length, widget.events.where((e) => e['kind'] == 'death').length]),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
@@ -70,10 +71,10 @@ class _NarrativeJournalState extends State<NarrativeJournal> {
                   ChoiceChip(
                     label: Text(
                       n == null
-                          ? 'Toute l’histoire'
+                          ? tr('Toute l’histoire')
                           : n == 0
-                          ? 'Préparation'
-                          : 'Manche $n',
+                          ? tr('Préparation')
+                          : trf("Manche {0}", [n]),
                     ),
                     selected: _night == n,
                     onSelected: (_) {
@@ -133,8 +134,8 @@ class _NarrativeJournalState extends State<NarrativeJournal> {
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           child: Text(
                             night == 0
-                                ? 'Préparation'
-                                : '${day ? 'Jour' : 'Nuit'} $night',
+                                ? tr('Préparation')
+                                : '${day ? tr('Jour') : tr('Nuit')} $night',
                             style: Theme.of(context).textTheme.titleLarge
                                 ?.copyWith(color: const Color(0xFFE5C58C)),
                           ),

@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:local_host/local_host.dart';
@@ -92,12 +93,12 @@ class _WeatherOverlayState extends State<WeatherOverlay>
       child: Semantics(
         image: true,
         label: weather.snowing
-            ? 'Neige sur le village'
+            ? tr('Neige sur le village')
             : weather.storm
-            ? 'Orage nocturne'
+            ? tr('Orage nocturne')
             : weather.raining
-            ? 'Pluie nocturne'
-            : 'Lueur d’arc-en-ciel',
+            ? tr('Pluie nocturne')
+            : tr('Lueur d’arc-en-ciel'),
         child: RepaintBoundary(
           child: CustomPaint(
             willChange: !_reduced,

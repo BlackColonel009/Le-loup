@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
@@ -91,20 +92,20 @@ class _RoomEntranceScreenState extends State<RoomEntranceScreen>
     final intense = widget.theme == 'intense',
         horror = widget.theme == 'horror';
     final title = horror
-        ? 'Horreur'
+        ? tr('Horreur')
         : intense
-        ? 'Intense'
-        : 'Classique';
+        ? tr('Intense')
+        : tr('Classique');
     final accent = horror
         ? const Color(0xFFE39BA7)
         : intense
         ? const Color(0xFFBCE9F2)
         : const Color(0xFFD6AE70);
     final line = horror
-        ? 'La brume se referme.\nEntre… si tu l’oses.'
+        ? tr('La brume se referme.\nEntre… si tu l’oses.')
         : intense
-        ? 'Sous la neige,\nchaque regard cache un secret.'
-        : 'Les lanternes s’allument.\nLe village t’attend.';
+        ? tr('Sous la neige,\nchaque regard cache un secret.')
+        : tr('Les lanternes s’allument.\nLe village t’attend.');
     return Scaffold(
       backgroundColor: const Color(0xFF0D151C),
       body: AnimatedBuilder(
@@ -167,7 +168,7 @@ class _RoomEntranceScreenState extends State<RoomEntranceScreen>
                                     : 76,
                               ),
                               const SizedBox(height: 25),
-                              Text(
+                              LocalText(
                                 'PARTIE',
                                 style: TextStyle(
                                   letterSpacing: 5,
@@ -209,7 +210,7 @@ class _RoomEntranceScreenState extends State<RoomEntranceScreen>
                                 ),
                               ),
                               const SizedBox(height: 12),
-                              const Text(
+                              const LocalText(
                                 'Entrée dans le village…',
                                 style: TextStyle(
                                   color: Color(0xFFB5BCBA),
@@ -225,7 +226,7 @@ class _RoomEntranceScreenState extends State<RoomEntranceScreen>
                       alignment: Alignment.centerRight,
                       child: TextButton(
                         onPressed: _finish,
-                        child: Text('Passer', style: TextStyle(color: accent)),
+                        child: LocalText('Passer', style: TextStyle(color: accent)),
                       ),
                     ),
                   ],

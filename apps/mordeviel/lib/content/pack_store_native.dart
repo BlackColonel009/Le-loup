@@ -123,7 +123,7 @@ class PackStore extends ChangeNotifier {
           !RegExp(r'^[a-f0-9]{16}$').hasMatch(p['version'] as String)) {
         throw const FormatException('Pack invalide.');
       }
-      if ((p['files'] as List).length > 300) {
+      if ((p['files'] as List).length > (p['id']=='language-en'?512:300)) {
         throw const FormatException('Pack trop volumineux.');
       }
       for (final rawFile in p['files'] as List) {
@@ -189,6 +189,7 @@ class PackStore extends ChangeNotifier {
       final request = await client
           .getUrl(_base.resolve('/content/packs'))
           .timeout(const Duration(seconds: 15));
+      request.headers.set('X-Mordeviel-Languages','1');
       request.followRedirects = false;
       final response = await request.close().timeout(
         const Duration(seconds: 15),
@@ -279,6 +280,10 @@ class PackStore extends ChangeNotifier {
         .where((f) => only == null || f['asset'] == only)
         .toList();
     final total = files.fold<int>(0, (n, f) => n + (f['size'] as int));
+    progress[id]=0;
+    error=null;
+    notifyListeners();
+    final throttle=Stopwatch()..start();
     var done = 0;
     try {
       for (final raw in files) {
@@ -351,7 +356,10 @@ class PackStore extends ChangeNotifier {
               }
               sink.add(chunk);
               progress[id] = (done + offset) / total;
-              notifyListeners();
+              if(throttle.elapsedMilliseconds>=100){
+                notifyListeners();
+                throttle.reset();
+              }
             }
           } finally {
             await sink.close();
@@ -370,6 +378,7 @@ class PackStore extends ChangeNotifier {
         _paths[f['asset'] as String] = file.path;
         await _saveIndex();
         done += expected;
+        progress[id]=done/total;
         notifyListeners();
       }
       error = null;

@@ -44,6 +44,14 @@ def initialize(db):
             match_id TEXT NOT NULL, user_id INTEGER NOT NULL, wins INTEGER NOT NULL,
             wolf_victims INTEGER NOT NULL, devoured INTEGER NOT NULL, executed INTEGER NOT NULL,
             PRIMARY KEY(match_id,user_id));
+        CREATE INDEX IF NOT EXISTS prestige_human ON social_match_stats(user_id,match_id);
+        CREATE INDEX IF NOT EXISTS prestige_bot ON social_bot_match_stats(user_id,match_id);
+        CREATE TABLE IF NOT EXISTS village_news(
+            id INTEGER PRIMARY KEY, winner TEXT NOT NULL, finished REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS prestige_events(
+            user_id INTEGER NOT NULL, match_id TEXT NOT NULL, games INTEGER NOT NULL,
+            PRIMARY KEY(user_id,match_id));
+        CREATE TABLE IF NOT EXISTS prestige_choice(user_id INTEGER PRIMARY KEY, tier INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS social_invitations (
             id INTEGER PRIMARY KEY AUTOINCREMENT, room_id TEXT NOT NULL, code TEXT NOT NULL,
             sender_id INTEGER NOT NULL, target_id INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'active',
@@ -112,6 +120,68 @@ def require_target(c, uid):
     return row
 
 
+PRESTIGE_LEVELS = (1, 5, 10, 20, 30, 40, 50, 60, 75, 90, 100)
+
+
+def prestige(c, uid):
+    # UNION reconciles old records and makes retries and dual participation idempotent.
+    games = c.execute("""
+        SELECT COUNT(*) FROM (
+            SELECT match_id FROM social_match_stats WHERE user_id=:uid
+            UNION SELECT match_id FROM social_bot_match_stats WHERE user_id=:uid
+            UNION SELECT match_id FROM challenge_matches WHERE user_id=:uid AND eligible=1
+            UNION SELECT match_id FROM coin_match_rewards WHERE user_id=:uid
+                AND (eligible=1 OR participant_role='mdj')
+        ) WHERE match_id IS NOT NULL AND match_id!=''
+    """, {"uid": uid}).fetchone()[0]
+    result = progression(games)
+    level = result["level"]
+    choice = c.execute("SELECT tier FROM prestige_choice WHERE user_id=?", (uid,)).fetchone()
+    if choice and choice[0] in PRESTIGE_LEVELS and choice[0] <= level:
+        result.update(tier=choice[0], automatic=False)
+    return result
+
+
+def progression(games):
+    xp = games * 100
+    # Each next level costs 100 XP plus 100 extra per completed decade.
+    level, floor = 1, 0
+    while level < 100:
+        limit = floor + 100 * (1 + (level - 1) // 10)
+        if xp < limit:
+            break
+        level, floor = level + 1, limit
+    return dict(xp=xp, level=level, floor=floor, next_xp=limit if level < 100 else None,
+                tier=max(t for t in PRESTIGE_LEVELS if t <= level), automatic=True)
+
+
+@router.post("/prestige/events/{match_id}")
+def consume_prestige_event(match_id: str, *, user: User, db: Database):
+    with db.db() as c:
+        row = c.execute("DELETE FROM prestige_events WHERE user_id=? AND match_id=? RETURNING games",
+                        (user["id"], match_id)).fetchone()
+        if not row:
+            return {}
+        return {"before": progression(row[0]-1), "after": progression(row[0])}
+
+
+class PrestigeChoice(BaseModel):
+    tier: int = Field(strict=True, ge=0, le=100)
+
+
+@router.post("/prestige")
+def choose_prestige(body: PrestigeChoice, *, user: User, db: Database):
+    uid = user["id"]
+    with db.db() as c:
+        if body.tier == 0:
+            c.execute("DELETE FROM prestige_choice WHERE user_id=?", (uid,))
+        elif body.tier in PRESTIGE_LEVELS and body.tier <= prestige(c, uid)["level"]:
+            c.execute("INSERT OR REPLACE INTO prestige_choice VALUES(?,?)", (uid, body.tier))
+        else:
+            raise HTTPException(403, "prestige_locked")
+        return prestige(c, uid)
+
+
 def profile_data(c, viewer, target):
     from .avatars import avatar_in
     person = require_target(c, target)
@@ -152,6 +222,7 @@ def profile_data(c, viewer, target):
         if is_friend:
             from .presence import status
             result.update(status(c, target))
+        result["prestige"] = prestige(c, target)
         result["stats"] = dict(
             c.execute(
                 """SELECT COUNT(*) AS games,COALESCE(SUM(wins),0) AS wins,
@@ -221,6 +292,52 @@ def preferences(data: Preferences, *, user: User, db: Database):
     return {"ok": True}
 
 
+def public_invitation(c, engine, viewer):
+    if not engine or not engine.public_room or not engine.owner_id or getattr(engine, 'daily_theme', None):
+        return None
+    if engine.owner_id == viewer or viewer in engine.accounts.values():
+        return None
+    room = room_summary(engine)
+    if not room['joinable'] or blocked(c, viewer, engine.owner_id):
+        return None
+    host = c.execute("""SELECT nickname FROM users JOIN social_preferences ON users.id=user_id
+                        WHERE users.id=? AND optout=? AND banned=0 AND email_verified=1""",
+                     (engine.owner_id, engine.owner_stamp)).fetchone()
+    if not host:
+        return None
+    return dict(kind='seats', seats=room['capacity']-room['players'], theme=room['environment'],
+                room_id=engine.social_id, host=host['nickname'], created=engine.opened_at)
+
+
+@router.get('/village/{room_id}')
+def resolve_village_room(room_id: str, request: Request, *, user: User, db: Database):
+    rooms = request.app.state.rooms
+    with db.db() as c:
+        for code in list(rooms.engines):
+            engine = rooms.get(code)
+            if engine and engine.social_id == room_id and public_invitation(c, engine, user['id']):
+                return {'code': code}
+    raise HTTPException(404, 'room_unavailable')
+
+
+def village_news(c, rooms, viewer):
+    news = []
+    for code in reversed(list(rooms.engines)):
+        invitation = public_invitation(c, rooms.get(code), viewer)
+        if invitation:
+            news.append(invitation)
+        if len(news) >= 3:
+            break
+    for row in c.execute("SELECT id,winner,finished FROM village_news WHERE finished>? ORDER BY id DESC LIMIT 3",
+                         (time.time()-600,)):
+        kind = row['winner']
+        item = dict(kind=kind,created=row['finished'],event_id=row['id'])
+        if kind.startswith('title-'):
+            item.update(kind='title',level=int(kind[6:]))
+        news.append(item)
+    return news
+
+
 @router.get("/summary")
 def summary(request: Request, *, user: User, db: Database):
     from .coins import balance_in
@@ -245,6 +362,8 @@ def summary(request: Request, *, user: User, db: Database):
             "user_id": user["id"],
             "nickname": user["nickname"],
             "avatar": avatar_in(c, user["id"]),
+            "prestige": prestige(c, user["id"]),
+            "village_news": village_news(c, request.app.state.rooms, user["id"]),
             "friend_requests": pending,
             "challenge_rewards": pending_count(c, user['id']),
             "coin_balance": balance_in(c, user['id']),
@@ -882,6 +1001,9 @@ def sync_match(db, engine):
         c.execute(
             "INSERT INTO social_matches VALUES(?,?)", (engine.social_id, time.time())
         )
+        if getattr(engine, 'public_room', False) and not practice and game.get('winner') in ('village','wolves'):
+            c.execute("DELETE FROM village_news WHERE finished<?", (time.time()-600,))
+            c.execute("INSERT INTO village_news(winner,finished) VALUES(?,?)", (game['winner'],time.time()))
         history = game["history"]
         winners = set(game.get("winner_ids", []))
         wolf_roles = {"werewolf", "alpha_wolf", "white_wolf", "wolf_father"}
@@ -944,6 +1066,23 @@ def sync_match(db, engine):
         from . import coins
         coins.record_match(c, engine, valid_accounts, practice,
                            host_id=engine.owner_id if owner and owner['optout'] == engine.owner_stamp else None)
+        # Save the earned milestone independently of the currently equipped title.
+        for uid in set(valid_accounts.values()) | {engine.owner_id}:
+            if uid is None:
+                continue
+            if not c.execute("""SELECT 1 FROM coin_match_rewards WHERE match_id=? AND user_id=?
+                    AND (eligible=1 OR participant_role='mdj')""", (engine.social_id, uid)).fetchone():
+                continue
+            games = prestige(c, uid)["xp"] // 100
+            if games:
+                after = progression(games)
+                if (getattr(engine, 'public_room', False) and not practice
+                        and after['tier'] != progression(games-1)['tier']
+                        and preference(c, uid)['stats_visibility']=='public'):
+                    c.execute("INSERT INTO village_news(winner,finished) VALUES(?,?)",
+                              (f"title-{after['tier']}",time.time()))
+                c.execute("INSERT OR IGNORE INTO prestige_events VALUES(?,?,?)",
+                          (uid, engine.social_id, games))
 
 
 def close_room(db, engine):

@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../design/game_theme.dart';
@@ -58,13 +59,13 @@ class _VoiceTipState extends State<VoiceTip> {
               padding: const EdgeInsets.symmetric(vertical: 9),
               child: Semantics(
                 liveRegion: true,
-                child: Text(widget.message,
+                child: LocalText(widget.message,
                     style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.3)),
               ),
             ),
           ),
           IconButton(
-            tooltip: 'Fermer l’aide du vocal',
+            tooltip: tr('Fermer l’aide du vocal'),
             onPressed: _dismiss,
             icon: const Icon(Icons.close, size: 18, color: GameTheme.gold),
           ),

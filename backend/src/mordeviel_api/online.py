@@ -88,6 +88,7 @@ def final_player_profiles(engine, snapshot):
 class Engine:
     def __init__(self, process):
         self.social_id = secrets.token_hex(16)
+        self.opened_at = time.time()
         self.owner_id = None
         self.public_room = False
         self.title = 'Le village de la nuit'
@@ -143,6 +144,11 @@ class Engine:
         try:
             while line := await self.process.stdout.readline():
                 event = json.loads(line)
+                if event.get("type") == "bot.chat.timing":
+                    logging.getLogger("uvicorn.error").info(
+                        "bot.chat source=%s generation_ms=%s", event["source"], event["ms"]
+                    )
+                    continue
                 if "room" in event:
                     self.snapshot = event["room"]
                     self.snapshot['match_id'] = self.social_id

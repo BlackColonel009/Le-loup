@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../design/game_theme.dart';
@@ -78,23 +79,23 @@ class _DailyRoomStatusBarState extends State<DailyRoomStatusBar> {
         ? '—'
         : '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
     final title = !widget.connected
-        ? 'Reconnexion au MDJ…'
+        ? tr('Reconnexion au MDJ…')
         : paused
-        ? 'Partie en pause'
+        ? tr('Partie en pause')
         : phase == 'lobby'
         ? end == null
-              ? 'En attente d’un humain prêt'
-              : 'Démarrage dans'
+              ? tr('En attente d’un humain prêt')
+              : tr('Démarrage dans')
         : switch (phase) {
-            'day' => 'Conseil · temps de discussion',
-            'voting' => 'Vote du village',
-            'mayor_election' => 'Élection du Maire',
-            'role_reveal' => 'Découverte des cartes',
-            'dawn' => 'Réveil du village',
-            'vote_result' => 'Résultat du vote',
-            'ended' => 'Partie terminée',
-            'sleep' => 'Préparation du prochain appel',
-            _ => 'Appel en cours · temps maximum',
+            'day' => tr('Conseil · temps de discussion'),
+            'voting' => tr('Vote du village'),
+            'mayor_election' => tr('Élection du Maire'),
+            'role_reveal' => tr('Découverte des cartes'),
+            'dawn' => tr('Réveil du village'),
+            'vote_result' => tr('Résultat du vote'),
+            'ended' => tr('Partie terminée'),
+            'sleep' => tr('Préparation du prochain appel'),
+            _ => tr('Appel en cours · temps maximum'),
           };
     final confirmed = (_data['continued_player_ids'] as List? ?? []).contains(
       widget.selfId,
@@ -153,13 +154,13 @@ class _DailyRoomStatusBarState extends State<DailyRoomStatusBar> {
             Text(
               phase == 'lobby'
                   ? end == null
-                        ? 'Confirme « Je suis prêt » pour activer le délai de 2 minutes.'
+                        ? tr('Confirme « Je suis prêt » pour activer le délai de 2 minutes.')
                         : seconds == 0
-                        ? 'Le MDJ complète les places et lance la partie…'
-                        : '${_data['ready_humans'] ?? 0} humain(s) prêt(s) · ${_data['target']} places · bots automatiques'
+                        ? tr('Le MDJ complète les places et lance la partie…')
+                        : trf("{0} humain(s) prêt(s) · {1} places · bots automatiques", [_data['ready_humans'] ?? 0, _data['target']])
                   : seconds == 0
-                  ? 'Le MDJ prépare la suite…'
-                  : 'Le MDJ dirige automatiquement la partie.',
+                  ? tr('Le MDJ prépare la suite…')
+                  : tr('Le MDJ dirige automatiquement la partie.'),
               style: const TextStyle(fontSize: 12),
             ),
           if (canContinue)
@@ -168,8 +169,8 @@ class _DailyRoomStatusBarState extends State<DailyRoomStatusBar> {
                 Expanded(
                   child: Text(
                     confirmed
-                        ? 'Prêt à voter · ${_data['continue_ready'] ?? 0}/${_data['continue_total'] ?? 1} humains'
-                        : 'Passer le débat si tous les humains sont prêts.',
+                        ? trf("Prêt à voter · {0}/{1} humains", [_data['continue_ready'] ?? 0, _data['continue_total'] ?? 1])
+                        : tr('Passer le débat si tous les humains sont prêts.'),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 12),
@@ -189,10 +190,10 @@ class _DailyRoomStatusBarState extends State<DailyRoomStatusBar> {
                         },
                   child: Text(
                     confirmed
-                        ? 'Confirmé'
+                        ? tr('Confirmé')
                         : pending
-                        ? 'Envoi…'
-                        : 'Continuer',
+                        ? tr('Envoi…')
+                        : tr('Continuer'),
                   ),
                 ),
               ],

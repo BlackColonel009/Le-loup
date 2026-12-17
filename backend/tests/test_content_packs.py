@@ -5,6 +5,19 @@ from fastapi.testclient import TestClient
 from mordeviel_api.main import app
 
 
+def test_english_catalog_is_opt_in(tmp_path, monkeypatch):
+    monkeypatch.setenv('MORDEVIEL_COMMUNITY_DB', str(tmp_path / 'community.db'))
+    monkeypatch.setenv('MORDEVIEL_CONTENT_ROOT', str(tmp_path))
+    (tmp_path / 'catalog.json').write_text(json.dumps({'packs':[{'id':'sample'}]}))
+    folder = tmp_path / 'language-en'
+    folder.mkdir()
+    (folder / 'active.json').write_text(json.dumps({'id':'language-en'}))
+    with TestClient(app) as client:
+        assert client.get('/content/packs').json()['packs'] == [{'id':'sample'}]
+        result = client.get('/content/packs', headers={'X-Mordeviel-Languages':'1'})
+        assert [p['id'] for p in result.json()['packs']] == ['sample','language-en']
+
+
 def test_immutable_content_range_and_unknown_path(tmp_path, monkeypatch):
     monkeypatch.setenv('MORDEVIEL_COMMUNITY_DB', str(tmp_path / 'community.db'))
     root = tmp_path / 'packs'

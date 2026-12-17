@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'cards/classic_role.dart';
@@ -126,7 +127,7 @@ class _NightPanelState extends State<NightPanel> {
         const SizedBox(width: 10),
         Expanded(
           child: Text(
-            '$actor → $target\n${confirmed ? 'Choix confirmé' : 'Sélection à confirmer'}',
+            '$actor → $target\n${confirmed ? tr('Choix confirmé') : tr('Sélection à confirmer')}',
           ),
         ),
       ],
@@ -137,20 +138,20 @@ class _NightPanelState extends State<NightPanel> {
       '${name(widget.privateState?['id'])} · ${configuredRole(widget.privateState?['role'] as String? ?? 'villager').name}';
 
   String confirmedTarget(Map action) {
-    if (action['action'] == 'night.pass') return 'Action passée';
-    if (action['action'] == 'little_girl.peek') return 'Espionnage de la meute';
+    if (action['action'] == 'night.pass') return tr('Action passée');
+    if (action['action'] == 'little_girl.peek') return tr('Espionnage de la meute');
     if (action['action'] == 'witch.potions') {
       return [
-        if (action['save'] == true) 'Vie : ${name(action['victim'])}',
-        if (action['kill'] != null) 'Mort : ${name(action['kill'])}',
-        if (action['save'] != true && action['kill'] == null) 'Aucune potion',
+        if (action['save'] == true) trf("Vie : {0}", [name(action['victim'])]),
+        if (action['kill'] != null) trf("Mort : {0}", [name(action['kill'])]),
+        if (action['save'] != true && action['kill'] == null) tr('Aucune potion'),
       ].join(' · ');
     }
     if (action['targets'] is List) {
       final ids = action['targets'] as List;
-      return ids.isEmpty ? 'Aucun joueur' : ids.map(name).join(', ');
+      return ids.isEmpty ? tr('Aucun joueur') : ids.map(name).join(', ');
     }
-    return action['target'] == null ? 'Vote blanc' : name(action['target']);
+    return action['target'] == null ? tr('Vote blanc') : name(action['target']);
   }
 
   void send(
@@ -191,15 +192,15 @@ class _NightPanelState extends State<NightPanel> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            ability['label'] as String,
+            tr(ability['label'] as String),
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
           if (maximum > 0) ...[
             const SizedBox(height: 8),
             Text(
               minimum == maximum
-                  ? 'Choisis $minimum joueur(s) distinct(s).'
-                  : 'Choisis de $minimum à $maximum joueurs.',
+                  ? trf("Choisis {0} joueur(s) distinct(s).", [minimum])
+                  : trf("Choisis de {0} à {1} joueurs.", [minimum, maximum]),
             ),
             Wrap(
               spacing: 8,
@@ -208,7 +209,7 @@ class _NightPanelState extends State<NightPanel> {
                 for (final id in ids)
                   FilterChip(
                     label: Text(
-                      '${name(id)}${id == widget.privateState?['id'] ? ' (moi)' : ''}',
+                      '${name(id)}${id == widget.privateState?['id'] ? tr(' (moi)') : ''}',
                     ),
                     selected: selected.contains(id),
                     onSelected:
@@ -224,7 +225,7 @@ class _NightPanelState extends State<NightPanel> {
                   ),
               ],
             ),
-            Text('${selected.length} / $maximum sélectionné(s)'),
+            Text(trf("{0} / {1} sélectionné(s)", [selected.length, maximum])),
             if (selected.isNotEmpty)
               selection(actorLabel, selected.map(name).join(', ')),
           ],
@@ -234,9 +235,9 @@ class _NightPanelState extends State<NightPanel> {
               maxLength: 260,
               minLines: 1,
               maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Murmure anonyme',
-                hintText: 'Une présence inconnue s’adresse à la meute…',
+              decoration: InputDecoration(
+                labelText: tr('Murmure anonyme'),
+                hintText: tr('Une présence inconnue s’adresse à la meute…'),
               ),
               onChanged: (value) =>
                   setState(() => _abilityTexts[command] = value),
@@ -254,14 +255,14 @@ class _NightPanelState extends State<NightPanel> {
                   )
                 : null,
             child: Text(
-              ability['label'] as String,
+              tr(ability['label'] as String),
               textAlign: TextAlign.center,
             ),
           ),
           if (ability['can_pass'] == true)
             TextButton(
               onPressed: () => send('night.pass'),
-              child: const Text('Passer mon action'),
+              child: const LocalText('Passer mon action'),
             ),
         ],
       ),
@@ -270,13 +271,13 @@ class _NightPanelState extends State<NightPanel> {
 
   Widget variantResult(Map result) {
     String camp(dynamic value) => value == 'village'
-        ? 'Village'
+        ? tr('Village')
         : value == 'wolves'
-        ? 'Loups-Garous'
-        : 'Solitaire';
+        ? tr('Loups-Garous')
+        : tr('Solitaire');
     final text = switch (result['kind']) {
       'comparison' =>
-        '${(result['targets'] as List).map(name).join(' / ')} : ${result['same_camp'] == true ? 'même camp' : 'camps différents'}.',
+        '${(result['targets'] as List).map(name).join(' / ')} : ${result['same_camp'] == true ? tr('même camp') : tr('camps différents')}.',
       'visions' =>
         (result['visions'] as List)
             .map(
@@ -289,22 +290,22 @@ class _NightPanelState extends State<NightPanel> {
             .map((e) => '${name(e.key)} : ${camp(e.value)}')
             .join('\n'),
       'scent' =>
-        '${name(result['target'])} : ${result['protected'] == true ? 'protection détectée' : 'aucune protection détectée'} au moment du flair.',
+        trf("{0} : {1} au moment du flair.", [name(result['target']), result['protected'] == true ? tr('protection détectée') : tr('aucune protection détectée')]),
       'watch' =>
         '${name(result['target'])} : ${result['detailed'] == true
             ? switch (result['count']) {
-                0 => 'aucune action nocturne',
-                1 => 'une action nocturne',
-                _ => 'plusieurs actions nocturnes',
+                0 => tr('aucune action nocturne'),
+                1 => tr('une action nocturne'),
+                _ => tr('plusieurs actions nocturnes'),
               }
             : result['watched'] == true
-            ? 'au moins un pouvoir nocturne a visé cette maison'
-            : 'aucun pouvoir nocturne n’a visé cette maison'}.',
+            ? tr('au moins un pouvoir nocturne a visé cette maison')
+            : tr('aucun pouvoir nocturne n’a visé cette maison')}.',
       _ => '',
     };
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Text('Résultat privé : $text'),
+      child: Text(trf("Résultat privé : {0}", [text])),
     );
   }
 
@@ -325,11 +326,11 @@ class _NightPanelState extends State<NightPanel> {
           labelText: label,
           border: const OutlineInputBorder(),
           prefixIcon: const Icon(Icons.person_search_outlined),
-          helperText: 'Sélection de ${name(widget.privateState?['id'])}',
+          helperText: trf("Sélection de {0}", [name(widget.privateState?['id'])]),
         ),
         items: [
           if (optional)
-            const DropdownMenuItem(value: '', child: Text('Ne pas utiliser')),
+            const DropdownMenuItem(value: '', child: LocalText('Ne pas utiliser')),
           for (final id in ids)
             DropdownMenuItem(value: id, child: Text(name(id))),
         ],
@@ -353,18 +354,18 @@ class _NightPanelState extends State<NightPanel> {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Terminer cet appel ?'),
-          content: const Text(
+          title: const LocalText('Terminer cet appel ?'),
+          content: const LocalText(
             'Les choix confirmés seront conservés. Les actions manquantes ne seront pas exécutées.',
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Attendre'),
+              child: const LocalText('Attendre'),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Continuer'),
+              child: const LocalText('Continuer'),
             ),
           ],
         ),
@@ -413,15 +414,15 @@ class _NightPanelState extends State<NightPanel> {
     final nextLabel = switch (phase) {
       'dawn' =>
         host['pending_hunter'] != null
-            ? 'Appeler le Chasseur'
-            : 'Ouvrir la journée',
-      'hunter' => 'Terminer les réactions',
-      'scapegoat' => 'Terminer le choix des électeurs',
-      'voting' => 'Clore et révéler le scrutin',
-      'mayor_election' => 'Clore l’élection du Maire',
-      'mayor_succession' => 'Poursuivre après la succession',
-      'mediation' => 'Terminer la médiation · sacrifice si aucun choix',
-      _ => 'Continuer',
+            ? tr('Appeler le Chasseur')
+            : tr('Ouvrir la journée'),
+      'hunter' => tr('Terminer les réactions'),
+      'scapegoat' => tr('Terminer le choix des électeurs'),
+      'voting' => tr('Clore et révéler le scrutin'),
+      'mayor_election' => tr('Clore l’élection du Maire'),
+      'mayor_succession' => tr('Poursuivre après la succession'),
+      'mediation' => tr('Terminer la médiation · sacrifice si aucun choix'),
+      _ => tr('Continuer'),
     };
     return AnimatedContainer(
       duration: MediaQuery.disableAnimationsOf(context)
@@ -445,13 +446,13 @@ class _NightPanelState extends State<NightPanel> {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  '${night ? 'Nuit' : 'Jour'} ${state['night']} · ${phase == 'role_reveal'
+                  '${tr(night ? 'Nuit' : 'Jour')} ${state['night']} · ${tr(phase == 'role_reveal'
                       ? 'Préparation'
                       : phase == 'ended'
                       ? 'Fin de partie'
                       : night
                       ? 'Le village dort'
-                      : 'Le village se réveille'}',
+                      : 'Le village se réveille')}',
                 ),
               ),
             ],
@@ -460,37 +461,37 @@ class _NightPanelState extends State<NightPanel> {
           Semantics(
             liveRegion: true,
             child: Text(
-              state['announcement'] as String,
+              tr(state['announcement'] as String),
               style: Theme.of(context).textTheme.titleLarge,
             ),
           ),
           if (state['second_ballot'] == true)
-            const Text('Second scrutin · aucun troisième tour ne sera ajouté.'),
+            const LocalText('Second scrutin · aucun troisième tour ne sera ajouté.'),
           for (final prediction in state['presages'] as List? ?? [])
             Text(
-              'Présage public de ${name(prediction['actor'])} : ${name(prediction['target'])} sera la victime de la meute.',
+              trf("Présage public de {0} : {1} sera la victime de la meute.", [name(prediction['actor']), name(prediction['target'])]),
             ),
           if (state['mayor_strategy_active'] == true)
-            const Text(
+            const LocalText(
               'Le Maire a annoncé sa stratégie : son bulletin vaut une voix et une égalité déclenchera un second scrutin.',
             ),
           for (final id in state['contagion_targets'] as List? ?? [])
             Text(
-              'Désignation publique du Fou contagieux : ${name(id)} perd le scrutin de condamnation prévu.',
+              trf("Désignation publique du Fou contagieux : {0} perd le scrutin de condamnation prévu.", [name(id)]),
             ),
           for (final entry in (state['revealed_camps'] as Map? ?? {}).entries)
             Text(
-              'Camp révélé de ${name(entry.key)} : ${switch (entry.value) {
-                'wolves' => 'Loups-Garous',
-                'village' => 'Village',
-                _ => 'Solitaire',
-              }} au moment de son choix.',
+              trf("Camp révélé de {0} : {1} au moment de son choix.", [name(entry.key), switch (entry.value) {
+                'wolves' => tr('Loups-Garous'),
+                'village' => tr('Village'),
+                _ => tr('Solitaire'),
+              }]),
             ),
           if (state['mayor_testament'] is Map)
             Text(
               (state['mayor_testament'] as Map)['valid'] == true
-                  ? 'Testament dévoilé : ${name(state['mayor_testament']['actor'])} transmet son titre à ${name(state['mayor_testament']['target'])}.'
-                  : 'Le successeur du testament est déjà mort. Une nouvelle élection sera proposée.',
+                  ? trf("Testament dévoilé : {0} transmet son titre à {1}.", [name(state['mayor_testament']['actor']), name(state['mayor_testament']['target'])])
+                  : tr('Le successeur du testament est déjà mort. Une nouvelle élection sera proposée.'),
             ),
           if (state['mayor'] != null)
             TextButton.icon(
@@ -515,22 +516,22 @@ class _NightPanelState extends State<NightPanel> {
               ),
               icon: const Icon(Icons.workspace_premium),
               label: Text(
-                'Maire : ${name(state['mayor'])} · Consulter sa fonction',
+                trf("Maire : {0} · Consulter sa fonction", [name(state['mayor'])]),
               ),
             ),
           if (private?['sister_ids'] is List)
             Text(
-              'Ta sœur : ${(private!['sister_ids'] as List).map(name).join(', ')}. Cette reconnaissance ne garantit pas son camp après une infection.',
+              trf("Ta sœur : {0}. Cette reconnaissance ne garantit pas son camp après une infection.", [(private!['sister_ids'] as List).map(name).join(', ')]),
             ),
           if (timed)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Text(
                 state['paused'] == true
-                    ? 'Chronomètre en pause'
+                    ? tr('Chronomètre en pause')
                     : state['closed'] == true || remaining == 0
-                    ? 'Temps écoulé · Le MDJ peut poursuivre'
-                    : '${(remaining / 1000).ceil()} secondes restantes',
+                    ? tr('Temps écoulé · Le MDJ peut poursuivre')
+                    : trf("{0} secondes restantes", [(remaining / 1000).ceil()]),
               ),
             ),
           if ([
@@ -544,15 +545,15 @@ class _NightPanelState extends State<NightPanel> {
             Text(
               (state['deaths'] as List).isEmpty
                   ? phase == 'vote_result'
-                        ? 'Personne n’est éliminé au vote.'
-                        : 'Aucun décès à annoncer.'
-                  : 'Joueurs éliminés : ${(state['deaths'] as List).map(name).join(', ')}',
+                        ? tr('Personne n’est éliminé au vote.')
+                        : tr('Aucun décès à annoncer.')
+                  : trf("Joueurs éliminés : {0}", [(state['deaths'] as List).map(name).join(', ')]),
             ),
           ],
           if (phase == 'day')
             const Padding(
               padding: EdgeInsets.only(top: 12),
-              child: Text(
+              child: LocalText(
                 'Débattez ensemble. Le MDJ ouvre le vote quand le village est prêt.',
               ),
             ),
@@ -565,7 +566,7 @@ class _NightPanelState extends State<NightPanel> {
                 widget.room['players'] as List,
               ),
               icon: const Icon(Icons.history_edu),
-              label: const Text('Voir l’histoire complète de la partie'),
+              label: const LocalText('Voir l’histoire complète de la partie'),
             ),
             for (final entry in (state['revealed_roles'] as Map).entries)
               Text(
@@ -574,46 +575,46 @@ class _NightPanelState extends State<NightPanel> {
           ],
           if (phase == 'voting')
             Text(
-              '${state['votes_received']} / ${state['vote_eligible_count'] ?? alive.length} bulletins reçus · Résultats encore secrets.',
+              trf("{0} / {1} bulletins reçus · Résultats encore secrets.", [state['votes_received'] ?? 0, state['vote_eligible_count'] ?? alive.length]),
             ),
           if (state['vote_result'] is Map &&
               ['hunter', 'vote_result', 'ended'].contains(phase)) ...[
             const Divider(),
-            const Text(
+            const LocalText(
               'Résultat du scrutin',
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
             for (final entry
                 in ((state['vote_result'] as Map)['counts'] as Map).entries)
-              Text('${name(entry.key)} : ${entry.value} voix'),
-            Text('Votes blancs : ${(state['vote_result'] as Map)['blank']}'),
+              Text(trf("{0} : {1} voix", [name(entry.key), entry.value])),
+            Text(trf("Votes blancs : {0}", [(state['vote_result'] as Map)['blank']])),
             Text(
-              'Abstentions : ${(state['vote_result'] as Map)['abstentions']}',
+              trf("Abstentions : {0}", [(state['vote_result'] as Map)['abstentions']]),
             ),
             Text(switch ((state['vote_result'] as Map)['reason']) {
-              'tie' => 'Égalité : aucune élimination.',
-              'blank' => 'Le vote blanc arrive en tête : aucune élimination.',
-              'abstention' => 'Aucun bulletin reçu : aucune élimination.',
+              'tie' => tr('Égalité : aucune élimination.'),
+              'blank' => tr('Le vote blanc arrive en tête : aucune élimination.'),
+              'abstention' => tr('Aucun bulletin reçu : aucune élimination.'),
               'idiot_grace' =>
-                '${name((state['vote_result'] as Map)['graced'])} est gracié, mais perd son droit de vote.',
+                trf("{0} est gracié, mais perd son droit de vote.", [name((state['vote_result'] as Map)['graced'])]),
               'scapegoat' =>
-                '${name((state['vote_result'] as Map)['eliminated'])}, le Bouc émissaire, est éliminé à cause de l’égalité.',
+                trf("{0}, le Bouc émissaire, est éliminé à cause de l’égalité.", [name((state['vote_result'] as Map)['eliminated'])]),
               _ =>
                 (state['vote_result'] as Map)['resurrected'] != null
-                    ? '${name((state['vote_result'] as Map)['resurrected'])} est condamné, mais une vie volée lui permet de revenir après la sentence.'
-                    : '${name((state['vote_result'] as Map)['eliminated'])} est éliminé par le village.',
+                    ? trf("{0} est condamné, mais une vie volée lui permet de revenir après la sentence.", [name((state['vote_result'] as Map)['resurrected'])])
+                    : trf("{0} est éliminé par le village.", [name((state['vote_result'] as Map)['eliminated'])]),
             }),
           ],
           if (daytime && widget.showDayChat) ...[
             const SizedBox(height: 16),
-            const Text(
+            const LocalText(
               'Discussion générale',
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
             Text(
               state['chat_open'] == true
-                  ? 'Discussion ouverte'
-                  : 'Discussion fermée par le MDJ',
+                  ? tr('Discussion ouverte')
+                  : tr('Discussion fermée par le MDJ'),
             ),
             ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 220),
@@ -637,7 +638,7 @@ class _NightPanelState extends State<NightPanel> {
             if (widget.isHost)
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Autoriser le chat général'),
+                title: const LocalText('Autoriser le chat général'),
                 value: state['chat_open'] == true,
                 onChanged: widget.onChat,
               ),
@@ -649,8 +650,8 @@ class _NightPanelState extends State<NightPanel> {
               TextField(
                 controller: _message,
                 maxLength: 300,
-                decoration: const InputDecoration(
-                  labelText: 'Message au village',
+                decoration: InputDecoration(
+                  labelText: tr('Message au village'),
                 ),
               ),
               TextButton(
@@ -660,11 +661,11 @@ class _NightPanelState extends State<NightPanel> {
                     _message.clear();
                   }
                 },
-                child: const Text('Envoyer au village'),
+                child: const LocalText('Envoyer au village'),
               ),
             ],
             if (!widget.isHost && matching && private?['alive'] == false)
-              const Text(
+              const LocalText(
                 'Tu es éliminé : tu peux suivre le débat, sans écrire ni voter.',
               ),
           ],
@@ -673,7 +674,7 @@ class _NightPanelState extends State<NightPanel> {
               type: MaterialType.transparency,
               child: SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Autoriser le chat général'),
+                title: const LocalText('Autoriser le chat général'),
                 value: state['chat_open'] == true,
                 onChanged: widget.onChat,
               ),
@@ -691,14 +692,14 @@ class _NightPanelState extends State<NightPanel> {
               const SizedBox(height: 16),
               DropdownButtonFormField<int>(
                 initialValue: _seconds,
-                decoration: const InputDecoration(
-                  labelText: 'Durée de chaque appel',
+                decoration: InputDecoration(
+                  labelText: tr('Durée de chaque appel'),
                 ),
                 items: [
                   for (final seconds in [60, 120, 180])
                     DropdownMenuItem(
                       value: seconds,
-                      child: Text('$seconds secondes'),
+                      child: Text(trf("{0} secondes", [seconds])),
                     ),
                 ],
                 onChanged: (value) => setState(() => _seconds = value!),
@@ -708,20 +709,20 @@ class _NightPanelState extends State<NightPanel> {
                 icon: const Icon(Icons.nights_stay),
                 label: Text(
                   phase == 'vote_result'
-                      ? 'Commencer la nuit suivante'
-                      : 'Endormir le village',
+                      ? tr('Commencer la nuit suivante')
+                      : tr('Endormir le village'),
                 ),
               ),
             ],
             if (phase == 'day') ...[
               DropdownButtonFormField<int>(
                 initialValue: _voteSeconds,
-                decoration: const InputDecoration(labelText: 'Durée du vote'),
+                decoration: InputDecoration(labelText: tr('Durée du vote')),
                 items: [
                   for (final seconds in [30, 60, 120, 180, 300])
                     DropdownMenuItem(
                       value: seconds,
-                      child: Text('$seconds secondes'),
+                      child: Text(trf("{0} secondes", [seconds])),
                     ),
                 ],
                 onChanged: (value) => setState(() => _voteSeconds = value!),
@@ -733,8 +734,8 @@ class _NightPanelState extends State<NightPanel> {
                 icon: const Icon(Icons.how_to_vote),
                 label: Text(
                   state['mayor_election_needed'] == true
-                      ? 'Élire le Maire'
-                      : 'Ouvrir le vote du village',
+                      ? tr('Élire le Maire')
+                      : tr('Ouvrir le vote du village'),
                 ),
               ),
             ],
@@ -747,15 +748,15 @@ class _NightPanelState extends State<NightPanel> {
                     : widget.onPause,
                 child: Text(
                   state['paused'] == true
-                      ? 'Reprendre le chronomètre'
-                      : 'Mettre en pause',
+                      ? tr('Reprendre le chronomètre')
+                      : tr('Mettre en pause'),
                 ),
               ),
               if (phase == 'seer')
                 Column(
                   children: [
                     Text(
-                      'Consultations reçues : ${(host['visions'] as Map? ?? {}).length}',
+                      trf("Consultations reçues : {0}", [(host['visions'] as Map? ?? {}).length]),
                     ),
                     for (final entry in (host['visions'] as Map? ?? {}).entries)
                       selection(
@@ -767,11 +768,11 @@ class _NightPanelState extends State<NightPanel> {
                 ),
               for (final entry
                   in (host['variant_results'] as Map? ?? {}).entries) ...[
-                Text('Variante de ${name(entry.key)}'),
+                Text(trf("Variante de {0}", [name(entry.key)])),
                 variantResult(entry.value as Map),
               ],
               if (phase == 'wolves') ...[
-                const Text('Choix privés de la meute :'),
+                const LocalText('Choix privés de la meute :'),
                 for (final entry
                     in (host['wolf_choices'] as Map? ?? {}).entries)
                   selection(
@@ -784,17 +785,17 @@ class _NightPanelState extends State<NightPanel> {
               ],
               if (phase == 'witch')
                 Text(
-                  'Sorcière : ${(host['witch_done'] as List? ?? []).isEmpty ? 'en attente' : 'choix confirmés'} · Victime de la meute : ${name(host['victim'])}',
+                  trf("Sorcière : {0} · Victime de la meute : {1}", [(host['witch_done'] as List? ?? []).isEmpty ? tr('en attente') : tr('choix confirmés'), name(host['victim'])]),
                 ),
               for (final poison in host['delayed_poisons'] as List? ?? [])
                 Text(
-                  '${poison['curse'] == true ? 'Malédiction au crépuscule' : 'Poison au réveil'} : ${name(poison['target'])} · nuit ${poison['due_night']}.',
+                  trf("{0} : {1} · nuit {2}.", [poison['curse'] == true ? tr('Malédiction au crépuscule') : tr('Poison au réveil'), name(poison['target']), poison['due_night']]),
                 ),
               if (phase == 'hunter')
                 Text(
                   host['hunter_done'] == true
-                      ? 'Tir effectué.'
-                      : 'Tir en attente. À défaut de choix, poursuivre sans tir.',
+                      ? tr('Tir effectué.')
+                      : tr('Tir en attente. À défaut de choix, poursuivre sans tir.'),
                 ),
               if (![
                 'seer',
@@ -804,21 +805,21 @@ class _NightPanelState extends State<NightPanel> {
                 'voting',
               ].contains(phase)) ...[
                 Text(
-                  'Actions confirmées : ${(host['ability_done'] as List? ?? []).where((value) => (value as String).startsWith('$phase:')).length}',
+                  trf("Actions confirmées : {0}", [(host['ability_done'] as List? ?? []).where((value) => (value as String).startsWith('$phase:')).length]),
                 ),
                 if (phase == 'guardian')
-                  Text('Protection : ${name(host['protected'])}'),
+                  Text(trf("Protection : {0}", [name(host['protected'])])),
                 if (phase == 'alpha')
-                  Text('Seconde victime : ${name(host['extra_attack'])}'),
+                  Text(trf("Seconde victime : {0}", [name(host['extra_attack'])])),
                 if (phase == 'white_wolf')
-                  Text('Cible du Loup Blanc : ${name(host['white_attack'])}'),
+                  Text(trf("Cible du Loup Blanc : {0}", [name(host['white_attack'])])),
                 if (phase == 'infection')
-                  Text('Infection : ${name(host['infection_target'])}'),
+                  Text(trf("Infection : {0}", [name(host['infection_target'])])),
               ],
             ],
             if (night) ...[
               const SizedBox(height: 12),
-              const Text('Appels de la nuit · ordre choisi par le MDJ'),
+              const LocalText('Appels de la nuit · ordre choisi par le MDJ'),
               for (final action in (host['night_actions'] as List? ?? [])) ...[
                 OutlinedButton(
                   onPressed:
@@ -828,16 +829,16 @@ class _NightPanelState extends State<NightPanel> {
                       ? () => widget.onCallNight!(action['action'] as String)
                       : null,
                   child: Text(
-                    '${action['label'] ?? switch (action['action']) {
-                          'seer' => 'Appeler la Voyante',
-                          'wolves' => 'Appeler les Loups-Garous',
-                          'witch' => 'Appeler la Sorcière',
-                          _ => 'Appeler ce rôle',
-                        }}${action['completed'] == true ? ' · terminé' : ''}',
+                    '${action['label'] != null ? tr(action['label'] as String) : switch (action['action']) {
+                          'seer' => tr('Appeler la Voyante'),
+                          'wolves' => tr('Appeler les Loups-Garous'),
+                          'witch' => tr('Appeler la Sorcière'),
+                          _ => tr('Appeler ce rôle'),
+                        }}${action['completed'] == true ? tr(' · terminé') : ''}',
                   ),
                 ),
                 if (action['reason'] != null && action['completed'] != true)
-                  Text(action['reason'] as String),
+                  LocalText(action['reason'] as String),
               ],
               if (phase == 'sleep')
                 FilledButton(
@@ -851,20 +852,20 @@ class _NightPanelState extends State<NightPanel> {
                             final confirmed = await showDialog<bool>(
                               context: context,
                               builder: (context) => AlertDialog(
-                                title: const Text('Terminer la nuit ?'),
-                                content: const Text(
+                                title: const LocalText('Terminer la nuit ?'),
+                                content: const LocalText(
                                   'Certains rôles n’ont pas été appelés. Leurs actions ne seront pas exécutées cette nuit.',
                                 ),
                                 actions: [
                                   TextButton(
                                     onPressed: () =>
                                         Navigator.pop(context, false),
-                                    child: const Text('Retour'),
+                                    child: const LocalText('Retour'),
                                   ),
                                   FilledButton(
                                     onPressed: () =>
                                         Navigator.pop(context, true),
-                                    child: const Text('Réveiller le village'),
+                                    child: const LocalText('Réveiller le village'),
                                   ),
                                 ],
                               ),
@@ -874,12 +875,12 @@ class _NightPanelState extends State<NightPanel> {
                           widget.onFinishNight?.call();
                         }
                       : null,
-                  child: const Text('Réveiller le village'),
+                  child: const LocalText('Réveiller le village'),
                 )
               else
                 FilledButton(
                   onPressed: state['paused'] == true ? null : advance,
-                  child: const Text('Terminer cet appel'),
+                  child: const LocalText('Terminer cet appel'),
                 ),
             ],
             if (!night &&
@@ -891,7 +892,7 @@ class _NightPanelState extends State<NightPanel> {
           ] else ...[
             for (final entry in (state['unveiled_roles'] as Map? ?? {}).entries)
               Text(
-                'Le voile se dissipe : ${name(entry.key)} était ${configuredRole(entry.value as String).name}.',
+                trf("Le voile se dissipe : {0} était {1}.", [name(entry.key), configuredRole(entry.value as String).name]),
               ),
             if (matching) ...[
               if (private?['sulfuron_lives'] is int)
@@ -902,14 +903,14 @@ class _NightPanelState extends State<NightPanel> {
                       color: Color(0xFFFFBB65),
                     ),
                     title: Text(
-                      '${private!['sulfuron_lives']} vie(s) volée(s)',
+                      trf("{0} vie(s) volée(s)", [private!['sulfuron_lives']]),
                     ),
                     subtitle: Text(
-                      '${private['sulfuron_bluff_ready'] == true ? 'Bluff disponible.' : 'Bluff en recharge jusqu’à la nuit suivante.'} ${private['edition'] == 'classic'
-                          ? 'Le vote reste mortel.'
+                      '${private['sulfuron_bluff_ready'] == true ? tr('Bluff disponible.') : tr('Bluff en recharge jusqu’à la nuit suivante.')} ${private['edition'] == 'classic'
+                          ? tr('Le vote reste mortel.')
                           : private['sulfuron_vote_used'] == true
-                          ? 'Protection au vote déjà consommée.'
-                          : 'Une vie protège aussi de votre première condamnation.'}',
+                          ? tr('Protection au vote déjà consommée.')
+                          : tr('Une vie protège aussi de votre première condamnation.')}',
                     ),
                   ),
                 ),
@@ -924,7 +925,7 @@ class _NightPanelState extends State<NightPanel> {
                     childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                     leading: const Icon(Icons.auto_awesome_outlined),
                     title: Text(private!['variant']['name'] as String),
-                    subtitle: const Text('Règles et effets de cette carte'),
+                    subtitle: const LocalText('Règles et effets de cette carte'),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                       side: const BorderSide(color: Color(0x667F7256)),
@@ -939,35 +940,35 @@ class _NightPanelState extends State<NightPanel> {
               if (private?['variant_result'] is Map)
                 variantResult(private!['variant_result'] as Map),
               if (private?['veil_requested'] == true)
-                const Text(
+                const LocalText(
                   'Voile demandé. La charge sera consommée uniquement si la victime commune est dévorée.',
                 ),
               if (private?['role_notice'] != null)
                 Text(private!['role_notice'] as String),
               if (private?['bond_chat'] is Map)
-                const Text(
+                const LocalText(
                   'Un échange privé est disponible dans « Discussions ». Il est temporaire et sera effacé à sa fermeture.',
                 ),
               if (private?['camp_label'] != null)
-                Text('Ton camp actuel : ${private!['camp_label']}'),
+                Text(trf("Ton camp actuel : {0}", [private!['camp_label']])),
               if (private?['lover'] != null)
                 Text(
-                  'Ton amoureux : ${name(private!['lover'])}${private['mixed_lovers'] == true ? ' · Votre couple doit rester seul en vie.' : ''}',
+                  trf("Ton amoureux : {0}{1}", [name(private!['lover']), private['mixed_lovers'] == true ? tr(' · Votre couple doit rester seul en vie.') : '']),
                 ),
               if (private?['charmed'] == true)
                 Text(
-                  'Tu es charmé. Autres joueurs charmés : ${(private!['charmed_ids'] as List? ?? []).map(name).join(', ')}',
+                  trf("Tu es charmé. Autres joueurs charmés : {0}", [(private!['charmed_ids'] as List? ?? []).map(name).join(', ')]),
                 ),
               if (private?['peek_message'] != null)
-                Text('Murmure capté : ${private!['peek_message']}'),
+                Text(trf("Murmure capté : {0}", [private!['peek_message']])),
               if (private?['peek_spotted'] == true)
-                const Text('La meute a repéré votre maison.'),
+                const LocalText('La meute a repéré votre maison.'),
               if ((private?['spotted_girls'] as List? ?? []).isNotEmpty)
                 Text(
-                  'Repérée par la meute : ${(private!['spotted_girls'] as List).map(name).join(', ')}',
+                  trf("Repérée par la meute : {0}", [(private!['spotted_girls'] as List).map(name).join(', ')]),
                 ),
               if (private?['ability_submitted'] == true)
-                const Text('Action confirmée pour cet appel.'),
+                const LocalText('Action confirmée pour cet appel.'),
               if (private?['confirmed_selection'] is Map)
                 selection(
                   actorLabel,
@@ -977,7 +978,7 @@ class _NightPanelState extends State<NightPanel> {
               if (private?['vote_right'] == false &&
                   daytime &&
                   private?['alive'] == true)
-                const Text(
+                const LocalText(
                   'Tu peux discuter, mais tu ne disposes pas du droit de vote.',
                 ),
             ],
@@ -988,26 +989,26 @@ class _NightPanelState extends State<NightPanel> {
                   in private?['variant_abilities'] as List? ?? [])
                 abilityPanel(ability as Map),
             if (!widget.connected)
-              const Text('Reconnecte-toi pour retrouver tes actions.'),
+              const LocalText('Reconnecte-toi pour retrouver tes actions.'),
             if (['voting', 'mayor_election'].contains(phase) && matching) ...[
               if (private?['vote_submitted'] == true)
                 Text(
                   private?['vote_target'] == null
-                      ? 'Ton bulletin actuel : vote blanc.'
-                      : 'Ton bulletin actuel : ${name(private?['vote_target'])}.',
+                      ? tr('Ton bulletin actuel : vote blanc.')
+                      : trf("Ton bulletin actuel : {0}.", [name(private?['vote_target'])]),
                 ),
               if (canVote) ...[
                 DropdownButtonFormField<String>(
                   key: ValueKey('vote-${state['phase_revision']}'),
                   isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Ton vote',
+                  decoration: InputDecoration(
+                    labelText: tr('Ton vote'),
                     border: OutlineInputBorder(),
                   ),
                   items: [
                     const DropdownMenuItem(
                       value: '_blank',
-                      child: Text('Vote blanc'),
+                      child: LocalText('Vote blanc'),
                     ),
                     for (final id in alive)
                       DropdownMenuItem(value: id, child: Text(name(id))),
@@ -1017,7 +1018,7 @@ class _NightPanelState extends State<NightPanel> {
                 if (_voteChoice != null)
                   selection(
                     name(private?['id']),
-                    _voteChoice == '_blank' ? 'Vote blanc' : name(_voteChoice),
+                    _voteChoice == '_blank' ? tr('Vote blanc') : name(_voteChoice),
                   ),
                 FilledButton(
                   onPressed: _voteChoice == null
@@ -1026,13 +1027,13 @@ class _NightPanelState extends State<NightPanel> {
                           'vote.cast',
                           target: _voteChoice == '_blank' ? null : _voteChoice,
                         ),
-                  child: Text(
+                  child: LocalText(
                     private?['vote_submitted'] == true
                         ? 'Modifier mon vote'
                         : 'Confirmer mon vote',
                   ),
                 ),
-                const Text(
+                const LocalText(
                   'Tu peux modifier ton bulletin jusqu’à la clôture. Ne pas voter compte comme une abstention.',
                 ),
               ],
@@ -1045,12 +1046,12 @@ class _NightPanelState extends State<NightPanel> {
                 final vision = private!['vision'] as Map;
                 final value = vision['kind'] == 'camp'
                     ? switch (vision['value']) {
-                        'wolves' => 'Loups-Garous',
-                        'village' => 'Village',
-                        _ => 'Solitaire',
+                        'wolves' => tr('Loups-Garous'),
+                        'village' => tr('Village'),
+                        _ => tr('Solitaire'),
                       }
                     : configuredRole(vision['value'] as String).name;
-                return 'Vision privée : ${name(vision['target'])} — $value';
+                return trf("Vision privée : {0} — {1}", [name(vision['target']), value]);
               }()),
             ],
             if (canAct && phase == 'seer' && private?['role'] == 'seer') ...[
@@ -1064,7 +1065,7 @@ class _NightPanelState extends State<NightPanel> {
                 onPressed: _target == null
                     ? null
                     : () => send('seer.inspect', target: _target),
-                child: const Text('Confirmer ma vision'),
+                child: const LocalText('Confirmer ma vision'),
               ),
             ],
             if (matching &&
@@ -1073,15 +1074,15 @@ class _NightPanelState extends State<NightPanel> {
                 phase == 'wolves' &&
                 private?['alive'] == true) ...[
               const SizedBox(height: 12),
-              const Text('Espace privé de la meute'),
+              const LocalText('Espace privé de la meute'),
               Text(
-                'Meute : ${(private!['pack'] as List).map(name).join(', ')}',
+                trf("Meute : {0}", [(private!['pack'] as List).map(name).join(', ')]),
               ),
               for (final entry in (private['choices'] as Map).entries)
                 selection(name(entry.key), name(entry.value), confirmed: true),
               for (final id in (private['pack'] as List))
                 if (!(private['choices'] as Map).containsKey(id))
-                  Text('${name(id)} → en attente de confirmation'),
+                  Text(trf("{0} → en attente de confirmation", [name(id)])),
               if (canAct) ...[
                 choose(
                   'Victime proposée',
@@ -1095,9 +1096,9 @@ class _NightPanelState extends State<NightPanel> {
                   onPressed: _target == null
                       ? null
                       : () => send('wolves.choose', target: _target),
-                  child: const Text('Confirmer ce choix'),
+                  child: const LocalText('Confirmer ce choix'),
                 ),
-                const Text(
+                const LocalText(
                   'Tous les loups vivants doivent confirmer la même cible.',
                 ),
                 for (final message in (private['messages'] as List))
@@ -1105,8 +1106,8 @@ class _NightPanelState extends State<NightPanel> {
                 TextField(
                   controller: _message,
                   maxLength: 300,
-                  decoration: const InputDecoration(
-                    labelText: 'Message à la meute',
+                  decoration: InputDecoration(
+                    labelText: tr('Message à la meute'),
                   ),
                 ),
                 TextButton(
@@ -1116,7 +1117,7 @@ class _NightPanelState extends State<NightPanel> {
                       _message.clear();
                     }
                   },
-                  child: const Text('Envoyer à la meute'),
+                  child: const LocalText('Envoyer à la meute'),
                 ),
               ],
             ],
@@ -1124,12 +1125,12 @@ class _NightPanelState extends State<NightPanel> {
               const SizedBox(height: 12),
               Text(
                 private!['life_available'] == true
-                    ? 'Victime des loups : ${name(private['victim'])}'
-                    : 'Potion de vie consommée : la victime reste secrète.',
+                    ? trf("Victime des loups : {0}", [name(private['victim'])])
+                    : tr('Potion de vie consommée : la victime reste secrète.'),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Utiliser la potion de vie'),
+                title: const LocalText('Utiliser la potion de vie'),
                 value: _save,
                 onChanged:
                     private['life_available'] == true &&
@@ -1147,11 +1148,11 @@ class _NightPanelState extends State<NightPanel> {
                   optional: true,
                 )
               else
-                const Text('Potion de mort déjà consommée.'),
+                const LocalText('Potion de mort déjà consommée.'),
               FilledButton(
                 onPressed: () =>
                     send('witch.potions', save: _save, kill: _kill),
-                child: const Text('Confirmer mes potions ou passer'),
+                child: const LocalText('Confirmer mes potions ou passer'),
               ),
             ],
             if (canAct && phase == 'hunter') ...[
@@ -1165,14 +1166,14 @@ class _NightPanelState extends State<NightPanel> {
                 onPressed: _target == null
                     ? null
                     : () => send('hunter.shoot', target: _target),
-                child: const Text('Confirmer mon dernier tir'),
+                child: const LocalText('Confirmer mon dernier tir'),
               ),
             ],
             if (!canAct &&
                 !['day', 'voting', 'vote_result', 'ended'].contains(phase))
               const Padding(
                 padding: EdgeInsets.only(top: 12),
-                child: Text(
+                child: LocalText(
                   'Patiente pendant cet appel. Le MDJ dirige la suite.',
                 ),
               ),

@@ -1,3 +1,5 @@
+import 'welcome_chest.dart';
+import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 import '../social/social_api.dart';
 import '../social/social_service.dart';
@@ -51,7 +53,7 @@ class _WalletScreenState extends State<WalletScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('Ma bourse'),
+      title: const LocalText('Ma bourse'),
       actions: [
         IconButton(
           onPressed: _loading ? null : _load,
@@ -65,7 +67,7 @@ class _WalletScreenState extends State<WalletScreen> {
         padding: const EdgeInsets.all(24),
         children: [
           if (_loading) const LinearProgressIndicator(),
-          if (_error != null) Text(_error!),
+          if (_error != null) LocalText(_error!),
           const SizedBox(height: 22),
           const Center(child: CoinToken(size: 90)),
           const SizedBox(height: 16),
@@ -87,12 +89,14 @@ class _WalletScreenState extends State<WalletScreen> {
           Card(
             child: ListTile(
               leading: const CoinToken(size: 44, metal: MoonMetal.bronze),
-              title: Text('${_data?['bronze_balance'] ?? 0} Lunes bronze'),
-              subtitle: const Text('Gains et utilisation à venir'),
+              title: Text(
+                trf("{0} Lunes bronze", [_data?['bronze_balance'] ?? 0]),
+              ),
+              subtitle: const LocalText('Gains et utilisation à venir'),
             ),
           ),
           const SizedBox(height: 16),
-          const Text(
+          const LocalText(
             'Tes Lunes d’or sont conservées sur ton compte. Échange-les dans la boutique contre des articles pour ta collection.',
             textAlign: TextAlign.center,
           ),
@@ -106,15 +110,33 @@ class _WalletScreenState extends State<WalletScreen> {
               if (mounted) await _load();
             },
             icon: const Icon(Icons.storefront),
-            label: const Text('Voir les offres du jour'),
+            label: const LocalText('Voir les offres du jour'),
           ),
+          if (_data?['welcome_chest'] is Map)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.redeem, color: coinGold),
+                title: Text(welcomeChestName),
+                subtitle: Text(
+                  '$welcomeChestAmount · $welcomeBronze · $welcomeStickers',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  await showWelcomeChest(
+                    context,
+                    _data!['welcome_chest'] as Map,
+                  );
+                  if (mounted) await _load();
+                },
+              ),
+            ),
           if (_data?['creator_gift'] is Map &&
               _data!['creator_gift']['claimed'] != true)
             Card(
               child: ListTile(
                 leading: const Icon(Icons.card_giftcard, color: coinGold),
-                title: const Text('Le Créateur t’offre 100 lunes'),
-                subtitle: const Text(
+                title: const LocalText('Le Créateur t’offre 100 lunes'),
+                subtitle: const LocalText(
                   'Depuis la version 0.3.5 · Une fois par compte',
                 ),
                 onTap: () async {
@@ -133,7 +155,18 @@ class _WalletScreenState extends State<WalletScreen> {
           for (final gift in (_data?['gifts'] as List? ?? []).cast<Map>())
             ListTile(
               leading: const Icon(Icons.redeem, color: coinGold),
-              title: const Text('Cadeau unique du Créateur'),
+              subtitle: gift['gift_id'] == 'welcome'
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('+$welcomeBronze'),
+                        WelcomeStickers(gift['stickers'] as List? ?? const []),
+                      ],
+                    )
+                  : null,
+              title: gift['gift_id'] == 'welcome'
+                  ? Text(welcomeChestName)
+                  : const LocalText('Cadeau unique du Créateur'),
               trailing: Text(
                 '+${gift['amount']}',
                 style: const TextStyle(color: coinGold),
@@ -141,7 +174,7 @@ class _WalletScreenState extends State<WalletScreen> {
             ),
           if ((_data?['purchases'] as List? ?? []).isNotEmpty) ...[
             const SizedBox(height: 16),
-            Text(
+            LocalText(
               'Tes derniers achats',
               style: Theme.of(context).textTheme.titleLarge,
             ),
@@ -156,7 +189,7 @@ class _WalletScreenState extends State<WalletScreen> {
               ),
           ],
           const SizedBox(height: 20),
-          Text(
+          LocalText(
             'Tes derniers gains',
             style: Theme.of(context).textTheme.titleLarge,
           ),
@@ -173,15 +206,19 @@ class _WalletScreenState extends State<WalletScreen> {
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
-                            '${reward['participant_role'] == 'mdj'
-                                ? 'Récompense du MDJ'
-                                : reward['won'] == true
-                                ? 'Victoire'
-                                : 'Défaite'} · ${switch (reward['theme']) {
-                              'horror' => 'Horreur',
-                              'intense' => 'Intense',
-                              _ => 'Classique',
-                            }}\n${reward['nights']} nuit(s)',
+                            trf("{0} · {1}\n{2} nuit(s)", [
+                              reward['participant_role'] == 'mdj'
+                                  ? tr('Récompense du MDJ')
+                                  : reward['won'] == true
+                                  ? tr('Victoire')
+                                  : tr('Défaite'),
+                              switch (reward['theme']) {
+                                'horror' => tr('Horreur'),
+                                'intense' => tr('Intense'),
+                                _ => tr('Classique'),
+                              },
+                              reward['nights'],
+                            ]),
                           ),
                         ),
                         Text(
@@ -196,7 +233,7 @@ class _WalletScreenState extends State<WalletScreen> {
                     if (reward['claimed_at'] == null)
                       TextButton.icon(
                         icon: const Icon(Icons.redeem),
-                        label: const Text('Ouvrir le coffre'),
+                        label: const LocalText('Ouvrir le coffre'),
                         onPressed: () async {
                           await showCoinReward(
                             context,
@@ -212,7 +249,7 @@ class _WalletScreenState extends State<WalletScreen> {
           if (_data != null && (_data!['rewards'] as List).isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 20),
-              child: Text(
+              child: LocalText(
                 'Termine une partie en ligne pour remplir ta bourse.',
               ),
             ),

@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 import 'password_reset_screen.dart';
 import '../social/social_screens.dart';
@@ -101,10 +102,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('Mon profil'),
+      title: const LocalText('Mon profil'),
       actions: [
         IconButton(
-          tooltip: 'Actualiser',
+          tooltip: tr('Actualiser'),
           onPressed: _loading ? null : _load,
           icon: const Icon(Icons.refresh),
         ),
@@ -143,7 +144,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 if (changed == true && mounted) await _load();
               },
               icon: const Icon(Icons.edit_outlined),
-              label: const Text('Changer mon portrait'),
+              label: const LocalText('Changer mon portrait'),
             ),
           ),
           const SizedBox(height: 12),
@@ -155,7 +156,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           if ((_profile!['avatar'] as Map?)?['is_creator'] == true) ...[
             const Center(child: CreatorBadge()),
             const SizedBox(height: 8),
-            const Text(
+            const LocalText(
               'Fondateur de Mordeviel · by Logan R.D',
               textAlign: TextAlign.center,
               style: TextStyle(color: Color(0xFFD6AE70)),
@@ -164,7 +165,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const Center(
               child: Chip(
                 avatar: Icon(Icons.verified, size: 18),
-                label: Text('Administrateur certifié'),
+                label: LocalText('Administrateur certifié'),
               ),
             ),
           const SizedBox(height: 20),
@@ -183,7 +184,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           if (_profile!['id'] is int) const ProfileSocialCard(),
           ListTile(
             leading: const Icon(Icons.collections_bookmark_outlined),
-            title: const Text('Ma collection de cartes'),
+            title: const LocalText('Ma collection de cartes'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.push(
               context,
@@ -196,26 +197,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  LocalText(
                     'État du compte',
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   const SizedBox(height: 8),
                   Text(
                     _profile!['account_state'] == 'chat_restricted'
-                        ? 'Chat temporairement restreint'
-                        : 'Compte actif',
+                        ? tr('Chat temporairement restreint')
+                        : tr('Compte actif'),
                   ),
                   if (_profile!['restriction_ends_at'] is num)
                     Text(
-                      'Fin de restriction : ${_date(_profile!['restriction_ends_at'] as num)}',
+                      trf("Fin de restriction : {0}", [_date(_profile!['restriction_ends_at'] as num)]),
                     ),
                   if ((_profile!['warning_streak'] as num? ?? 0) > 0)
                     Text(
-                      'Avertissements consécutifs : ${_profile!['warning_streak']}/3',
+                      trf("Avertissements consécutifs : {0}/3", [_profile!['warning_streak']]),
                     ),
                   if (_profile!['account_state'] == 'chat_restricted')
-                    const Text(
+                    const LocalText(
                       'Tu peux lire les échanges et contacter le support privé.',
                     ),
                 ],
@@ -223,27 +224,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ),
           const SizedBox(height: 20),
-          Text('Adresse email', style: Theme.of(context).textTheme.titleLarge),
+          LocalText('Adresse email', style: Theme.of(context).textTheme.titleLarge),
           Text(_profile!['email'] as String? ?? ''),
-          const Text('Adresse vérifiée par email'),
+          const LocalText('Adresse vérifiée par email'),
           const SizedBox(height: 16),
-          const Text(
+          const LocalText(
             'Tout changement de mot de passe demande un nouveau code reçu par email.',
           ),
           FilledButton.icon(
             onPressed: _changePassword,
             icon: const Icon(Icons.lock_reset),
-            label: const Text('Changer mon mot de passe par email'),
+            label: const LocalText('Changer mon mot de passe par email'),
           ),
           const SizedBox(height: 28),
-          Text(
+          LocalText(
             'Historique de mes achats',
             style: Theme.of(context).textTheme.titleLarge,
           ),
           if (_purchases.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 16),
-              child: Text(
+              child: LocalText(
                 'Aucun achat pour le moment. Découvre les offres en Lunes d’or dans la boutique.',
               ),
             ),
@@ -253,16 +254,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 title: Text(purchase['title'] as String),
                 subtitle: Text(
                   '${_date(purchase['purchased_at'] as num)}\n${purchase['status'] == 'refunded'
-                      ? 'Remboursé'
+                      ? tr('Remboursé')
                       : purchase['status'] == 'paid'
-                      ? 'Confirmé'
+                      ? tr('Confirmé')
                       : purchase['status'] == 'free'
-                      ? 'Ajout gratuit à la collection'
-                      : 'En attente'}',
+                      ? tr('Ajout gratuit à la collection')
+                      : tr('En attente')}',
                 ),
                 trailing: Text(
                   purchase['currency'] == 'gold_moons'
-                      ? '${purchase['amount_minor']} Lunes d’or'
+                      ? trf("{0} Lunes d’or", [purchase['amount_minor']])
                       : '${((purchase['amount_minor'] as num) / (purchase['currency'] == 'XOF' ? 1 : 100)).toStringAsFixed(purchase['currency'] == 'XOF' ? 0 : 2)} ${purchase['currency']}',
                 ),
               ),
@@ -272,7 +273,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           TextButton.icon(
             onPressed: _deleteAccount,
             icon: const Icon(Icons.person_remove_outlined),
-            label: const Text('Supprimer mon compte et mes données'),
+            label: const LocalText('Supprimer mon compte et mes données'),
           ),
         ],
       ],
@@ -329,7 +330,7 @@ class _AccountDeletionScreenState extends State<_AccountDeletionScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Ton compte et ses données ont été supprimés.'),
+              content: LocalText('Ton compte et ses données ont été supprimés.'),
             ),
           );
           Navigator.pop(context, true);
@@ -354,21 +355,21 @@ class _AccountDeletionScreenState extends State<_AccountDeletionScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Supprimer mon compte')),
+    appBar: AppBar(title: const LocalText('Supprimer mon compte')),
     body: ListView(
       padding: const EdgeInsets.all(24),
       children: [
         const Icon(Icons.person_remove_outlined, size: 64),
         const SizedBox(height: 20),
-        const Text(
+        const LocalText(
           'Cette action est définitive : ton compte, tes messages de communauté, tes demandes de support et ton historique d’achats seront effacés de la base active. Toutes tes sessions seront fermées.',
         ),
         const SizedBox(height: 12),
-        const Text(
+        const LocalText(
           'Les parties en cours ont une session distincte : quitte-les séparément. Les copies des autres joueurs, journaux techniques et sauvegardes éventuelles ne sont pas supprimés par ce formulaire.',
         ),
         const SizedBox(height: 16),
-        Text('Adresse du compte : ${widget.email}'),
+        Text(trf("Adresse du compte : {0}", [widget.email])),
         if (_challenge != null) ...[
           const SizedBox(height: 20),
           TextField(
@@ -376,14 +377,14 @@ class _AccountDeletionScreenState extends State<_AccountDeletionScreen> {
             keyboardType: TextInputType.number,
             maxLength: 6,
             autofillHints: const [AutofillHints.oneTimeCode],
-            decoration: const InputDecoration(labelText: 'Code reçu par email'),
+            decoration: InputDecoration(labelText: tr('Code reçu par email')),
           ),
           CheckboxListTile(
             value: _confirmed,
             onChanged: _busy
                 ? null
                 : (value) => setState(() => _confirmed = value ?? false),
-            title: const Text(
+            title: const LocalText(
               'Je confirme la suppression définitive de mon compte et de ses données.',
             ),
           ),
@@ -391,16 +392,16 @@ class _AccountDeletionScreenState extends State<_AccountDeletionScreen> {
         if (_message != null)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Text(_message!),
+            child: LocalText(_message!),
           ),
         FilledButton(
           onPressed: _busy ? null : _submit,
           child: Text(
             _busy
-                ? 'Veuillez patienter…'
+                ? tr('Veuillez patienter…')
                 : _challenge == null
-                ? 'Recevoir un code de suppression'
-                : 'Supprimer définitivement mon compte',
+                ? tr('Recevoir un code de suppression')
+                : tr('Supprimer définitivement mon compte'),
           ),
         ),
         if (_challenge != null)
@@ -413,7 +414,7 @@ class _AccountDeletionScreenState extends State<_AccountDeletionScreen> {
                     _confirmed = false;
                     _message = null;
                   }),
-            child: const Text('Demander un nouveau code'),
+            child: const LocalText('Demander un nouveau code'),
           ),
       ],
     ),

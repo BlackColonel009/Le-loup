@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 
 /// A room alias is never saved to the community account or reused automatically.
@@ -30,7 +31,7 @@ Future<RoomIdentity?> chooseRoomIdentity(
       }
 
       return AlertDialog(
-        title: const Text('Qui seras-tu dans ce village ?'),
+        title: const LocalText('Qui seras-tu dans ce village ?'),
         content: SingleChildScrollView(
           child: Form(
             key: form,
@@ -38,7 +39,7 @@ Future<RoomIdentity?> chooseRoomIdentity(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                const LocalText(
                   'Choisis un pseudo pour ce salon. Ton pseudo de compte reste inchangé ; tu pourras choisir un autre nom à ta prochaine entrée.',
                 ),
                 const SizedBox(height: 18),
@@ -49,8 +50,8 @@ Future<RoomIdentity?> chooseRoomIdentity(
                   maxLength: 24,
                   textCapitalization: TextCapitalization.words,
                   textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(
-                    labelText: 'Pseudo de partie',
+                  decoration: InputDecoration(
+                    labelText: tr('Pseudo de partie'),
                     border: OutlineInputBorder(),
                   ),
                   validator: (value) =>
@@ -66,19 +67,19 @@ Future<RoomIdentity?> chooseRoomIdentity(
                   DropdownButtonFormField<String>(
                     key: const ValueKey('room-appearance'),
                     isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Votre carte de village',
+                    decoration: InputDecoration(
+                      labelText: tr('Votre carte de village'),
                       border: OutlineInputBorder(),
                     ),
-                    hint: const Text('Villageois ou Villageoise ?'),
+                    hint: const LocalText('Villageois ou Villageoise ?'),
                     items: const [
                       DropdownMenuItem(
                         value: 'male',
-                        child: Text('Masculin · Villageois'),
+                        child: LocalText('Masculin · Villageois'),
                       ),
                       DropdownMenuItem(
                         value: 'female',
-                        child: Text('Féminin · Villageoise'),
+                        child: LocalText('Féminin · Villageoise'),
                       ),
                     ],
                     validator: (value) => value == null
@@ -87,7 +88,7 @@ Future<RoomIdentity?> chooseRoomIdentity(
                     onChanged: (value) => appearance = value,
                   ),
                   const SizedBox(height: 8),
-                  const Text(
+                  const LocalText(
                     'Ce choix détermine votre carte de Simple Villageois, sans changer ses pouvoirs.',
                     style: TextStyle(fontSize: 12),
                   ),
@@ -99,11 +100,11 @@ Future<RoomIdentity?> chooseRoomIdentity(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialog),
-            child: const Text('Annuler'),
+            child: const LocalText('Annuler'),
           ),
           FilledButton(
             onPressed: submit,
-            child: const Text('Entrer dans le village'),
+            child: const LocalText('Entrer dans le village'),
           ),
         ],
       );

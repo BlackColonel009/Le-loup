@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 import 'admin_dashboard.dart' show AdminRequest;
 
@@ -86,7 +87,7 @@ class _CommunityMailSettingsState extends State<CommunityMailSettings> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('Planning enregistré.')));
+        ).showSnackBar(const SnackBar(content: LocalText('Planning enregistré.')));
       }
     } catch (_) {
       if (mounted) setState(() => _error = 'Enregistrement impossible.');
@@ -97,7 +98,7 @@ class _CommunityMailSettingsState extends State<CommunityMailSettings> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Rappels de la communauté')),
+    appBar: AppBar(title: const LocalText('Rappels de la communauté')),
     body: _busy
         ? const Center(child: CircularProgressIndicator())
         : ListView(
@@ -109,50 +110,50 @@ class _CommunityMailSettingsState extends State<CommunityMailSettings> {
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               if (_data == null)
-                FilledButton(onPressed: _load, child: const Text('Réessayer')),
+                FilledButton(onPressed: _load, child: const LocalText('Réessayer')),
               if (_data != null) ...[
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Envois automatiques'),
+                  title: const LocalText('Envois automatiques'),
                   value: _enabled,
                   onChanged: (v) => setState(() => _enabled = v),
                 ),
                 TextField(
                   controller: _days,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Fréquence en jours',
-                    helperText: '7 = chaque semaine · de 1 à 90 jours',
+                  decoration: InputDecoration(
+                    labelText: tr('Fréquence en jours'),
+                    helperText: tr('7 = chaque semaine · de 1 à 90 jours'),
                   ),
                 ),
                 TextField(
                   controller: _subject,
                   maxLength: 150,
-                  decoration: const InputDecoration(labelText: 'Objet du mail'),
+                  decoration: InputDecoration(labelText: tr('Objet du mail')),
                 ),
                 TextField(
                   controller: _phrases,
                   minLines: 6,
                   maxLines: 14,
-                  decoration: const InputDecoration(
-                    labelText: 'Messages · une phrase par ligne',
+                  decoration: InputDecoration(
+                    labelText: tr('Messages · une phrase par ligne'),
                   ),
                 ),
                 const SizedBox(height: 16),
-                const Text(
+                const LocalText(
                   'Un message différent à chaque campagne. Seuls les comptes vérifiés, non bannis et non désinscrits reçoivent ces rappels. Changer la fréquence reprogramme le prochain envoi après ce nouveau délai.',
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Prochain envoi : ${DateTime.fromMillisecondsSinceEpoch(((_data!['next_due'] as num) * 1000).round()).toLocal()}',
+                  trf("Prochain envoi : {0}", [DateTime.fromMillisecondsSinceEpoch(((_data!['next_due'] as num) * 1000).round()).toLocal()]),
                 ),
                 Text(
-                  'Envoyés : ${(_data!['deliveries'] as Map)['sent'] ?? 0} · Échecs : ${(_data!['deliveries'] as Map)['failed'] ?? 0}',
+                  trf("Envoyés : {0} · Échecs : {1}", [(_data!['deliveries'] as Map)['sent'] ?? 0, (_data!['deliveries'] as Map)['failed'] ?? 0]),
                 ),
                 const SizedBox(height: 16),
                 FilledButton(
                   onPressed: _save,
-                  child: const Text('Enregistrer les rappels'),
+                  child: const LocalText('Enregistrer les rappels'),
                 ),
               ],
             ],

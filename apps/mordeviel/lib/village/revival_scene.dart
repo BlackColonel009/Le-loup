@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../cards/card_gallery.dart';
@@ -94,18 +95,18 @@ class _RevivalState extends State<_Revival>
   @override
   Widget build(BuildContext context) => _concealed
       ? AlertDialog(
-          title: const Text('Carte masquée'),
+          title: const LocalText('Carte masquée'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Choisir mon destin'),
+              child: const LocalText('Choisir mon destin'),
             ),
             FilledButton(
               onPressed: () {
                 setState(() => _concealed = false);
                 _reveal();
               },
-              child: const Text('Afficher la carte'),
+              child: const LocalText('Afficher la carte'),
             ),
           ],
         )
@@ -116,7 +117,7 @@ class _RevivalState extends State<_Revival>
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
+                  LocalText(
                     'Une seconde chance',
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
@@ -240,7 +241,7 @@ class _RevivalState extends State<_Revival>
                       if (mounted && !_concealed) widget.onReveal();
                     },
                     icon: const Icon(Icons.record_voice_over),
-                    label: const Text(
+                    label: const LocalText(
                       'Écouter la Sorcière · Télécharger la voix si nécessaire',
                     ),
                   ),
@@ -248,7 +249,7 @@ class _RevivalState extends State<_Revival>
                     Padding(
                       padding: const EdgeInsets.only(top: 12),
                       child: Text(
-                        'La Sorcière qui t’a sauvé : ${widget.rescuer}',
+                        trf("La Sorcière qui t’a sauvé : {0}", [widget.rescuer]),
                         textAlign: TextAlign.center,
                       ),
                     ),
@@ -257,7 +258,7 @@ class _RevivalState extends State<_Revival>
                     onPressed: () {
                       Navigator.pop(context);
                     },
-                    child: const Text('Choisir mon destin'),
+                    child: const LocalText('Choisir mon destin'),
                   ),
                 ],
               ),

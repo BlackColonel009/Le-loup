@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 import 'package:local_host/local_host.dart' show stickerFromMessage;
 
@@ -38,8 +39,8 @@ class MessageReply extends StatelessWidget {
               children: [
                 Text(
                   unavailable
-                      ? 'Message indisponible'
-                      : '${onCancel != null ? 'Réponse à ' : ''}${reply['sender'] ?? 'Joueur'}',
+                      ? tr('Message indisponible')
+                      : '${onCancel != null ? tr('Réponse à ') : ''}${reply['sender'] ?? 'Joueur'}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -63,7 +64,7 @@ class MessageReply extends StatelessWidget {
           ),
           if (onCancel != null)
             IconButton(
-              tooltip: 'Annuler la réponse',
+              tooltip: tr('Annuler la réponse'),
               onPressed: onCancel,
               icon: const Icon(Icons.close, size: 18),
             )

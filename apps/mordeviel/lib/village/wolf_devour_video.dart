@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -113,7 +114,7 @@ class _WolfDevourVideoState extends State<WolfDevourVideo>
   void _fail(Object error, StackTrace stackTrace) {
     if (_failed) return;
     _failed = true;
-    debugPrint('Vidéo de dévoration indisponible : $error\n$stackTrace');
+    debugPrint(trf("Vidéo de dévoration indisponible : {0}\n{1}", [error, stackTrace]));
     if (mounted) widget.onPlaybackFailed();
   }
 

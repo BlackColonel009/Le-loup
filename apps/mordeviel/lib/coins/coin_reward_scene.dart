@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -26,7 +27,7 @@ Future<void> showCoinReward(
 ) => showGeneralDialog<void>(
   context: context,
   barrierDismissible: false,
-  barrierLabel: 'Coffre de Lunes d’or',
+  barrierLabel: tr('Coffre de Lunes d’or'),
   pageBuilder: (_, _, _) => CoinRewardScene(receipt: receipt),
 );
 
@@ -315,7 +316,7 @@ class _CoinRewardSceneState extends State<CoinRewardScene>
                 child: TextButton.icon(
                   onPressed: _done ? null : _finish,
                   icon: const Icon(Icons.skip_next, color: coinGold),
-                  label: const Text(
+                  label: const LocalText(
                     'Passer',
                     style: TextStyle(color: coinGold),
                   ),
@@ -332,8 +333,8 @@ class _CoinRewardSceneState extends State<CoinRewardScene>
                       const SizedBox(height: 26),
                       Text(
                         widget.receipt['participant_role'] == 'mdj'
-                            ? 'Récompense du MDJ'
-                            : 'Vous avez gagné',
+                            ? tr('Récompense du MDJ')
+                            : tr('Vous avez gagné'),
                         style: Theme.of(context).textTheme.headlineSmall,
                         textAlign: TextAlign.center,
                       ),
@@ -360,7 +361,7 @@ class _CoinRewardSceneState extends State<CoinRewardScene>
                           ),
                         ),
                       ),
-                      if (_loading) const Text('Ton trésor se prépare…'),
+                      if (_loading) const LocalText('Ton trésor se prépare…'),
                     ],
                     if (_opened && !_done && !_fallback)
                       SizedBox(height: MediaQuery.sizeOf(context).height * .43),
@@ -404,29 +405,29 @@ class _CoinRewardSceneState extends State<CoinRewardScene>
                     ),
                     if (_error != null) ...[
                       const SizedBox(height: 16),
-                      Text(_error!, textAlign: TextAlign.center),
+                      LocalText(_error!, textAlign: TextAlign.center),
                       TextButton(
                         onPressed: _open,
-                        child: const Text('Réessayer'),
+                        child: const LocalText('Réessayer'),
                       ),
                     ],
                     if (_done) ...[
                       const SizedBox(height: 12),
-                      const Text(
+                      const LocalText(
                         'Ajoutées à ta bourse. Retrouve les offres du jour dans la boutique !',
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 24),
                       if (widget.receipt['participant_role'] == 'mdj') ...[
                         Text(
-                          '${widget.receipt['nights']} nuit(s) guidée(s) · indépendant du camp gagnant',
+                          trf("{0} nuit(s) guidée(s) · indépendant du camp gagnant", [widget.receipt['nights']]),
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 12),
                       ],
                       FilledButton(
                         onPressed: () => Navigator.pop(context),
-                        child: const Text('Continuer'),
+                        child: const LocalText('Continuer'),
                       ),
                     ],
                   ],

@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -276,7 +277,7 @@ class _OpeningScreenState extends State<OpeningScreen>
                   ),
                 ),
                 onPressed: _skipOpening,
-                child: const Text('Passer'),
+                child: const LocalText('Passer'),
               ),
             ),
           ),
@@ -344,7 +345,7 @@ class _StaticLogo extends StatelessWidget {
             child: Image.asset(
               'assets/branding/logo.png',
               fit: BoxFit.contain,
-              semanticLabel: 'Logo de Mordeviel Legendary',
+              semanticLabel: tr('Logo de Mordeviel Legendary'),
             ),
           ),
         ),

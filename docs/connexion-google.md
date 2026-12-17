@@ -38,4 +38,6 @@ Relever la ligne « certificate SHA-1 digest » pour le client Android.
 
 ## Validation
 
+Le 16 décembre 2026, la route publique `/community/google/config` a renvoyé HTTP 200 avec le bon identifiant Web sur Contabo. Ce contrôle confirme la configuration chargée. Il reste à tester un vrai jeton Google avec la version Android 0.4.5+5.
+
 Trois tests API réussis avec identité Google simulée, dont l’inscription et la reconnexion par les deux méthodes. Vérification réelle du jeton, sélecteur Android, annulation, association initiale, reconnexion et conservation du profil à contrôler sur téléphone après configuration.

@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:local_host/local_host.dart' show chatStickerById;
@@ -206,9 +207,9 @@ class _StoreScreenState extends State<StoreScreen> with WidgetsBindingObserver {
             ),
             const SizedBox(height: 6),
             Text(switch (p['kind']) {
-              'card' => 'Carte Intense · définitive',
-              'border' => 'Bordure de profil',
-              _ => 'Sticker à collectionner',
+              'card' => tr('Carte Intense · définitive'),
+              'border' => tr('Bordure de profil'),
+              _ => tr('Sticker à collectionner'),
             }, style: const TextStyle(fontSize: 12, color: Colors.white70)),
             const SizedBox(height: 10),
             Row(
@@ -246,12 +247,12 @@ class _StoreScreenState extends State<StoreScreen> with WidgetsBindingObserver {
                   : () => _buy(p),
               child: Text(
                 owned
-                    ? 'Acquis'
+                    ? tr('Acquis')
                     : !_signed
-                    ? 'Se connecter'
+                    ? tr('Se connecter')
                     : missing > 0
-                    ? 'Il manque $missing'
-                    : 'Acheter',
+                    ? trf("Il manque {0}", [missing])
+                    : tr('Acheter'),
                 textAlign: TextAlign.center,
                 maxLines: 2,
               ),
@@ -265,11 +266,11 @@ class _StoreScreenState extends State<StoreScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('Boutique des Lunes'),
+      title: const LocalText('Boutique des Lunes'),
       actions: [
         IconButton(
           onPressed: _loading || _buying ? null : _load,
-          tooltip: 'Actualiser les offres',
+          tooltip: tr('Actualiser les offres'),
           icon: const Icon(Icons.refresh),
         ),
       ],
@@ -298,7 +299,7 @@ class _StoreScreenState extends State<StoreScreen> with WidgetsBindingObserver {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        const LocalText(
                           'Le comptoir du village',
                           style: TextStyle(
                             fontFamily: 'Cormorant',
@@ -316,8 +317,8 @@ class _StoreScreenState extends State<StoreScreen> with WidgetsBindingObserver {
                             Expanded(
                               child: Text(
                                 _signed
-                                    ? '$_balance Lunes d’or'
-                                    : 'Connecte-toi pour retrouver ta bourse',
+                                    ? trf("{0} Lunes d’or", [_balance])
+                                    : tr('Connecte-toi pour retrouver ta bourse'),
                                 style: const TextStyle(
                                   fontSize: 19,
                                   color: coinGold,
@@ -329,11 +330,11 @@ class _StoreScreenState extends State<StoreScreen> with WidgetsBindingObserver {
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          'Prochaines offres dans $_countdown',
+                          trf("Prochaines offres dans {0}", [_countdown]),
                           key: const ValueKey('shop-countdown'),
                         ),
                         const SizedBox(height: 6),
-                        const Text(
+                        const LocalText(
                           '3 stickers · 3 cartes Intenses · 3 bordures\nRenouvellement à minuit UTC.',
                           style: TextStyle(color: Colors.white70, fontSize: 12),
                         ),
@@ -356,7 +357,7 @@ class _StoreScreenState extends State<StoreScreen> with WidgetsBindingObserver {
                           if (mounted) await _load();
                         },
                         icon: const Icon(Icons.collections_bookmark_outlined),
-                        label: const Text('Ma collection'),
+                        label: const LocalText('Ma collection'),
                       ),
                       OutlinedButton.icon(
                         onPressed: () async {
@@ -370,7 +371,7 @@ class _StoreScreenState extends State<StoreScreen> with WidgetsBindingObserver {
                           if (mounted) await _load();
                         },
                         icon: const Icon(Icons.auto_awesome),
-                        label: const Text('Collectionneur'),
+                        label: const LocalText('Collectionneur'),
                       ),
                       TextButton.icon(
                         onPressed: () => Navigator.push<void>(
@@ -380,7 +381,7 @@ class _StoreScreenState extends State<StoreScreen> with WidgetsBindingObserver {
                           ),
                         ),
                         icon: const Icon(Icons.download_outlined),
-                        label: const Text('Télécharger les visuels'),
+                        label: const LocalText('Télécharger les visuels'),
                       ),
                     ],
                   ),
@@ -411,7 +412,7 @@ class _StoreScreenState extends State<StoreScreen> with WidgetsBindingObserver {
                       style: const TextStyle(color: Colors.orangeAccent),
                     ),
                   if (!_loading && _data != null && _products.isEmpty)
-                    const Text(
+                    const LocalText(
                       'Les étagères sont vides aujourd’hui. Reviens demain !',
                     ),
                 ],

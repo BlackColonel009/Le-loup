@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 import '../coins/coin_widgets.dart';
 import '../social/social_api.dart';
@@ -15,7 +16,7 @@ Future<bool> buyWithCoins(
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Il te manque ${price - balance} Lunes d’or. Joue des parties pour en gagner !',
+          trf("Il te manque {0} Lunes d’or. Joue des parties pour en gagner !", [price - balance]),
         ),
       ),
     );
@@ -24,7 +25,7 @@ Future<bool> buyWithCoins(
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('Ajouter à ma collection'),
+      title: const LocalText('Ajouter à ma collection'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -33,7 +34,7 @@ Future<bool> buyWithCoins(
           Text('${product['title']}', textAlign: TextAlign.center),
           const SizedBox(height: 12),
           Text(
-            '$price Lunes d’or',
+            trf("{0} Lunes d’or", [price]),
             style: const TextStyle(
               color: coinGold,
               fontWeight: FontWeight.bold,
@@ -42,24 +43,24 @@ Future<bool> buyWithCoins(
           ),
           const SizedBox(height: 12),
           Text(
-            'Acquisition définitive.\nIl te restera ${balance - price} Lunes d’or.',
+            trf("Acquisition définitive.\nIl te restera {0} Lunes d’or.", [balance - price]),
             textAlign: TextAlign.center,
           ),
           if ((product['bonus'] as List? ?? []).isNotEmpty)
             const Padding(
               padding: EdgeInsets.only(top: 12),
-              child: Text('Les bonus de cette offre sont inclus.'),
+              child: LocalText('Les bonus de cette offre sont inclus.'),
             ),
         ],
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: const Text('Annuler'),
+          child: const LocalText('Annuler'),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, true),
-          child: const Text('Confirmer l’achat'),
+          child: const LocalText('Confirmer l’achat'),
         ),
       ],
     ),
@@ -85,8 +86,8 @@ Future<bool> buyWithCoins(
         SnackBar(
           content: Text(
             result['already_owned'] == true
-                ? 'Tu possèdes déjà cet article. Aucune lune débitée.'
-                : 'Ajouté à ta collection !',
+                ? tr('Tu possèdes déjà cet article. Aucune lune débitée.')
+                : tr('Ajouté à ta collection !'),
           ),
         ),
       );
@@ -99,7 +100,7 @@ Future<bool> buyWithCoins(
           content: Text(
             error is SocialError
                 ? error.message
-                : 'Achat interrompu. Actualise la boutique avant de réessayer.',
+                : tr('Achat interrompu. Actualise la boutique avant de réessayer.'),
           ),
         ),
       );

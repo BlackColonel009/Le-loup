@@ -1,3 +1,4 @@
+import 'package:mordeviel/community/village_bubble.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:local_host/local_host.dart';
@@ -140,7 +141,9 @@ void main() {
               builder: (context, set) {
                 update = set;
                 return CommunityConversation(
-                  messages: [message],
+                  messages: communityFeed({'messages':[message], 'village_news':[
+                    {'kind':'seats','host':'Jonas','seats':3,'created':(message['created'] as num)+1,'room_id':'room1'}
+                  ]}),
                   controller: text,
                   onSend: () {},
                   onSticker: () {},
@@ -155,6 +158,8 @@ void main() {
           ),
         ),
       );
+      expect(find.textContaining('@Jonas'),findsOneWidget);
+      expect(find.text('Rejoindre'),findsOneWidget);
       await tester.longPress(find.text('Bonsoir au village'));
       await tester.pump();
       expect(find.text('Réponse à Luna'), findsOneWidget);

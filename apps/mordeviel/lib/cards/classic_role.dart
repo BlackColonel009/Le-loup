@@ -1,25 +1,30 @@
+import '../content/game_language.dart';
 import 'package:local_host/card_variants.dart' show cardVariant;
 part 'classic_role_catalog.g.dart';
 
 class ClassicRole {
   const ClassicRole(
     this.id,
-    this.name,
+    this._name,
     this.camp,
-    this.phase,
-    this.summary,
-    this.details, {
+    this._phase,
+    this._summary,
+    this._details, {
     this.implemented = true,
     this.assetExtension = 'jpg',
     this.feminine = false,
   });
 
   final String id;
-  final String name;
+  final String _name;
+  String get name => tr(_name);
   final String camp;
-  final String phase;
-  final String summary;
-  final String details;
+  final String _phase;
+  String get phase => tr(_phase);
+  final String _summary;
+  String get summary => tr(_summary);
+  final String _details;
+  String get details => tr(_details);
   final bool implemented;
   final String assetExtension;
   final bool feminine;
@@ -105,11 +110,11 @@ ClassicRole configuredRole(
   if (variant != null) {
     return ClassicRole(
       role.id,
-      id == 'sulfuron' ? variant['name']! : '${role.name} · ${variant['name']}',
+      id == 'sulfuron' ? variant['name']! : '${role.name} · ${tr(variant['name']!)}',
       role.camp,
       role.phase,
       variant['summary']!,
-      '${variant['rules']}\n\nRepères classiques (les exceptions de cette édition priment) : ${role.details}${id == 'seer' && seerCampOnly ? '\nRéglage : les visions révèlent uniquement le camp.' : ''}',
+      trf("{0}\n\nRepères classiques (les exceptions de cette édition priment) : {1}{2}", [tr(variant['rules']!), role.details, id == 'seer' && seerCampOnly ? tr('\nRéglage : les visions révèlent uniquement le camp.') : '']),
       assetExtension: role.assetExtension,
       feminine: feminine,
     );

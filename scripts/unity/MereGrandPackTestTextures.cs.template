@@ -8,6 +8,21 @@ using UnityEngine;
 // Copié uniquement dans un projet Android de test indépendant sur D:.
 public static class MereGrandPackTestTextures
 {
+    internal static System.Collections.Generic.HashSet<string> CartoonDependencies()
+    {
+        const string root="Assets/JMO Assets/Cartoon FX Remaster";
+        var paths=AssetDatabase.FindAssets("t:Prefab",new[]{root}).Select(AssetDatabase.GUIDToAssetPath).ToList();
+        foreach(var name in new[]{"HeavyJumpExplosion","HeavyJumpDooom","WolfStrikeSmash","WolfStrikeHeavySmash","WolfStrikeScratch","WolfStrikeHeavyScratch"})
+            paths.Add("Assets/Resources/Wolf2026/"+name+".prefab");
+        paths.Add(root+"/CFXR Prefabs/Fire/Variants/CFXR Flame (unstable).prefab");
+        foreach(var path in paths.Where(p=>p.StartsWith("Assets/Resources/Wolf2026/") || p.EndsWith("CFXR Flame (unstable).prefab")))
+        {
+            var effect=AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if(!effect || effect.GetComponentsInChildren<ParticleSystem>(true).Length==0)
+                throw new InvalidOperationException("Cartoon FX absent ou sans particules : "+path);
+        }
+        return new System.Collections.Generic.HashSet<string>(AssetDatabase.GetDependencies(paths.ToArray(),true),StringComparer.OrdinalIgnoreCase);
+    }
     public static void Build()
     {
         try
@@ -22,8 +37,9 @@ public static class MereGrandPackTestTextures
             if (!root.StartsWith(allowed, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("La sortie doit être sous TestsTextures sur D:.");
 
+            var cartoon = CartoonDependencies();
             string[] paths = AssetDatabase.GetAllAssetPaths()
-                .Where(p => IsGameplayTexture(p) && !AssetDatabase.IsValidFolder(p))
+                .Where(p => !cartoon.Contains(p) && IsGameplayTexture(p) && !AssetDatabase.IsValidFolder(p))
                 .ToArray();
             int updated = 0;
             foreach (string path in paths)

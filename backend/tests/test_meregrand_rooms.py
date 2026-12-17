@@ -32,6 +32,95 @@ def command(c, code, seat, cmd, value=0, data=None):
     return c.post(f'/api/meregrand/rooms/{code}/command', headers=headers(seat), json={'command': cmd, 'value': value, 'data': data or []}).json()
 
 
+@pytest.mark.parametrize('kind', range(4))
+def test_oppo_trap_across_clients(client, kind):
+    code, rubine, wolf = enter(client)
+    rival = client.post(f'/api/meregrand/rooms/{code}/join', json={'nickname': 'Alpha'}).json()
+    room = rooms._rooms[code]
+    room.update(phase=4, day_ends=rooms.time.time()+60)
+    for player in (rubine, wolf, rival):
+        room['seats'][player['token']].update(role=1 if player is rubine else 2, position=[0., 0., 0.])
+    at = [0., 0., .85]
+    assert command(client, code, wolf, 29, kind, at)['Error']
+    assert not command(client, code, rubine, 29, kind, at)['Error']
+    assert command(client, code, rubine, 29, kind, at)['Error']
+    trap, = command(client, code, wolf, 0)['Traps']
+    assert trap['Kind'] == kind and not trap['Victim']
+    assert command(client, code, wolf, 30, trap['Id'], at)['Error']
+    room.update(phase=5, night_ends=rooms.time.time()+60)
+    assert command(client, code, rubine, 30, trap['Id'], at)['Error']
+    assert command(client, code, wolf, 30, trap['Id'], [0, 5, .85])['Error']
+    assert command(client, code, wolf, 30, trap['Id'], [10, 0, .85])['Error']
+    assert not command(client, code, wolf, 30, trap['Id'], at)['Error']
+    assert command(client, code, rival, 30, trap['Id'], at)['Error']
+    assert command(client, code, wolf, 30, trap['Id'], at)['Error']
+    assert command(client, code, rubine, 0)['Traps'][0]['Victim'] == 'Rubine'
+    room['night_ends'] = rooms.time.time()-1
+    assert not command(client, code, rubine, 0)['Traps']
+
+
+def test_oppo_remote_hits(client, monkeypatch):
+    code, wolf, rubine = enter(client)
+    room = rooms._rooms[code]
+    w, r = room['seats'][wolf['token']], room['seats'][rubine['token']]
+    w.update(role=2, position=[0., 0., 0.])
+    r.update(role=1, position=[0., 0., 1.])
+    now = [rooms.time.time()]
+    monkeypatch.setattr(rooms.time, 'time', lambda: now[0])
+    room.update(phase=5, night_ends=now[0]+60)
+
+    def hit(kind):
+        response = client.post(f'/api/meregrand/rooms/{code}/command', headers=headers(wolf),
+                               json={'command': 28, 'value': kind, 'text': r['Name']})
+        assert response.status_code == 200
+        return next(a for a in command(client, code, rubine, 0)['Actors'] if a['Name'] == r['Name'])['HitTotal']
+
+    assert hit(1) == hit(1) == 2
+    now[0] += 2
+    w['yaw'] = 180
+    assert hit(2) == 2
+    now[0] += 2
+    w['yaw'] = 0
+    assert hit(2) == 4
+    now[0] += 2
+    assert hit(3) == 4
+    room.update(malefic_name=w['Name'], malefic_night=room['night_ends'])
+    assert hit(3) == 8
+    now[0] += 2
+    assert hit(3) == 8
+    r['hidden'] = True
+    assert hit(1) == 8
+
+
+def test_oppo_reservations(client):
+    code, first, second = enter(client)
+    room = rooms._rooms[code]
+    room.update(phase=4, day_ends=rooms.time.time()+60)
+    for p in room['seats'].values():
+        p.update(role=1, position=[0., 0., 0.])
+    def hide(player, key):
+        return command(client, code, player, 11, data=[0, 0, 0, 0, 0, 0, int(bool(key)), key])
+    assert not hide(first, 42)['Error']
+    assert next(a for a in hide(second, 42)['Actors'] if a['Name']=='Rubine')['DeniedHide'] == 42
+    hide(first, 0)
+    assert next(a for a in hide(second, 42)['Actors'] if a['Name']=='Rubine')['Hidden']
+    point = rooms._arrival(room, room['seats'][second['token']], [0., 0., 0.])
+    assert rooms.math.dist(point, [0., 0., 0.]) >= .85
+    room.update(phase=2, starts=[0., 0., 0.] * 3)
+    for seat in room['seats'].values():
+        seat.update(HasStart=True, start=0)
+    rooms._try_load(room)
+    assert rooms.math.dist(*(p['position'] for p in room['seats'].values())) >= .85
+
+
+def test_oppo_portrait():
+    from io import BytesIO
+    from PIL import Image
+    raw = BytesIO()
+    Image.new('RGB', (8, 8)).save(raw, 'WEBP')
+    assert rooms._unity_portrait(raw).body.startswith(b'\x89PNG')
+
+
 def test_malefic_grab_duel_is_timed_server_side_and_counts_each_player(client, monkeypatch):
     code, wolf, rubine = enter(client)
     room = rooms._rooms[code]
@@ -448,7 +537,9 @@ def test_account_ticket_is_short_lived_room_scoped_and_single_use(client, tmp_pa
     assert client.post('/api/meregrand/rooms/access/verify', json={'code': '654321', 'ticket': first}).status_code == 401
     second = ticket()
     verified = client.post('/api/meregrand/rooms/access/verify', json={'code': '123456', 'ticket': second})
-    assert verified.json() == {'Nickname': 'CompteOfficiel'}
+    with db.db() as c:
+        uid = c.execute('SELECT id FROM users WHERE nickname=?', ('CompteOfficiel',)).fetchone()['id']
+    assert verified.json() == {'Nickname': 'CompteOfficiel', 'AccountId': uid}
     assert client.post('/api/meregrand/rooms/access/verify', json={'code': '123456', 'ticket': second}).status_code == 401
     expired = ticket()
     key = hashlib.sha256(expired.encode()).hexdigest()

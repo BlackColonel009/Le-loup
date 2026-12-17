@@ -103,6 +103,8 @@ class Store:
                 ("email", "TEXT"),
                 ("email_verified", "INTEGER NOT NULL DEFAULT 0"),
                 ("google_sub", "TEXT"),
+                ("welcome_chest", "INTEGER NOT NULL DEFAULT 0"),
+                ("intro_seen", "INTEGER NOT NULL DEFAULT 0"),
             ]:
                 if name not in columns:
                     db.execute(f"ALTER TABLE users ADD COLUMN {name} {definition}")
@@ -313,7 +315,7 @@ def register(
     try:
         with db.db() as connection:
             result = connection.execute(
-                "INSERT INTO users(nickname,name_key,salt,password,email) VALUES(?,?,?,?,?)",
+                "INSERT INTO users(nickname,name_key,salt,password,email,welcome_chest) VALUES(?,?,?,?,?,1)",
                 (name, name.casefold(), salt, password, email),
             )
             user = {"id": result.lastrowid, "nickname": name}
@@ -424,8 +426,8 @@ def google_register(*, data: GoogleRegistration, request: Request, db: Annotated
     try:
         with db.db() as connection:
             result = connection.execute(
-                "INSERT INTO users(nickname,name_key,salt,password,email,email_verified,google_sub) "
-                "VALUES(?,?,?,?,?,?,?)",
+                "INSERT INTO users(nickname,name_key,salt,password,email,email_verified,google_sub,welcome_chest) "
+                "VALUES(?,?,?,?,?,?,?,1)",
                 (name, name.casefold(), salt, password, email, int(verified), sub),
             )
             user = {"id": result.lastrowid}
@@ -468,6 +470,20 @@ def google_login(*, data: GoogleLogin, request: Request, db: Annotated[Store, De
     return session(db, user)
 
 
+@router.get("/intro")
+def intro_status(user: Annotated[dict, Depends(authenticated)], db: Annotated[Store, Depends(store)]):
+    with db.db() as connection:
+        row = connection.execute("SELECT intro_seen FROM users WHERE id=?", (user["id"],)).fetchone()
+    return {"seen": bool(row["intro_seen"])}
+
+
+@router.post("/intro")
+def finish_intro(user: Annotated[dict, Depends(authenticated)], db: Annotated[Store, Depends(store)]):
+    with db.db() as connection:
+        connection.execute("UPDATE users SET intro_seen=1 WHERE id=?", (user["id"],))
+    return {"seen": True}
+
+
 @router.post("/logout")
 def logout(
     *,
@@ -489,6 +505,7 @@ def logout(
 
 @router.get("/messages")
 def messages(
+    request: Request,
     *,
     after: int = 0,
     user: Annotated[dict, Depends(authenticated)],
@@ -512,7 +529,9 @@ def messages(
             ).fetchall()
         portraits = {uid: None if blocked(connection, user['id'], uid) else avatar_in(connection, uid) for uid in {r['user_id'] for r in rows}}
         from .chat_replies import with_replies
-        return {"messages": [row | {'avatar': portraits[row['user_id']]} for row in with_replies(connection, rows)]}
+        from .social import village_news
+        return {"village_news": village_news(connection, request.app.state.rooms, user['id']),
+                "messages": [row | {'avatar': portraits[row['user_id']]} for row in with_replies(connection, rows)]}
 
 
 @router.post("/messages", status_code=201)

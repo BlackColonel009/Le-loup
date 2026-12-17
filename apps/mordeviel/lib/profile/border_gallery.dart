@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 import 'avatar_border.dart';
 import 'player_avatar.dart';
@@ -54,9 +55,9 @@ class _AvatarBorderGalleryState extends State<AvatarBorderGallery> {
             const SizedBox(height: 20),
             const Icon(Icons.lock_outline, color: Color(0xFFD6AE70)),
             const SizedBox(height: 8),
-            const Text('Bordure à débloquer', textAlign: TextAlign.center),
+            const LocalText('Bordure à débloquer', textAlign: TextAlign.center),
             const SizedBox(height: 8),
-            const Text(
+            const LocalText(
               'Retrouve les récompenses du carnet des défis ou les offres quotidiennes de la boutique en Lunes d’or.',
               textAlign: TextAlign.center,
             ),
@@ -65,7 +66,7 @@ class _AvatarBorderGalleryState extends State<AvatarBorderGallery> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Fermer'),
+            child: const LocalText('Fermer'),
           ),
         ],
       ),
@@ -76,12 +77,12 @@ class _AvatarBorderGalleryState extends State<AvatarBorderGallery> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const Text(
+      const LocalText(
         'Bordure prémium.',
         style: TextStyle(fontFamily: 'Cormorant', fontSize: 27),
       ),
       const SizedBox(height: 6),
-      const Text(
+      const LocalText(
         'Anneaux animés et cadres illustrés autour de ton portrait. Gagne des récompenses dans le carnet des défis. Touche une bordure pour voir son aperçu.',
       ),
       const SizedBox(height: 14),
@@ -90,12 +91,12 @@ class _AvatarBorderGalleryState extends State<AvatarBorderGallery> {
         runSpacing: 8,
         children: [
           ChoiceChip(
-            label: const Text('Animées'),
+            label: const LocalText('Animées'),
             selected: !_illustrated,
             onSelected: (_) => setState(() => _illustrated = false),
           ),
           ChoiceChip(
-            label: const Text('Illustrées'),
+            label: const LocalText('Illustrées'),
             selected: _illustrated,
             onSelected: (_) => setState(() => _illustrated = true),
           ),
@@ -130,9 +131,9 @@ class _AvatarBorderGalleryState extends State<AvatarBorderGallery> {
               button: true,
               label:
                   '${border['title']}, ${locked
-                      ? 'verrouillée, aperçu animé'
+                      ? tr('verrouillée, aperçu animé')
                       : selected
-                      ? 'sélectionnée'
+                      ? tr('sélectionnée')
                       : 'disponible'}',
               child: InkWell(
                 key: ValueKey('border-${border['id']}'),
@@ -207,12 +208,12 @@ class _AvatarBorderGalleryState extends State<AvatarBorderGallery> {
                       const SizedBox(height: 5),
                       Text(
                         locked
-                            ? 'Bordure à débloquer'
+                            ? tr('Bordure à débloquer')
                             : selected
-                            ? 'Sélectionnée'
+                            ? tr('Sélectionnée')
                             : canEdit
-                            ? 'Choisir'
-                            : 'Disponible',
+                            ? tr('Choisir')
+                            : tr('Disponible'),
                         textAlign: TextAlign.center,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,

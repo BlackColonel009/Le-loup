@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../profile/player_avatar.dart';
@@ -91,8 +92,8 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
         SnackBar(
           content: Text(
             accept
-                ? '${player['nickname']} a rejoint tes amis.'
-                : 'Demande envoyée à ${player['nickname']}.',
+                ? trf("{0} a rejoint tes amis.", [player['nickname']])
+                : trf("Demande envoyée à {0}.", [player['nickname']]),
           ),
         ),
       );
@@ -105,7 +106,7 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
             content: Text(
               error is SocialError
                   ? error.message
-                  : 'Impossible d’envoyer la demande pour le moment.',
+                  : tr('Impossible d’envoyer la demande pour le moment.'),
             ),
           ),
         );
@@ -147,12 +148,12 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
               title: Text(player['nickname'] as String),
               subtitle: Text(
                 friend
-                    ? 'Déjà dans tes amis'
+                    ? tr('Déjà dans tes amis')
                     : incoming
-                    ? 'T’a envoyé une demande'
+                    ? tr('T’a envoyé une demande')
                     : pending
-                    ? 'Demande déjà envoyée'
-                    : 'Compagnon de Mordeviel',
+                    ? tr('Demande déjà envoyée')
+                    : tr('Compagnon de Mordeviel'),
               ),
               trailing: Icon(
                 player['verified'] == true
@@ -169,7 +170,7 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
               OutlinedButton.icon(
                 onPressed: () => _visit(player),
                 icon: const Icon(Icons.person_outline),
-                label: const Text('Voir le profil'),
+                label: const LocalText('Voir le profil'),
               )
             else
               FilledButton.icon(
@@ -186,12 +187,12 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
                 ),
                 label: Text(
                   _acting.contains(player['id'])
-                      ? 'Un instant…'
+                      ? tr('Un instant…')
                       : incoming
-                      ? 'Accepter la demande'
+                      ? tr('Accepter la demande')
                       : pending
-                      ? 'Demande envoyée'
-                      : 'Ajouter en ami',
+                      ? tr('Demande envoyée')
+                      : tr('Ajouter en ami'),
                 ),
               ),
           ],
@@ -202,7 +203,7 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Trouver un compagnon')),
+    appBar: AppBar(title: const LocalText('Trouver un compagnon')),
     body: Column(
       children: [
         Padding(
@@ -216,14 +217,14 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
             onChanged: _changed,
             onSubmitted: (_) => _search(),
             decoration: InputDecoration(
-              labelText: 'Pseudo du joueur',
-              hintText: 'Exemple : Logan',
+              labelText: tr('Pseudo du joueur'),
+              hintText: tr('Exemple : Logan'),
               counterText: '',
               prefixIcon: const Icon(Icons.person_search_outlined),
               suffixIcon: _query.text.isEmpty
                   ? null
                   : IconButton(
-                      tooltip: 'Effacer la recherche',
+                      tooltip: tr('Effacer la recherche'),
                       icon: const Icon(Icons.close),
                       onPressed: () {
                         _query.clear();
@@ -236,7 +237,7 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
         ),
         const Padding(
           padding: EdgeInsets.fromLTRB(20, 0, 20, 14),
-          child: Text(
+          child: LocalText(
             'Recherche le pseudo de son compte, avec au moins 2 caractères.',
             style: TextStyle(fontSize: 13),
           ),
@@ -249,12 +250,12 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
               if (_error != null) ...[
                 Padding(
                   padding: const EdgeInsets.all(20),
-                  child: Text(_error!, textAlign: TextAlign.center),
+                  child: LocalText(_error!, textAlign: TextAlign.center),
                 ),
                 TextButton.icon(
                   onPressed: _search,
                   icon: const Icon(Icons.refresh),
-                  label: const Text('Réessayer'),
+                  label: const LocalText('Réessayer'),
                 ),
               ] else if (!_loading && _players.isEmpty)
                 Padding(
@@ -272,8 +273,8 @@ class _FriendSearchScreenState extends State<FriendSearchScreen> {
                       const SizedBox(height: 16),
                       Text(
                         _searched
-                            ? 'Aucun joueur trouvé. Vérifie son pseudo.'
-                            : 'Retrouve tes compagnons et agrandis ton cercle.',
+                            ? tr('Aucun joueur trouvé. Vérifie son pseudo.')
+                            : tr('Retrouve tes compagnons et agrandis ton cercle.'),
                         textAlign: TextAlign.center,
                       ),
                     ],

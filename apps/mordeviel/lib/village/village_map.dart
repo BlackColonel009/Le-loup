@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 import 'dart:math' as math;
 import 'package:local_host/local_host.dart';
@@ -335,14 +336,14 @@ class _VillageMapState extends State<VillageMap> with WidgetsBindingObserver {
             Expanded(
               child: Text(
                 horror
-                    ? 'Village Horreur'
+                    ? tr('Village Horreur')
                     : intense
-                    ? 'Village Intense Premium'
-                    : 'Village classique',
+                    ? tr('Village Intense Premium')
+                    : tr('Village classique'),
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
-            Text('${players.length} maisons'),
+            Text(trf("{0} maisons", [players.length])),
             if (weather.raining || weather.rainbow)
               Padding(
                 padding: const EdgeInsets.only(left: 8),
@@ -632,8 +633,8 @@ class _VillageMapState extends State<VillageMap> with WidgetsBindingObserver {
                                 camera: _camera,
                                 world: _world,
                                 night: night,
-                                seed: game?['night'] as int? ?? 0,
-                                paused: game?['paused'] == true,
+                                seed: game['night'] as int? ?? 0,
+                                paused: game['paused'] == true,
                               ),
                             ),
                           ),
@@ -647,19 +648,19 @@ class _VillageMapState extends State<VillageMap> with WidgetsBindingObserver {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 IconButton(
-                                  tooltip: 'Vue d’ensemble',
+                                  tooltip: tr('Vue d’ensemble'),
                                   onPressed: () =>
                                       _moveCamera(_camera!.overview),
                                   icon: const Icon(Icons.fit_screen),
                                 ),
                                 IconButton(
-                                  tooltip: 'Agrandir le village',
+                                  tooltip: tr('Agrandir le village'),
                                   onPressed: () =>
                                       _moveCamera(() => _camera!.zoomBy(1.5)),
                                   icon: const Icon(Icons.add),
                                 ),
                                 IconButton(
-                                  tooltip: 'Réduire le village',
+                                  tooltip: tr('Réduire le village'),
                                   onPressed: () => _moveCamera(
                                     () => _camera!.zoomBy(1 / 1.5),
                                   ),
@@ -676,7 +677,7 @@ class _VillageMapState extends State<VillageMap> with WidgetsBindingObserver {
                             child: Card(
                               child: Padding(
                                 padding: EdgeInsets.all(10),
-                                child: Text(
+                                child: LocalText(
                                   'Les maisons apparaîtront à l’arrivée des joueurs.',
                                 ),
                               ),
@@ -691,7 +692,7 @@ class _VillageMapState extends State<VillageMap> with WidgetsBindingObserver {
           ),
         ),
         const SizedBox(height: 8),
-        const Text(
+        const LocalText(
           'Pince pour zoomer, déplace le village et touche une maison. Une coupure conserve ta place pendant la partie.',
           style: TextStyle(fontSize: 12, color: Color(0xFFCCC6BB)),
         ),
@@ -739,7 +740,7 @@ class _SpectatorGhostState extends State<SpectatorGhost>
   @override
   Widget build(BuildContext context) => IgnorePointer(
     child: Semantics(
-      label: 'Fantôme de ${widget.name} · Spectateur',
+      label: trf("Fantôme de {0} · Spectateur", [widget.name]),
       child: AnimatedBuilder(
         animation: _motion,
         builder: (context, child) {
@@ -819,11 +820,11 @@ class _House extends StatelessWidget {
         child: Semantics(
           button: true,
           label:
-              'Maison de ${player['nickname']}${own ? ', ta maison' : ''}${ready ? ', prêt' : ''}, ${state == 'eliminated'
-                  ? 'éliminé'
+              trf("Maison de {0}{1}{2}, {3}", [player['nickname'], own ? tr(', ta maison') : '', ready ? tr(', prêt') : '', state == 'eliminated'
+                  ? tr('éliminé')
                   : player['connected'] == true
-                  ? 'connecté'
-                  : 'déconnecté'}',
+                  ? tr('connecté')
+                  : tr('déconnecté')]),
           child: GestureDetector(
             onTap: onTap,
             child: Column(
@@ -875,7 +876,7 @@ class _House extends StatelessWidget {
           left: 0,
           top: 8,
           child: Tooltip(
-            message: 'Cette maison porte la marque du Veilleur',
+            message: tr('Cette maison porte la marque du Veilleur'),
             child: Icon(
               Icons.visibility,
               key: ValueKey('marked-house-${player['id']}'),
@@ -889,7 +890,7 @@ class _House extends StatelessWidget {
           right: -2,
           top: -8,
           child: IconButton.filled(
-            tooltip: 'Ouvrir la discussion autorisée',
+            tooltip: tr('Ouvrir la discussion autorisée'),
             onPressed: onChat,
             icon: const Icon(Icons.chat_bubble_outline, size: 25),
           ),
@@ -930,7 +931,7 @@ class _PeekingEyeState extends State<_PeekingEye>
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'La Petite Fille observe la meute',
+    label: tr('La Petite Fille observe la meute'),
     child: CustomPaint(
       size: const Size(38, 23),
       painter: _PeekingEyePainter(_motion),

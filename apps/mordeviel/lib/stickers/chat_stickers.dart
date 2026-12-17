@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 import '../content/content_image.dart';
 import '../content/require_packs.dart';
@@ -43,7 +44,7 @@ class ChatMessageBody extends StatelessWidget {
     final sticker = stickerFromMessage(text);
     if (sticker != null) return ChatStickerImage(sticker: sticker);
     if (text.trim().startsWith('[[sticker:')) {
-      return const Text('Sticker indisponible');
+      return const LocalText('Sticker indisponible');
     }
     return selectable ? SelectableText(text) : Text(text);
   }
@@ -106,14 +107,14 @@ class _StickerPickerState extends State<StickerPicker> {
       await showDialog<void>(
         context: context,
         builder: (dialog) => AlertDialog(
-          title: const Text('Sticker à débloquer'),
-          content: const Text(
+          title: const LocalText('Sticker à débloquer'),
+          content: const LocalText(
             'Consulte les récompenses du carnet des défis dans ton profil, ou les offres de la boutique et du Collectionneur. Télécharger les images ne déverrouille pas ce sticker.',
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialog),
-              child: const Text('Fermer'),
+              child: const LocalText('Fermer'),
             ),
             FilledButton(
               onPressed: () async {
@@ -127,7 +128,7 @@ class _StickerPickerState extends State<StickerPicker> {
                 );
                 if (mounted) await _loadAccess();
               },
-              child: const Text('Voir les accessoires'),
+              child: const LocalText('Voir les accessoires'),
             ),
           ],
         ),
@@ -137,7 +138,7 @@ class _StickerPickerState extends State<StickerPicker> {
     _chosen = true;
     if (await ensurePacksAvailable(context, [
           sticker.packId,
-        ], reason: 'Installe ce pack pour envoyer ses stickers.') &&
+        ], reason: tr('Installe ce pack pour envoyer ses stickers.')) &&
         mounted) {
       Navigator.pop(context, sticker);
     } else {
@@ -186,13 +187,13 @@ class _StickerPickerState extends State<StickerPicker> {
                 Expanded(
                   child: Text(
                     _pack == 'classic'
-                        ? 'Émotions du village'
-                        : 'Curiosités à collectionner',
+                        ? tr('Émotions du village')
+                        : tr('Curiosités à collectionner'),
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Fermer les stickers',
+                  tooltip: tr('Fermer les stickers'),
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close),
                 ),
@@ -203,8 +204,8 @@ class _StickerPickerState extends State<StickerPicker> {
             padding: EdgeInsets.symmetric(horizontal: 20),
             child: Text(
               _pack == 'classic'
-                  ? 'Les stickers classiques sont disponibles pour tout le monde.'
-                  : 'Récompenses de défis · Boutique · Collectionneur${_checking ? ' · Actualisation…' : ''}',
+                  ? tr('Les stickers classiques sont disponibles pour tout le monde.')
+                  : trf("Récompenses de défis · Boutique · Collectionneur{0}", [_checking ? ' · Actualisation…' : '']),
               style: const TextStyle(fontSize: 12),
             ),
           ),
@@ -214,12 +215,12 @@ class _StickerPickerState extends State<StickerPicker> {
               spacing: 8,
               children: [
                 ChoiceChip(
-                  label: const Text('Classiques'),
+                  label: const LocalText('Classiques'),
                   selected: _pack == 'classic',
                   onSelected: (_) => setState(() => _pack = 'classic'),
                 ),
                 ChoiceChip(
-                  label: const Text('À collectionner'),
+                  label: const LocalText('À collectionner'),
                   selected: _pack == 'rewards',
                   onSelected: (_) => setState(() => _pack = 'rewards'),
                 ),
@@ -229,8 +230,8 @@ class _StickerPickerState extends State<StickerPicker> {
           Padding(
             padding: const EdgeInsets.all(16),
             child: TextField(
-              decoration: const InputDecoration(
-                labelText: 'Rôle ou émotion',
+              decoration: InputDecoration(
+                labelText: tr('Rôle ou émotion'),
                 prefixIcon: Icon(Icons.search),
                 border: OutlineInputBorder(),
               ),
@@ -240,7 +241,7 @@ class _StickerPickerState extends State<StickerPicker> {
           Expanded(
             child: matches.isEmpty
                 ? const Center(
-                    child: Text('Aucun sticker pour cette recherche.'),
+                    child: LocalText('Aucun sticker pour cette recherche.'),
                   )
                 : GridView.builder(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),

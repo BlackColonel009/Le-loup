@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:file_selector/file_selector.dart';
@@ -128,7 +129,7 @@ class _AvatarGalleryScreenState extends State<AvatarGalleryScreen> {
     }
     if (!await ensurePacksAvailable(context, [
       avatar['pack_id'] as String? ?? 'avatars-classic',
-    ], reason: 'Télécharge le pack de ce portrait pour l’utiliser.')) {
+    ], reason: tr('Télécharge le pack de ce portrait pour l’utiliser.'))) {
       return;
     }
     if (!mounted) return;
@@ -174,23 +175,23 @@ class _AvatarGalleryScreenState extends State<AvatarGalleryScreen> {
       final confirm = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Mon portrait'),
+          title: const LocalText('Mon portrait'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               ClipOval(child: Image.memory(bytes, width: 160, height: 160)),
               const SizedBox(height: 16),
-              const Text('Cette photo sera visible sur ton profil joueur.'),
+              const LocalText('Cette photo sera visible sur ton profil joueur.'),
             ],
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Annuler'),
+              child: const LocalText('Annuler'),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Enregistrer'),
+              child: const LocalText('Enregistrer'),
             ),
           ],
         ),
@@ -224,7 +225,7 @@ class _AvatarGalleryScreenState extends State<AvatarGalleryScreen> {
         !await ensurePacksAvailable(
           context,
           [border['pack_id'] as String],
-          reason: 'Télécharge cette bordure pour l’utiliser sur ton profil.',
+          reason: tr('Télécharge cette bordure pour l’utiliser sur ton profil.'),
         )) {
       return;
     }
@@ -261,26 +262,26 @@ class _AvatarGalleryScreenState extends State<AvatarGalleryScreen> {
       context,
       ids,
       reason:
-          'Les images des avatars sont un pack téléchargeable. Elles restent ensuite disponibles sur cet appareil.',
+          tr('Les images des avatars sont un pack téléchargeable. Elles restent ensuite disponibles sur cet appareil.'),
     );
     if (mounted) setState(() {});
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Les visages du village')),
+    appBar: AppBar(title: const LocalText('Les visages du village')),
     body: AbsorbPointer(
       absorbing: _saving,
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
           if (_loading || _saving) const LinearProgressIndicator(),
-          const Text(
+          const LocalText(
             'Un visage pour ton aventure',
             style: TextStyle(fontFamily: 'Cormorant', fontSize: 29),
           ),
           const SizedBox(height: 10),
-          const Text(
+          const LocalText(
             'Quatre portraits Classiques sont disponibles. Ton premier visage est attribué au hasard et reste lié à ton compte ; tu peux le changer ici.',
           ),
           const SizedBox(height: 14),
@@ -296,37 +297,37 @@ class _AvatarGalleryScreenState extends State<AvatarGalleryScreen> {
               OutlinedButton.icon(
                 onPressed: _download,
                 icon: const Icon(Icons.download_outlined),
-                label: const Text('Pack d’avatars Classiques'),
+                label: const LocalText('Pack d’avatars Classiques'),
               ),
               OutlinedButton.icon(
                 onPressed: () => _download(const ['avatars-rewards']),
                 icon: const Icon(Icons.person_outline),
-                label: const Text('Profils à gagner'),
+                label: const LocalText('Profils à gagner'),
               ),
               OutlinedButton.icon(
                 onPressed: () => _download(const ['borders-rewards']),
                 icon: const Icon(Icons.filter_frames_outlined),
-                label: const Text('Bordures à gagner'),
+                label: const LocalText('Bordures à gagner'),
               ),
               if (_canEdit)
                 OutlinedButton.icon(
                   onPressed: _photo,
                   icon: const Icon(Icons.add_photo_alternate_outlined),
-                  label: const Text('Ma propre photo'),
+                  label: const LocalText('Ma propre photo'),
                 ),
             ],
           ),
           if (!_canEdit && !_loading)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
-              child: Text(
+              child: LocalText(
                 'Connecte-toi à la communauté et ouvre ton profil pour choisir ton portrait.',
               ),
             ),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Text(_error!),
+              child: LocalText(_error!),
             ),
           const SizedBox(height: 22),
           AvatarBorderGallery(
@@ -336,17 +337,17 @@ class _AvatarGalleryScreenState extends State<AvatarGalleryScreen> {
             onSelect: _selectBorder,
           ),
           const SizedBox(height: 24),
-          const Text(
+          const LocalText(
             'Disponibles au départ',
             style: TextStyle(fontFamily: 'Cormorant', fontSize: 26),
           ),
           _grid(_avatars.where((a) => a['locked'] != true).toList()),
           const SizedBox(height: 22),
-          const Text(
+          const LocalText(
             'Les visages à conquérir',
             style: TextStyle(fontFamily: 'Cormorant', fontSize: 26),
           ),
-          const Text(
+          const LocalText(
             'Remporte les défis pour gagner de nouveaux portraits. D’autres récompenses enrichiront aussi cette collection.',
           ),
           TextButton.icon(
@@ -359,14 +360,14 @@ class _AvatarGalleryScreenState extends State<AvatarGalleryScreen> {
               if (mounted) await _load();
             },
             icon: const Icon(Icons.workspace_premium_outlined),
-            label: const Text('Consulter mes défis'),
+            label: const LocalText('Consulter mes défis'),
           ),
           _grid(_avatars.where((a) => a['locked'] == true).toList()),
           const SizedBox(height: 18),
           const Card(
             child: Padding(
               padding: EdgeInsets.all(18),
-              child: Text(
+              child: LocalText(
                 'Les récompenses reçues restent dans ton compte. Les prochaines collections enrichiront les défis et les offres de la boutique.',
               ),
             ),
@@ -397,7 +398,7 @@ class _AvatarGalleryScreenState extends State<AvatarGalleryScreen> {
         return Semantics(
           button: true,
           label:
-              '${avatar['title']}${locked ? ', verrouillé' : ', disponible'}',
+              '${avatar['title']}${locked ? tr(', verrouillé') : ', disponible'}',
           child: InkWell(
             key: ValueKey('avatar-${avatar['id']}'),
             onTap: () => _select(avatar),

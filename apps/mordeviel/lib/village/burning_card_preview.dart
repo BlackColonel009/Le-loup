@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../cards/card_gallery.dart';
@@ -37,7 +38,7 @@ class _BurningCardPreviewState extends State<BurningCardPreview>
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: const Color(0xFF100D0A),
     appBar: AppBar(
-      title: const Text('Aperçu · Combustion des cartes'),
+      title: const LocalText('Aperçu · Combustion des cartes'),
       backgroundColor: const Color(0xFF100D0A),
     ),
     body: Center(
@@ -83,7 +84,7 @@ class _BurningCardPreviewState extends State<BurningCardPreview>
             return Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
+                const LocalText(
                   'Comparaison de la combustion',
                   textAlign: TextAlign.center,
                   style: TextStyle(
@@ -93,7 +94,7 @@ class _BurningCardPreviewState extends State<BurningCardPreview>
                   ),
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                const LocalText(
                   'Compare l’ancien rendu, le GIF sur le feu montant et la combustion centrale.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Color(0xFFD4C8B8)),
@@ -128,7 +129,7 @@ class _BurningCardPreviewState extends State<BurningCardPreview>
                       ..forward();
                   },
                   icon: const Icon(Icons.replay),
-                  label: const Text('Rejouer les deux animations'),
+                  label: const LocalText('Rejouer les deux animations'),
                 ),
               ],
             );

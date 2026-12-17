@@ -1,7 +1,8 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'classic_role.dart';
-import '../design/drifting_backdrop.dart';
+import '../design/living_village.dart';
 import '../content/content_image.dart';
 import 'package:flutter/physics.dart';
 import 'card_motion.dart';
@@ -28,10 +29,12 @@ class TavernBackground extends StatelessWidget {
     required this.child,
     this.dim = .71,
     this.animate = false,
+    this.clock,
   });
   final Widget child;
   final double dim;
   final bool animate;
+  final DateTime Function()? clock;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -42,13 +45,11 @@ class TavernBackground extends StatelessWidget {
         children: [
           if (animate)
             Positioned.fill(
-              child: RepaintBoundary(
-                child: DriftingBackdrop(
-                  child: Image.asset(
-                    'assets/backgrounds/${landscape ? 'landscape' : 'portrait'}.jpg',
-                    fit: BoxFit.cover,
-                    alignment: Alignment.topCenter,
-                  ),
+              child: ListenableBuilder(
+                listenable: ImmersionPreferences.instance,
+                builder: (context, _) => LivingVillage(
+                  clock: clock,
+                  reduced: ImmersionPreferences.instance.reduced(context),
                 ),
               ),
             )
@@ -78,7 +79,7 @@ class _CardGalleryScreenState extends State<CardGalleryScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Les cartes du village')),
+    appBar: AppBar(title: const LocalText('Les cartes du village')),
     body: TavernBackground(
       child: ListView(
         padding: const EdgeInsets.all(24),
@@ -92,8 +93,8 @@ class _CardGalleryScreenState extends State<CardGalleryScreen> {
                   Card(
                     child: ListTile(
                       leading: const Icon(Icons.face_retouching_natural),
-                      title: const Text('Découvrir les avatars des joueurs'),
-                      subtitle: const Text(
+                      title: const LocalText('Découvrir les avatars des joueurs'),
+                      subtitle: const LocalText(
                         '4 portraits Classiques disponibles · cadeaux de défis',
                       ),
                       trailing: const Icon(Icons.chevron_right),
@@ -106,21 +107,21 @@ class _CardGalleryScreenState extends State<CardGalleryScreen> {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  Text(
+                  LocalText(
                     'Les cartes du village',
                     style: Theme.of(context).textTheme.headlineMedium,
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'Explore les ${classicRoles.length} rôles et la fonction de Maire. Retourne une carte pour lire ses règles, '
-                    'puis masque-la en la faisant glisser vers le bas.',
+                    trf("Explore les {0} rôles et la fonction de Maire. Retourne une carte pour lire ses règles, ", [classicRoles.length]) +
+                    tr('puis masque-la en la faisant glisser vers le bas.'),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
+                  const LocalText(
                     'Les 18 rôles et le titre public de Maire possèdent leurs fiches. Consulte les pouvoirs et les conditions de victoire au verso.',
                   ),
                   const SizedBox(height: 20),
-                  const Text(
+                  const LocalText(
                     'Chaque rôle possède une variante Intense et une variante Horreur. En partie mixte, le pouvoir suit chaque carte et son édition. Consulte le dos des cartes et le Codex avant la partie.',
                   ),
                   const SizedBox(height: 8),
@@ -130,7 +131,7 @@ class _CardGalleryScreenState extends State<CardGalleryScreen> {
                     children: [
                       for (final ambience in CardAmbience.values)
                         ChoiceChip(
-                          label: Text(ambience.label),
+                          label: LocalText(ambience.label),
                           selected: _ambience == ambience,
                           onSelected: (_) async {
                             final packs = switch (ambience) {
@@ -142,7 +143,7 @@ class _CardGalleryScreenState extends State<CardGalleryScreen> {
                                   context,
                                   packs,
                                   reason:
-                                      'Installe les cartes de cette collection pour les découvrir.',
+                                      tr('Installe les cartes de cette collection pour les découvrir.'),
                                 ) ||
                                 !mounted) {
                               return;
@@ -155,8 +156,8 @@ class _CardGalleryScreenState extends State<CardGalleryScreen> {
                   const SizedBox(height: 24),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Voir la Villageoise'),
-                    subtitle: const Text(
+                    title: const LocalText('Voir la Villageoise'),
+                    subtitle: const LocalText(
                       'Même rôle et mêmes pouvoirs que le Villageois.',
                     ),
                     value: _feminine,
@@ -187,7 +188,7 @@ class _CardGalleryScreenState extends State<CardGalleryScreen> {
                           );
                           return Semantics(
                             button: true,
-                            label: 'Consulter ${role.name}',
+                            label: trf("Consulter {0}", [role.name]),
                             child: InkWell(
                               onTap: () => showRoleCard(
                                 context,
@@ -215,7 +216,7 @@ class _CardGalleryScreenState extends State<CardGalleryScreen> {
                                     ).textTheme.titleSmall,
                                   ),
                                   if (!role.implemented)
-                                    const Text(
+                                    const LocalText(
                                       'Pouvoir à intégrer',
                                       style: TextStyle(fontSize: 11),
                                       textAlign: TextAlign.center,
@@ -246,7 +247,7 @@ Future<void> showRoleCard(
 }) => showGeneralDialog<void>(
   context: context,
   barrierDismissible: false,
-  barrierLabel: 'Carte de rôle',
+  barrierLabel: tr('Carte de rôle'),
   barrierColor: const Color(0xEE080B10),
   transitionDuration: MediaQuery.disableAnimationsOf(context)
       ? Duration.zero
@@ -410,7 +411,7 @@ class _RoleCardViewerState extends State<RoleCardViewer>
       );
       final front = Semantics(
         label:
-            'Recto illustré de ${widget.role.name}. Retournez pour lire les règles.',
+            trf("Recto illustré de {0}. Retournez pour lire les règles.", [widget.role.name]),
         image: true,
         child: widget.ambience == CardAmbience.classic
             ? RoleCardFront(role: widget.role, ambience: widget.ambience)
@@ -498,7 +499,7 @@ class _RoleCardViewerState extends State<RoleCardViewer>
     if (_covered && !_concealed)
       const Padding(
         padding: EdgeInsets.only(bottom: 8),
-        child: Text(
+        child: LocalText(
           'Maintiens un coin de la carte pour un coup d’œil. Relâche pour masquer.',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 12),
@@ -507,7 +508,7 @@ class _RoleCardViewerState extends State<RoleCardViewer>
     if (!_concealed)
       const Padding(
         padding: EdgeInsets.only(bottom: 8),
-        child: Text(
+        child: LocalText(
           'Glisse sur les côtés pour retourner la carte. Un geste vif la fait tournoyer.',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 12),
@@ -521,17 +522,17 @@ class _RoleCardViewerState extends State<RoleCardViewer>
           icon: const Icon(Icons.flip),
           label: Text(
             _covered
-                ? 'Découvrir ma carte'
+                ? tr('Découvrir ma carte')
                 : cardFaceIsBack(_flip.value)
-                ? 'Voir l’illustration'
-                : 'Retourner la carte',
+                ? tr('Voir l’illustration')
+                : tr('Retourner la carte'),
           ),
         ),
       ),
     TextButton.icon(
       onPressed: _closing ? null : _dismiss,
       icon: const Icon(Icons.keyboard_arrow_down),
-      label: const Text('Cacher la carte'),
+      label: const LocalText('Cacher la carte'),
     ),
   ];
 
@@ -550,9 +551,9 @@ class _RoleCardViewerState extends State<RoleCardViewer>
             builder: (context, size) {
               final title = Text(
                 _concealed
-                    ? 'Carte masquée'
+                    ? tr('Carte masquée')
                     : _covered
-                    ? 'Ma carte secrète'
+                    ? tr('Ma carte secrète')
                     : widget.role.name,
                 style: Theme.of(context).textTheme.titleLarge,
               );
@@ -704,7 +705,7 @@ class RoleCardFront extends StatelessWidget {
                       child: SizedBox(
                         width: 580,
                         child: Text(
-                          'Camp : ${role.camp}\n${role.summary}',
+                          trf("Camp : {0}\n{1}", [tr((role.camp).toString()), role.summary]),
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             fontFamily: 'VillageSans',
@@ -784,7 +785,7 @@ class _VariantPlate extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Camp : $camp',
+                  trf("Camp : {0}", [tr(camp)]),
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: 28),
                 ),
@@ -853,25 +854,25 @@ class _CardBack extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                     if (!role.implemented) ...[
-                      const Text(
+                      const LocalText(
                         'Fiche de collection · Pouvoir à intégrer',
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 12),
                     ],
                     Text(
-                      'Camp : ${role.camp}',
+                      trf("Camp : {0}", [tr((role.camp).toString())]),
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
-                    Text('Action : ${role.phase}'),
+                    Text(trf("Action : {0}", [role.phase])),
                     const SizedBox(height: 8),
-                    const Text(
+                    const LocalText(
                       'Les règles de cette carte s’appliquent aussi en partie mixte. Consulte le Codex pour les réglages du salon.',
                     ),
                     const Divider(color: Color(0x88755036), height: 24),
                     Text(role.summary),
                     const SizedBox(height: 16),
-                    const Text(
+                    const LocalText(
                       'Précisions du jeu',
                       style: TextStyle(fontWeight: FontWeight.bold),
                     ),

@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 import '../social/social_api.dart';
 import '../social/social_service.dart';
@@ -97,7 +98,7 @@ class ChallengeDiscoveryDialog extends StatelessWidget {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
+                    child: LocalText(
                       'Vos défis du moment',
                       style: Theme.of(
                         context,
@@ -105,7 +106,7 @@ class ChallengeDiscoveryDialog extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Fermer l’aperçu des défis',
+                    tooltip: tr('Fermer l’aperçu des défis'),
                     onPressed: () => Navigator.pop(context, false),
                     icon: const Icon(Icons.close),
                   ),
@@ -120,17 +121,17 @@ class ChallengeDiscoveryDialog extends StatelessWidget {
                   children: [
                     Text(
                       pending
-                          ? 'Bravo ! Des cadeaux vous attendent.'
+                          ? tr('Bravo ! Des cadeaux vous attendent.')
                           : started
-                          ? 'Votre aventure continue. Voici vos progrès.'
-                          : 'Tout commence par une première partie !',
+                          ? tr('Votre aventure continue. Voici vos progrès.')
+                          : tr('Tout commence par une première partie !'),
                       style: const TextStyle(
                         color: Color(0xFFE7DDC7),
                         height: 1.4,
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
+                    const LocalText(
                       'Portraits, bordures et stickers à gagner.',
                       style: TextStyle(color: Colors.white54, fontSize: 12),
                     ),
@@ -140,7 +141,7 @@ class ChallengeDiscoveryDialog extends StatelessWidget {
                     if (data['preview'] == true)
                       const Padding(
                         padding: EdgeInsets.only(top: 4, bottom: 8),
-                        child: Text(
+                        child: LocalText(
                           'Connectez votre compte pour conserver vos progrès.',
                           style: TextStyle(color: Colors.white54, fontSize: 12),
                         ),
@@ -160,13 +161,13 @@ class ChallengeDiscoveryDialog extends StatelessWidget {
                     icon: Icon(pending ? Icons.redeem : Icons.explore_outlined),
                     label: Text(
                       pending
-                          ? 'Réclamer mes récompenses'
-                          : 'Voir tous mes défis',
+                          ? tr('Réclamer mes récompenses')
+                          : tr('Voir tous mes défis'),
                     ),
                   ),
                   TextButton(
                     onPressed: () => Navigator.pop(context, false),
-                    child: const Text('Fermer et continuer'),
+                    child: const LocalText('Fermer et continuer'),
                   ),
                 ],
               ),
@@ -248,11 +249,11 @@ class _DiscoveryProgress extends StatelessWidget {
           Text(
             complete
                 ? challenge['claimed_at'] == null
-                      ? 'Cadeau à réclamer'
-                      : 'Accompli'
+                      ? tr('Cadeau à réclamer')
+                      : tr('Accompli')
                 : value > 0
-                ? 'En cours'
-                : 'À commencer',
+                ? tr('En cours')
+                : tr('À commencer'),
             style: TextStyle(color: color, fontSize: 11),
           ),
         ],
@@ -362,7 +363,7 @@ class _ChallengesHomeShortcutState extends State<ChallengesHomeShortcut>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
+                          LocalText(
                             'Défis & récompenses',
                             style: Theme.of(context).textTheme.titleMedium
                                 ?.copyWith(
@@ -373,8 +374,8 @@ class _ChallengesHomeShortcutState extends State<ChallengesHomeShortcut>
                           const SizedBox(height: 3),
                           Text(
                             gifts > 0
-                                ? 'Des cadeaux vous attendent !'
-                                : 'Jouez · progressez · gagnez des cadeaux',
+                                ? tr('Des cadeaux vous attendent !')
+                                : tr('Jouez · progressez · gagnez des cadeaux'),
                             style: const TextStyle(
                               color: Color(0xFFD6C6A6),
                               fontSize: 12,

@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -33,7 +34,7 @@ List<_Leaf> _paginate(
 ) {
   final leaves = <_Leaf>[];
   for (var chapter = 0; chapter < chapters.length; chapter++) {
-    final text = chapters[chapter].text;
+    final text = tr(chapters[chapter].text);
     var start = 0;
     while (start < text.length) {
       while (start < text.length && text[start].trim().isEmpty) {
@@ -112,14 +113,14 @@ class _CodexGrimoireState extends State<CodexGrimoire> {
           children: [
             const Padding(
               padding: EdgeInsets.all(12),
-              child: Text(
+              child: LocalText(
                 'Sommaire du grimoire',
                 style: TextStyle(fontFamily: 'Cormorant', fontSize: 26),
               ),
             ),
             for (var i = 0; i < widget.chapters.length; i++)
               ListTile(
-                title: Text(widget.chapters[i].title),
+                title: LocalText(widget.chapters[i].title),
                 leading: const Icon(Icons.auto_stories_outlined),
                 trailing: Text(
                   '${_leaves.indexWhere((p) => p.chapter == i) + 1}',
@@ -161,7 +162,7 @@ class _CodexGrimoireState extends State<CodexGrimoire> {
                     ),
                     const SizedBox(width: 10),
                     const Expanded(
-                      child: Text(
+                      child: LocalText(
                         'Codex de la partie',
                         style: TextStyle(
                           fontFamily: 'Cormorant',
@@ -171,7 +172,7 @@ class _CodexGrimoireState extends State<CodexGrimoire> {
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Fermer le Codex',
+                      tooltip: tr('Fermer le Codex'),
                       onPressed: () => Navigator.pop(context),
                       icon: const Icon(Icons.close),
                     ),
@@ -280,7 +281,7 @@ class _CodexGrimoireState extends State<CodexGrimoire> {
                   child: Row(
                     children: [
                       IconButton(
-                        tooltip: 'Page précédente',
+                        tooltip: tr('Page précédente'),
                         onPressed: _spread > 0
                             ? () => _turn(_spread - 1)
                             : null,
@@ -292,7 +293,7 @@ class _CodexGrimoireState extends State<CodexGrimoire> {
                           child: Text(
                             _leaves.isEmpty
                                 ? ''
-                                : '${_perSpread == 2 ? 'Pages' : 'Page'} ${_spread * _perSpread + 1}${_perSpread == 2 && _spread * 2 + 2 <= _leaves.length ? '–${_spread * 2 + 2}' : ''} / ${_leaves.length}',
+                                : '${_perSpread == 2 ? tr('Pages') : tr('Page')} ${_spread * _perSpread + 1}${_perSpread == 2 && _spread * 2 + 2 <= _leaves.length ? '–${_spread * 2 + 2}' : ''} / ${_leaves.length}',
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               fontSize: 13,
@@ -304,10 +305,10 @@ class _CodexGrimoireState extends State<CodexGrimoire> {
                       TextButton.icon(
                         onPressed: _contents,
                         icon: const Icon(Icons.list, size: 20),
-                        label: const Text('Sommaire'),
+                        label: const LocalText('Sommaire'),
                       ),
                       IconButton(
-                        tooltip: 'Page suivante',
+                        tooltip: tr('Page suivante'),
                         onPressed: _spread + 1 < _spreads
                             ? () => _turn(_spread + 1)
                             : null,
@@ -342,8 +343,8 @@ class _CodexGrimoireState extends State<CodexGrimoire> {
                 child: Center(
                   child: Text(
                     leaf == null
-                        ? 'Fin du grimoire'
-                        : widget.chapters[leaf.chapter].title,
+                        ? tr('Fin du grimoire')
+                        : tr(widget.chapters[leaf.chapter].title),
                     maxLines: 2,
                     textAlign: TextAlign.center,
                     style: const TextStyle(

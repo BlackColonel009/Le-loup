@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -24,18 +25,18 @@ Map<String, dynamic> decodeCommunityResponse(int status, String body) {
         ? detail
         : switch (status) {
             >= 500 =>
-              'Le service communauté rencontre une erreur (HTTP $status). Réessaie dans un instant.',
+              trf("Le service communauté rencontre une erreur (HTTP {0}). Réessaie dans un instant.", [status]),
             401 =>
               'Connexion refusée. Vérifie tes identifiants ou reconnecte-toi.',
             403 =>
               'L’accès à la communauté a été refusé. Contacte le support si nécessaire.',
             404 || 405 =>
-              'Le service de connexion est introuvable (HTTP $status). Vérifie que l’application et le serveur sont à jour.',
+              trf("Le service de connexion est introuvable (HTTP {0}). Vérifie que l’application et le serveur sont à jour.", [status]),
             429 => 'Trop de tentatives. Patiente un peu avant de réessayer.',
             >= 300 && < 400 =>
               'Le service de connexion a renvoyé une redirection inattendue. Réessaie ou contacte le support.',
             _ =>
-              'La demande n’a pas été acceptée (HTTP $status). Vérifie les champs saisis.',
+              trf("La demande n’a pas été acceptée (HTTP {0}). Vérifie les champs saisis.", [status]),
           };
     throw CommunityFailure(message, code: 'http', status: status);
   }

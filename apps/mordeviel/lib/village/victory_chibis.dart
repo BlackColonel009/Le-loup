@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'ending_data.dart';
@@ -142,7 +143,7 @@ class VictoryChibiGroup extends StatelessWidget {
         '${figure.name}${figure.survived == true
             ? ', survivant'
             : figure.survived == false
-            ? ', membre du camp vainqueur éliminé'
+            ? tr(', membre du camp vainqueur éliminé')
             : ''}',
     child: Column(
       children: [

@@ -1,41 +1,42 @@
 #requires -Version 7.0
-param([switch]$Verifier,[switch]$Mordeviel)
+param([switch]$Verifier,[switch]$Mordeviel,[switch]$Pack)
 $ErrorActionPreference='Stop'
 $Profil='1K'
 $workspace=Split-Path $PSScriptRoot -Parent
 $run='D:\Mordeviel_Unity\SoireeDeMereGrand\TestsTextures\1K\20261213-144434-779'
 $stage="$run\UnityProject"
-$base='D:\MG1\ReleaseOPPO'
+$base='D:\MG1\Mordeviel'
 $delivery="$base\Livraisons"
-$work='D:\Mordeviel_Unity\SoireeDeMereGrand\TestsTextures\ReleaseOPPO'
-$essaiWork=$work
-$essaiBase=$base
-if($Mordeviel){
-    $base='D:\MG1\Mordeviel'
-    $delivery="$base\Livraisons"
-    $work='D:\Mordeviel_Unity\Mordeviel\Release'
-}
+$work='D:\Mordeviel_Unity\Mordeviel\Release'
+$packWork='D:\Mordeviel_Unity\SoireeDeMereGrand\TestsTextures\MordevielOPPO2'
+if(!$Mordeviel){$Pack=$true}
+if($Pack){$work=$packWork}
 $app="$work\apps\mordeviel"
 $exportRoot="$work\UnityAsLibrary"
 $env:TEMP="$run\TempProcessus"
 $env:TMP=$env:TEMP
 $env:DOTNET_CLI_HOME=$env:TEMP
 $env:MEREGRAND_PACK_SERVER='https://mordeviel.newtechnologiestg.com/content/meregrand'
-$store="$base\Signature\oppo-tests.p12"
-$aliasName='mordeviel-tests'
-$subject='Mordeviel Tests'
-$package='com.mordeviel.mordeviel.essai'
-if($Mordeviel){
-    $store="$base\Signature\mordeviel.p12"
-    $aliasName='mordeviel'
-    $subject='Mordeviel Release'
-    $package='com.mordeviel.mordeviel'
-    $version='clairiere-20261215-135536-716'
-    $pinnedExport="$essaiWork\UnityAsLibrary\Unity-20261215-140353"
-    $manifest=Get-Content "$essaiBase\Livraisons\$version\pack.json" -Raw | ConvertFrom-Json
+$store="$base\Signature\mordeviel.p12"
+$aliasName='mordeviel'
+$subject='Mordeviel Release'
+$package='com.mordeviel.mordeviel'
+if(!(Test-Path -LiteralPath $store -PathType Leaf)){throw "Clé officielle manquante : $store"}
+if(!$Pack){
+    $version=[IO.File]::ReadAllText("$base\dernier.txt").Trim()
+    if($version -notmatch '^clairiere-\d{8}-\d{6}-\d{3}$'){throw 'Version Unity invalide'}
+    $dir="$delivery\$version"
+    if($version -eq 'clairiere-20261215-135536-716'){
+        $dir="D:\MG1\ReleaseOPPO\Livraisons\$version"
+        $pinnedExport='D:\Mordeviel_Unity\SoireeDeMereGrand\TestsTextures\ReleaseOPPO\UnityAsLibrary\Unity-20261215-140353'
+    }else{
+        $pinnedExport=[IO.File]::ReadAllText("$dir\export-unity.txt").Trim()
+        if([IO.Path]::GetFullPath($pinnedExport) -notlike "$packWork\UnityAsLibrary\Unity-*"){throw 'Export Unity hors profil'}
+    }
+    $manifest=Get-Content "$dir\pack.json" -Raw | ConvertFrom-Json
     if($manifest.version -ne $version -or $manifest.server -ne $env:MEREGRAND_PACK_SERVER -or
        !(Test-Path "$pinnedExport\unityLibrary\src\main\assets") -or !(Test-Path "$pinnedExport\unityLibrary\build.gradle")){
-       throw 'Export Unity ou pack Essai du 15 décembre indisponible.'
+       throw 'Export Unity ou pack officiel indisponible.'
     }
 }
 $previous=@{}
@@ -85,9 +86,9 @@ foreach($path in @($stage,$base,$run,$env:TEMP,$env:GRADLE_USER_HOME,$env:PUB_CA
     }
 }
 $free=([IO.DriveInfo]::new('D')).AvailableFreeSpace
-if($free -lt 45GB -and !$Mordeviel){throw '45 Gio libres requis sur D:'}
+if($free -lt 45GB -and $Pack){throw '45 Gio libres requis sur D:'}
 if($free -lt 10GB){throw 'Espace libre insuffisant sur D:'}
-if(!$Mordeviel){
+if($Pack){
 $loaderText=[IO.File]::ReadAllText($loader)
 $loaderText=Replace-Once $loaderText 'manifest.server = "http://127.0.0.1:9";' 'manifest.server = ContentCatalog;'
 $loaderText=$loaderText.Replace('MEREGRAND_TEST_LOCAL_ONLY','RELEASE_PINNED_MANIFEST')
@@ -102,14 +103,14 @@ $releaseBlock=@'
         create("oppoRelease") {
             storeFile = file(System.getenv("OPPO_STORE"))
             storePassword = System.getenv("OPPO_PASSWORD")
-            keyAlias = "mordeviel-tests"
+            keyAlias = "mordeviel"
             keyPassword = System.getenv("OPPO_PASSWORD")
             storeType = "PKCS12"
         }
     }
     buildTypes {
         release {
-            applicationIdSuffix = ".essai"
+
             isDebuggable = false
             isMinifyEnabled = false
             isShrinkResources = false
@@ -117,13 +118,15 @@ $releaseBlock=@'
         }
     }
 '@
-if($Mordeviel){
-    $releaseBlock=$releaseBlock.Replace('applicationIdSuffix = ".essai"','').Replace('mordeviel-tests',$aliasName)
-}
+
 $g=[IO.File]::ReadAllText($gradleSrc)
 $g=[regex]::Replace($g,'(?s)    buildTypes \{\s+release \{[^{}]*\}\s*\}',$releaseBlock)
 if(!$g.Contains('signingConfigs.getByName("oppoRelease")') -or $g.Contains('signingConfigs.getByName("debug")')){throw 'Signature release non configurée'}
-if($Verifier){Write-Host ("Précontrôle OK. D: {0:N1} Gio. Cible $package" -f ($free/1GB));return}
+$official="$delivery\Mordeviel-release.apk"
+$cert=& "$tools\apksigner.bat" verify --print-certs $official
+$knownDigest=$cert | Where-Object {$_ -match '^Signer #1 certificate SHA-256 digest:'}
+if($LASTEXITCODE -or !$knownDigest){throw 'Certificat de référence Mordeviel indisponible'}
+if($Verifier){Write-Host "Nouveau pack : $Pack";Write-Host ("Précontrôle OK. D: {0:N1} Gio. Cible $package" -f ($free/1GB));return}
 New-Item -ItemType Directory -Force -Path $testRoot | Out-Null
 try {
     Write-Host "Attente du verrou de compilation partagé : $Profil"
@@ -135,24 +138,12 @@ try {
 
     foreach($p in @($work,$app,$delivery,$env:TEMP,"$base\Signature","$work\packages")){New-Item -ItemType Directory -Path $p -Force|Out-Null}
     $env:OPPO_STORE=$store
-    $newKey=!(Test-Path -LiteralPath $store)
-    if($Mordeviel -and $newKey){
-        Write-Host "Si Mordeviel est déjà distribué, rétablir sa clé de signature existante dans $store avant de poursuivre."
-        if((Read-Host 'Pour créer une nouvelle identité de signature, saisir NOUVELLE') -cne 'NOUVELLE'){throw 'Création annulée'}
-    }
-    $env:OPPO_PASSWORD=Read-Host "Mot de passe de signature $subject (12 caractères ASCII minimum, à conserver)" -MaskInput
-    if($env:OPPO_PASSWORD -notmatch '^[ -~]{12,}$'){throw 'Mot de passe invalide'}
-    if($newKey){
-        if((Test-Path "$base\dernier.txt")){throw 'Clé manquante. Rétablir la clé de test précédente.'}
-        if((Read-Host 'Confirmer le nouveau mot de passe' -MaskInput) -cne $env:OPPO_PASSWORD){throw 'Mots de passe différents'}
-        & $kt -genkeypair -alias $aliasName -keyalg RSA -keysize 3072 -validity 10000 -storetype PKCS12 -keystore $store -storepass:env OPPO_PASSWORD -dname "CN=$subject"
-        if($LASTEXITCODE){throw 'Création de clé impossible'}
-    }
+    $env:OPPO_PASSWORD=Read-Host "Mot de passe de la clé Mordeviel existante" -MaskInput
     & $kt -list -alias $aliasName -keystore $store -storetype PKCS12 -storepass:env OPPO_PASSWORD |Out-Null
     if($LASTEXITCODE){throw 'Clé ou mot de passe invalide'}
     $pw=$env:OPPO_PASSWORD
     Remove-Item Env:OPPO_PASSWORD
-    if($Mordeviel){
+    if(!$Pack){
         New-Item -ItemType Directory -Force -Path $exportRoot | Out-Null
         [IO.File]::WriteAllText("$exportRoot\current.txt",$pinnedExport)
     }else{
@@ -236,7 +227,6 @@ try {
     } else { New-Item -ItemType Junction -Path $buildLink -Target $env:MORDEVIEL_ANDROID_BUILD_DIR | Out-Null }
 
     $xml="$app\android\app\src\main\AndroidManifest.xml"
-    if(!$Mordeviel){[IO.File]::WriteAllText($xml,([IO.File]::ReadAllText($xml).Replace('android:label="Mordeviel"','android:label="Mordeviel Essai"')))}
     if(!(Test-Path "$exportRoot\current.txt")){throw 'Export Unity absent'}
     $env:OPPO_PASSWORD=$pw
     Push-Location $app
@@ -246,10 +236,16 @@ try {
     } finally {Pop-Location;Remove-Item Env:OPPO_PASSWORD -ErrorAction SilentlyContinue}
     $apk="$env:MORDEVIEL_ANDROID_BUILD_DIR\app\outputs\flutter-apk\app-release.apk"
     $check=& "$tools\apksigner.bat" verify --print-certs $apk
-    if($LASTEXITCODE -or !($check -match "CN=$subject") -or ($check -match 'Android Debug')){throw 'Signature release invalide'}
+    if($LASTEXITCODE -or !($check -contains $knownDigest) -or !($check -match "CN=$subject") -or ($check -match 'Android Debug')){throw 'Signature release invalide'}
     $badging=& "$tools\aapt.exe" dump badging $apk
     if($LASTEXITCODE -or ($badging -match 'application-debuggable') -or !($badging -match "package: name='$([regex]::Escape($package))'")){throw 'Identité ou indicateur debug inattendu'}
-    if($Mordeviel){
+    $backup=Join-Path $base 'Sauvegardes'
+    New-Item -ItemType Directory -Force -Path $backup | Out-Null
+    $hash=(Get-FileHash -LiteralPath $official).Hash
+    $saved=Join-Path $backup "Mordeviel-$hash.apk"
+    if(!(Test-Path -LiteralPath $saved)){Copy-Item -LiteralPath $official -Destination $saved}
+    if((Get-FileHash -LiteralPath $saved).Hash -ne $hash){throw 'Sauvegarde APK invalide'}
+    if(!$Pack){
         Copy-Item -LiteralPath $apk -Destination "$delivery\Mordeviel-release.apk"
         [IO.File]::WriteAllText("$base\dernier.txt",$version)
         Write-Host "APK release : $delivery\Mordeviel-release.apk | Pack existant : $version"
@@ -258,7 +254,7 @@ try {
     $version=$manifest.version
     $dest="$delivery\$version"
     New-Item -ItemType Directory -Path $dest|Out-Null
-    Copy-Item -LiteralPath $apk -Destination "$dest\Mordeviel-Essai-release.apk"
+    Copy-Item -LiteralPath $apk -Destination "$dest\Mordeviel-release.apk"
     Copy-Item -LiteralPath "$packRoot\$version\pack.json" -Destination "$dest\pack.json"
     $checks=foreach($part in $manifest.parts){
         if($part.name -notmatch '^[\w./ ()-]+$' -or $part.name -match '(^/|\.\.)'){throw $part.name}
@@ -289,6 +285,9 @@ try {
     if((Get-FileHash (Join-Path $verify 'SHA256SUMS')).Hash -ne (Get-FileHash "$dest\SHA256SUMS").Hash){throw 'SHA256SUMS archive altere'}
     Remove-Item -LiteralPath $verify -Recurse -Force
     Move-Item -LiteralPath $archive -Destination "$dest\pack.tar" -Force
+    $activeExport=[IO.File]::ReadAllText("$exportRoot\current.txt").Trim()
+    [IO.File]::WriteAllText("$dest\export-unity.txt",$activeExport)
+    Copy-Item -LiteralPath "$dest\Mordeviel-release.apk" -Destination "$delivery\Mordeviel-release.apk" -Force
     $pointer=Join-Path $base 'dernier.txt'
     $pointerTemp="$pointer.tmp"
     [IO.File]::WriteAllText($pointerTemp,$version,[Text.UTF8Encoding]::new($false))

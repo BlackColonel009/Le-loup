@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -100,12 +101,12 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Mot de passe modifié'),
-          content: Text(response['message'] as String),
+          title: const LocalText('Mot de passe modifié'),
+          content: LocalText(response['message'] as String),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Me connecter'),
+              child: const LocalText('Me connecter'),
             ),
           ],
         ),
@@ -126,39 +127,39 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Récupérer mon compte')),
+    appBar: AppBar(title: const LocalText('Récupérer mon compte')),
     body: ListView(
       padding: const EdgeInsets.all(24),
       children: [
         const Icon(Icons.mark_email_read_outlined, size: 56),
         const SizedBox(height: 16),
-        const Text(
+        const LocalText(
           'La vérification par email est obligatoire pour tous les comptes, administrateurs compris.',
         ),
         TextField(
           controller: _identifier,
           maxLength: 254,
-          decoration: const InputDecoration(labelText: 'Pseudo ou email'),
+          decoration: InputDecoration(labelText: tr('Pseudo ou email')),
         ),
         FilledButton.icon(
           onPressed: _busy ? null : _requestCode,
           icon: const Icon(Icons.email_outlined),
           label: Text(
             _challenge == null
-                ? 'Recevoir un code par email'
-                : 'Recevoir un nouveau code',
+                ? tr('Recevoir un code par email')
+                : tr('Recevoir un nouveau code'),
           ),
         ),
         if (_busy) const LinearProgressIndicator(),
         if (_error != null)
-          Padding(padding: const EdgeInsets.all(12), child: Text(_error!)),
+          Padding(padding: const EdgeInsets.all(12), child: LocalText(_error!)),
         if (_message != null)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Text(_message!),
+            child: LocalText(_message!),
           ),
         if (_challenge != null) ...[
-          const Text(
+          const LocalText(
             'Le code expire après 10 minutes. Ne le partage avec personne.',
           ),
           TextField(
@@ -166,7 +167,7 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
             keyboardType: TextInputType.number,
             maxLength: 6,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: const InputDecoration(labelText: 'Code reçu par email'),
+            decoration: InputDecoration(labelText: tr('Code reçu par email')),
           ),
           TextField(
             controller: _password,
@@ -174,9 +175,9 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
             autocorrect: false,
             enableSuggestions: false,
             maxLength: 128,
-            decoration: const InputDecoration(
-              labelText: 'Nouveau mot de passe',
-              helperText: '8 caractères minimum',
+            decoration: InputDecoration(
+              labelText: tr('Nouveau mot de passe'),
+              helperText: tr('8 caractères minimum'),
             ),
           ),
           TextField(
@@ -185,13 +186,13 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
             autocorrect: false,
             enableSuggestions: false,
             maxLength: 128,
-            decoration: const InputDecoration(
-              labelText: 'Confirmer le nouveau mot de passe',
+            decoration: InputDecoration(
+              labelText: tr('Confirmer le nouveau mot de passe'),
             ),
           ),
           FilledButton(
             onPressed: _busy ? null : _submit,
-            child: const Text('Changer mon mot de passe'),
+            child: const LocalText('Changer mon mot de passe'),
           ),
         ],
       ],
@@ -269,38 +270,38 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Vérifier mon email')),
+    appBar: AppBar(title: const LocalText('Vérifier mon email')),
     body: ListView(
       padding: const EdgeInsets.all(24),
       children: [
         const Icon(Icons.mark_email_read_outlined, size: 56),
         const SizedBox(height: 16),
-        const Text(
+        const LocalText(
           'Tous les comptes doivent confirmer leur adresse email avant d’accéder à la communauté.',
         ),
         TextField(
           controller: _email,
           keyboardType: TextInputType.emailAddress,
           autocorrect: false,
-          decoration: const InputDecoration(labelText: 'Adresse email'),
+          decoration: InputDecoration(labelText: tr('Adresse email')),
         ),
         OutlinedButton(
           onPressed: _busy ? null : () => _act(false),
-          child: const Text('Envoyer un code à cette adresse'),
+          child: const LocalText('Envoyer un code à cette adresse'),
         ),
         if (_challenge != null)
-          const Text('Un code a été envoyé. Il est valable 10 minutes.'),
+          const LocalText('Un code a été envoyé. Il est valable 10 minutes.'),
         TextField(
           controller: _code,
           maxLength: 6,
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: const InputDecoration(labelText: 'Code reçu par email'),
+          decoration: InputDecoration(labelText: tr('Code reçu par email')),
         ),
-        if (_error != null) Text(_error!),
+        if (_error != null) LocalText(_error!),
         FilledButton(
           onPressed: _busy ? null : () => _act(true),
-          child: const Text('Vérifier mon adresse email'),
+          child: const LocalText('Vérifier mon adresse email'),
         ),
       ],
     ),

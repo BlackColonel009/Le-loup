@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -137,8 +138,8 @@ class _CollectionScreenState extends State<CollectionScreen>
           SnackBar(
             content: Text(
               (result['granted'] as List).length > 1
-                  ? 'Ajouté à ta collection, avec ses bonus !'
-                  : 'Ajouté à ta collection !',
+                  ? tr('Ajouté à ta collection, avec ses bonus !')
+                  : tr('Ajouté à ta collection !'),
             ),
           ),
         );
@@ -187,7 +188,7 @@ class _CollectionScreenState extends State<CollectionScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text(
+            content: LocalText(
               'Le rire d’ambiance est disponible dans le pack audio Horreur.',
             ),
           ),
@@ -230,34 +231,34 @@ class _CollectionScreenState extends State<CollectionScreen>
             ),
           ),
         Text(
-          collector ? 'Le Collectionneur' : 'Tes cartes, tes histoires',
+          collector ? tr('Le Collectionneur') : tr('Tes cartes, tes histoires'),
           style: Theme.of(context).textTheme.headlineMedium,
         ),
         const SizedBox(height: 10),
         Text(
           collector
-              ? '« Approche… cinq curiosités n’attendent que toi. Demain, qui sait ce que j’aurai déniché ? »'
-              : 'Les classiques sont à toi dès le départ. Retrouve ici tes acquisitions et les cartes disponibles en essai.',
+              ? tr('« Approche… cinq curiosités n’attendent que toi. Demain, qui sait ce que j’aurai déniché ? »')
+              : tr('Les classiques sont à toi dès le départ. Retrouve ici tes acquisitions et les cartes disponibles en essai.'),
         ),
         const SizedBox(height: 10),
         Text(
           _data?['free_access'] == null
-              ? 'Les classiques restent disponibles hors connexion. Connecte-toi pour actualiser les essais et acquisitions.'
+              ? tr('Les classiques restent disponibles hors connexion. Connecte-toi pour actualiser les essais et acquisitions.')
               : _data?['free_access'] == true
-              ? 'Accès gratuit temporaire · les essais ne sont pas des acquisitions.'
-              : 'Restrictions actives · les cartes acquises et les essais programmés restent accessibles.',
+              ? tr('Accès gratuit temporaire · les essais ne sont pas des acquisitions.')
+              : tr('Restrictions actives · les cartes acquises et les essais programmés restent accessibles.'),
           style: const TextStyle(color: _gold),
         ),
         if (collector) ...[
           const SizedBox(height: 8),
-          const Text(
+          const LocalText(
             '5 cartes par jour · parfois un sticker à collectionner, une voix ou un environnement rare. Renouvellement à minuit UTC.',
             style: TextStyle(fontSize: 12, color: Colors.white70),
           ),
           TextButton.icon(
             onPressed: _hearCollector,
             icon: const Icon(Icons.volume_up_outlined),
-            label: const Text('Son rire d’ambiance'),
+            label: const LocalText('Son rire d’ambiance'),
           ),
         ],
       ],
@@ -338,12 +339,12 @@ class _CollectionScreenState extends State<CollectionScreen>
             ),
             Text(
               owned
-                  ? 'Dans ta collection'
+                  ? tr('Dans ta collection')
                   : locked
-                  ? 'À collectionner'
+                  ? tr('À collectionner')
                   : p['access_reason'] == 'trial'
-                  ? 'Essai du moment'
-                  : 'Accès gratuit temporaire',
+                  ? tr('Essai du moment')
+                  : tr('Accès gratuit temporaire'),
               style: TextStyle(
                 fontSize: 11,
                 color: owned ? Colors.greenAccent : _gold,
@@ -352,7 +353,7 @@ class _CollectionScreenState extends State<CollectionScreen>
             if (!owned) ...[
               if ((p['free_days_remaining'] as num? ?? 0) > 0)
                 Text(
-                  'Gratuit · encore ${p['free_days_remaining']} jour${p['free_days_remaining'] == 1 ? '' : 's'}',
+                  trf("Gratuit · encore {0} jour{1}", [p['free_days_remaining'], p['free_days_remaining'] == 1 ? '' : 's']),
                   style: const TextStyle(
                     fontSize: 12,
                     color: _gold,
@@ -361,17 +362,17 @@ class _CollectionScreenState extends State<CollectionScreen>
                 ),
               if (p['coin_price'] != null)
                 Text(
-                  '${p['coin_price']} Lunes d’or · acquisition définitive',
+                  trf("{0} Lunes d’or · acquisition définitive", [p['coin_price']]),
                   style: const TextStyle(fontSize: 12, color: _gold),
                 )
               else if ((p['free_days_remaining'] as num? ?? 0) <= 0 &&
                   p['price_minor'] != null)
                 Text(
-                  'Prix prévu : ${((p['price_minor'] as num) / (p['currency'] == 'XOF' ? 1 : 100)).toStringAsFixed(p['currency'] == 'XOF' ? 0 : 2)} ${p['currency']}',
+                  trf("Prix prévu : {0} {1}", [((p['price_minor'] as num) / (p['currency'] == 'XOF' ? 1 : 100)).toStringAsFixed(p['currency'] == 'XOF' ? 0 : 2), p['currency']]),
                   style: const TextStyle(fontSize: 11),
                 ),
               if ((p['bonus'] as List? ?? []).isNotEmpty)
-                const Text(
+                const LocalText(
                   'Bonus inclus',
                   style: TextStyle(color: _gold, fontSize: 11),
                 ),
@@ -396,10 +397,10 @@ class _CollectionScreenState extends State<CollectionScreen>
                 child: Text(
                   p['coin_price'] != null
                       ? p['coin_purchasable'] == true
-                            ? 'Acheter en Lunes d’or'
-                            : 'Attendre une offre'
+                            ? tr('Acheter en Lunes d’or')
+                            : tr('Attendre une offre')
                       : p['price_minor'] == null
-                      ? 'Bientôt disponible'
+                      ? tr('Bientôt disponible')
                       : p['purchase_label'] as String,
                   maxLines: 2,
                   textAlign: TextAlign.center,
@@ -450,7 +451,7 @@ class _CollectionScreenState extends State<CollectionScreen>
                         await _load();
                       },
                       icon: const Icon(Icons.person_outline),
-                      label: const Text(
+                      label: const LocalText(
                         'Se connecter pour conserver sa collection',
                       ),
                     ),
@@ -465,18 +466,18 @@ class _CollectionScreenState extends State<CollectionScreen>
                       children: [
                         for (final theme in CardAmbience.values)
                           ChoiceChip(
-                            label: Text(theme.label),
+                            label: LocalText(theme.label),
                             selected: _theme == theme.asset,
                             onSelected: (_) =>
                                 setState(() => _theme = theme.asset),
                           ),
                         ChoiceChip(
-                          label: const Text('Stickers'),
+                          label: const LocalText('Stickers'),
                           selected: _theme == 'extras',
                           onSelected: (_) => setState(() => _theme = 'extras'),
                         ),
                         ChoiceChip(
-                          label: const Text('Bordures'),
+                          label: const LocalText('Bordures'),
                           selected: _theme == 'borders',
                           onSelected: (_) => setState(() => _theme = 'borders'),
                         ),
@@ -484,7 +485,7 @@ class _CollectionScreenState extends State<CollectionScreen>
                     ),
                   if (collector)
                     Text(
-                      'Les trouvailles du ${_data?['day'] ?? 'jour'}',
+                      trf("Les trouvailles du {0}", [_data?['day'] ?? 'jour']),
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                   TextButton.icon(
@@ -495,13 +496,13 @@ class _CollectionScreenState extends State<CollectionScreen>
                       ),
                     ),
                     icon: const Icon(Icons.download_outlined),
-                    label: const Text('Télécharger les visuels et les voix'),
+                    label: const LocalText('Télécharger les visuels et les voix'),
                   ),
                   if (_busy) const LinearProgressIndicator(),
                   if (!_busy && selected.isEmpty)
                     const Padding(
                       padding: EdgeInsets.all(20),
-                      child: Text(
+                      child: LocalText(
                         'Les étagères attendent la prochaine connexion.',
                       ),
                     ),
@@ -546,18 +547,18 @@ class _CollectionScreenState extends State<CollectionScreen>
     length: 2,
     child: Scaffold(
       appBar: AppBar(
-        title: const Text('Le cabinet des curiosités'),
+        title: const LocalText('Le cabinet des curiosités'),
         actions: [
           IconButton(
             onPressed: _busy ? null : _load,
             icon: const Icon(Icons.refresh),
-            tooltip: 'Actualiser la collection',
+            tooltip: tr('Actualiser la collection'),
           ),
         ],
-        bottom: const TabBar(
+        bottom: TabBar(
           tabs: [
-            Tab(text: 'Ma collection'),
-            Tab(text: 'Collectionneur'),
+            Tab(text: tr('Ma collection')),
+            Tab(text: tr('Collectionneur')),
           ],
         ),
       ),
@@ -616,7 +617,7 @@ class _LockedCardVisualState extends State<LockedCardVisual>
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: widget.locked ? 'Carte verrouillée' : 'Carte disponible',
+    label: widget.locked ? tr('Carte verrouillée') : tr('Carte disponible'),
     child: ClipRect(
       child: AnimatedBuilder(
         animation: _motion,

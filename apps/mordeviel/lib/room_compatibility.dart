@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 import 'package:local_host/local_host.dart';
 
@@ -21,7 +22,7 @@ class IncompatibleRoomNotice extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text('Salon à recréer', style: Theme.of(context).textTheme.titleLarge),
+      LocalText('Salon à recréer', style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 12),
       const Text(
         'La configuration des rôles de ce salon est absente ou incompatible. '
@@ -32,7 +33,7 @@ class IncompatibleRoomNotice extends StatelessWidget {
         const SizedBox(height: 16),
         OutlinedButton(
           onPressed: onLeave,
-          child: const Text('Quitter ce salon'),
+          child: const LocalText('Quitter ce salon'),
         ),
       ],
     ],

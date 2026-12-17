@@ -1,7 +1,7 @@
 #requires -Version 7.0
 param([switch]$Verifier,[string]$Version)
 $ErrorActionPreference='Stop'
-$base='D:\MG1\ReleaseOPPO'
+$base='D:\MG1\Mordeviel'
 $remote='root@31.220.87.142'
 $root='/var/www/Le-loup/backend/content/meregrand'
 foreach($tool in 'ssh.exe','scp.exe','tar.exe'){Get-Command $tool|Out-Null}
@@ -10,7 +10,7 @@ function Get-Release([string]$path){
         if(!(Test-Path -LiteralPath $path -PathType Container)){return $null}
         $manifestPath=Join-Path $path 'pack.json'
         $archive=Join-Path $path 'pack.tar'
-        $apk=Join-Path $path 'Mordeviel-Essai-release.apk'
+        $apk=Join-Path $path 'Mordeviel-release.apk'
         if(!(Test-Path -LiteralPath $manifestPath) -or !(Test-Path -LiteralPath $archive) -or !(Test-Path -LiteralPath $apk)){return $null}
         $manifest=Get-Content -LiteralPath $manifestPath -Raw|ConvertFrom-Json
         $name=Split-Path $path -Leaf
@@ -56,4 +56,4 @@ $part=$m.parts|Sort-Object bytes|Select-Object -First 1
 $uri="$($m.server)/$v/$($part.name)"
 Invoke-WebRequest -Uri $uri -OutFile "$d\controle-https.bin"
 if((Get-FileHash "$d\controle-https.bin").Hash -ne $part.sha256){throw 'Fichier HTTPS incorrect'}
-Write-Host "Pack publié. Première vérification HTTPS réussie. APK à distribuer : $d\Mordeviel-Essai-release.apk"
+Write-Host "Pack publié. Première vérification HTTPS réussie. APK à distribuer : $d\Mordeviel-release.apk"

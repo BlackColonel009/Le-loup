@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 import 'package:local_host/local_host.dart' show ChatSticker, chatStickers;
 import '../content/require_packs.dart';
@@ -53,7 +54,7 @@ class _StickerSuggestionsState extends State<StickerSuggestions> {
     try {
       final ready = await ensurePacksAvailable(context, [
         sticker.packId,
-      ], reason: 'Télécharge ce pack pour envoyer le sticker proposé.');
+      ], reason: tr('Télécharge ce pack pour envoyer le sticker proposé.'));
       if (ready && mounted && widget.enabled && widget.scope == scope) {
         widget.onSelect(sticker);
       }
@@ -76,7 +77,7 @@ class _StickerSuggestionsState extends State<StickerSuggestions> {
           : <ChatSticker>[];
       if (matches.isEmpty) return const SizedBox.shrink();
       return Semantics(
-        label: 'Stickers suggérés selon ton message',
+        label: tr('Stickers suggérés selon ton message'),
         child: SizedBox(
           key: const ValueKey('sticker-suggestions'),
           height: 72,
@@ -88,7 +89,7 @@ class _StickerSuggestionsState extends State<StickerSuggestions> {
             itemBuilder: (context, i) {
               final sticker = matches[i];
               return Tooltip(
-                message: 'Envoyer ${sticker.label}',
+                message: trf("Envoyer {0}", [sticker.label]),
                 child: Material(
                   color: const Color(0xFF24333A),
                   borderRadius: BorderRadius.circular(11),

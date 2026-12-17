@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 import '../community/admin_dashboard.dart';
 
@@ -104,11 +105,11 @@ class _CollectionAdminScreenState extends State<CollectionAdminScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Annuler'),
+              child: const LocalText('Annuler'),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, selected.toList()),
-              child: const Text('Valider'),
+              child: const LocalText('Valider'),
             ),
           ],
         ),
@@ -144,19 +145,19 @@ class _CollectionAdminScreenState extends State<CollectionAdminScreen> {
                       controller: coins,
                       keyboardType: TextInputType.number,
                       decoration: InputDecoration(
-                        labelText: 'Prix en Lunes d’or',
-                        helperText: 'Minimum $floor · vide = offre désactivée',
+                        labelText: tr('Prix en Lunes d’or'),
+                        helperText: trf("Minimum {0} · vide = offre désactivée", [floor]),
                         helperMaxLines: 2,
                       ),
                     ),
-                  const Text(
+                  const LocalText(
                     'Prix en unité minimale : XOF entier, centimes pour EUR/USD. Vide = aucun ajout possible. Zéro = gratuit.',
                   ),
                   TextField(
                     controller: price,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Prix publié (facultatif)',
+                    decoration: InputDecoration(
+                      labelText: tr('Prix publié (facultatif)'),
                     ),
                   ),
                   DropdownButtonFormField<String>(
@@ -168,17 +169,17 @@ class _CollectionAdminScreenState extends State<CollectionAdminScreen> {
                     onChanged: (v) => update(() => currency = v!),
                   ),
                   SwitchListTile(
-                    title: const Text('Visible'),
+                    title: const LocalText('Visible'),
                     value: visible,
                     onChanged: (v) => update(() => visible = v),
                   ),
                   SwitchListTile(
-                    title: const Text('Boutique'),
+                    title: const LocalText('Boutique'),
                     value: shop,
                     onChanged: (v) => update(() => shop = v),
                   ),
                   SwitchListTile(
-                    title: const Text('Éligible au Collectionneur'),
+                    title: const LocalText('Éligible au Collectionneur'),
                     value: collector,
                     onChanged: (v) => update(() => collector = v),
                   ),
@@ -197,7 +198,7 @@ class _CollectionAdminScreenState extends State<CollectionAdminScreen> {
                         );
                       }
                     },
-                    child: Text('${bonus.length} bonus · Modifier'),
+                    child: Text(trf("{0} bonus · Modifier", [bonus.length])),
                   ),
                 ],
               ),
@@ -206,7 +207,7 @@ class _CollectionAdminScreenState extends State<CollectionAdminScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Annuler'),
+              child: const LocalText('Annuler'),
             ),
             FilledButton(
               onPressed: () {
@@ -231,7 +232,7 @@ class _CollectionAdminScreenState extends State<CollectionAdminScreen> {
                   'bonus': bonus,
                 });
               },
-              child: const Text('Enregistrer'),
+              child: const LocalText('Enregistrer'),
             ),
           ],
         ),
@@ -244,7 +245,7 @@ class _CollectionAdminScreenState extends State<CollectionAdminScreen> {
   }
 
   Future<void> _trial() async {
-    final title = TextEditingController(text: 'Journée découverte');
+    final title = TextEditingController(text: tr('Journée découverte'));
     final start = TextEditingController(text: _data!['day'] as String);
     final end = TextEditingController(text: _data!['day'] as String);
     var ids = <String>[];
@@ -252,7 +253,7 @@ class _CollectionAdminScreenState extends State<CollectionAdminScreen> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, update) => AlertDialog(
-          title: const Text('Programmer un essai gratuit'),
+          title: const LocalText('Programmer un essai gratuit'),
           content: SizedBox(
             width: 420,
             child: SingleChildScrollView(
@@ -261,18 +262,18 @@ class _CollectionAdminScreenState extends State<CollectionAdminScreen> {
                 children: [
                   TextField(
                     controller: title,
-                    decoration: const InputDecoration(labelText: 'Nom'),
+                    decoration: InputDecoration(labelText: tr('Nom')),
                   ),
                   TextField(
                     controller: start,
-                    decoration: const InputDecoration(
-                      labelText: 'Premier jour · AAAA-MM-JJ (UTC)',
+                    decoration: InputDecoration(
+                      labelText: tr('Premier jour · AAAA-MM-JJ (UTC)'),
                     ),
                   ),
                   TextField(
                     controller: end,
-                    decoration: const InputDecoration(
-                      labelText: 'Dernier jour inclus · AAAA-MM-JJ',
+                    decoration: InputDecoration(
+                      labelText: tr('Dernier jour inclus · AAAA-MM-JJ'),
                     ),
                   ),
                   TextButton(
@@ -287,11 +288,11 @@ class _CollectionAdminScreenState extends State<CollectionAdminScreen> {
                     },
                     child: Text(
                       ids.isEmpty
-                          ? 'Tous les produits · choisir une sélection'
-                          : '${ids.length} produits sélectionnés',
+                          ? tr('Tous les produits · choisir une sélection')
+                          : trf("{0} produits sélectionnés", [ids.length]),
                     ),
                   ),
-                  const Text(
+                  const LocalText(
                     'Un essai ouvre l’accès temporairement sans attribuer la propriété.',
                   ),
                 ],
@@ -301,7 +302,7 @@ class _CollectionAdminScreenState extends State<CollectionAdminScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Annuler'),
+              child: const LocalText('Annuler'),
             ),
             FilledButton(
               onPressed: () {
@@ -318,7 +319,7 @@ class _CollectionAdminScreenState extends State<CollectionAdminScreen> {
                   'enabled': true,
                 });
               },
-              child: const Text('Programmer'),
+              child: const LocalText('Programmer'),
             ),
           ],
         ),
@@ -333,21 +334,21 @@ class _CollectionAdminScreenState extends State<CollectionAdminScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Collections & Collectionneur')),
+    appBar: AppBar(title: const LocalText('Collections & Collectionneur')),
     body: _data == null
         ? Center(
             child: _error == null
                 ? const CircularProgressIndicator()
-                : Text(_error!),
+                : LocalText(_error!),
           )
         : ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              Text(
+              LocalText(
                 'Restrictions de collection',
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
-              const Text(
+              const LocalText(
                 'Le mode test verrouille les produits non acquis hors essai. Les classiques restent disponibles. Aucun paiement réel.',
               ),
               const SizedBox(height: 14),
@@ -364,20 +365,20 @@ class _CollectionAdminScreenState extends State<CollectionAdminScreen> {
                 ),
                 label: Text(
                   _data!['free_access'] == true
-                      ? 'Activer les restrictions — test'
-                      : 'Rétablir l’accès gratuit',
+                      ? tr('Activer les restrictions — test')
+                      : tr('Rétablir l’accès gratuit'),
                 ),
               ),
               if (_busy) const LinearProgressIndicator(),
               const SizedBox(height: 12),
               Text(
-                'Gratuité jusqu’au ${_data!['free_until']} · ${_data!['free_days_remaining']} jours restants (UTC)',
+                trf("Gratuité jusqu’au {0} · {1} jours restants (UTC)", [_data!['free_until'], _data!['free_days_remaining']]),
               ),
               TextField(
                 controller: _days,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Durée gratuite à compter d’aujourd’hui (jours)',
+                decoration: InputDecoration(
+                  labelText: tr('Durée gratuite à compter d’aujourd’hui (jours)'),
                 ),
               ),
               OutlinedButton(
@@ -392,7 +393,7 @@ class _CollectionAdminScreenState extends State<CollectionAdminScreen> {
                           });
                         }
                       },
-                child: const Text('Appliquer cette durée'),
+                child: const LocalText('Appliquer cette durée'),
               ),
               if (_error != null)
                 Text(
@@ -401,10 +402,10 @@ class _CollectionAdminScreenState extends State<CollectionAdminScreen> {
                 ),
               const SizedBox(height: 20),
               Text(
-                'Le Collectionneur · ${_data!['day']}',
+                trf("Le Collectionneur · {0}", [_data!['day']]),
                 style: Theme.of(context).textTheme.titleLarge,
               ),
-              const Text(
+              const LocalText(
                 'Rotation quotidienne : 5 cartes, parfois un sticker, une voix rare ou un environnement très rare. Tu peux remplacer la sélection du jour.',
               ),
               OutlinedButton.icon(
@@ -423,7 +424,7 @@ class _CollectionAdminScreenState extends State<CollectionAdminScreen> {
                         }
                       },
                 icon: const Icon(Icons.style),
-                label: const Text('Choisir les offres du jour'),
+                label: const LocalText('Choisir les offres du jour'),
               ),
               for (final id in _data!['daily_ids'] as List)
                 ListTile(
@@ -438,16 +439,16 @@ class _CollectionAdminScreenState extends State<CollectionAdminScreen> {
               FilledButton.tonalIcon(
                 onPressed: _busy ? null : _trial,
                 icon: const Icon(Icons.event_available),
-                label: const Text('Programmer un essai gratuit'),
+                label: const LocalText('Programmer un essai gratuit'),
               ),
               for (final t in _data!['trials'] as List)
                 ListTile(
                   title: Text(t['title'] as String),
                   subtitle: Text(
-                    '${t['starts']} → ${t['ends']} · ${(t['products'] as List).isEmpty ? 'Tous les produits' : '${(t['products'] as List).length} produits'}',
+                    '${t['starts']} → ${t['ends']} · ${(t['products'] as List).isEmpty ? tr('Tous les produits') : trf("{0} produits", [(t['products'] as List).length])}',
                   ),
                   trailing: IconButton(
-                    tooltip: 'Supprimer cet essai',
+                    tooltip: tr('Supprimer cet essai'),
                     onPressed: _busy
                         ? null
                         : () =>
@@ -456,7 +457,7 @@ class _CollectionAdminScreenState extends State<CollectionAdminScreen> {
                   ),
                 ),
               const Divider(),
-              Text(
+              LocalText(
                 'Produits, prix et bonus',
                 style: Theme.of(context).textTheme.titleLarge,
               ),
@@ -472,12 +473,12 @@ class _CollectionAdminScreenState extends State<CollectionAdminScreen> {
                     ChoiceChip(
                       label: Text(
                         theme == 'intense'
-                            ? 'Intense'
+                            ? tr('Intense')
                             : theme == 'horror'
-                            ? 'Horreur'
+                            ? tr('Horreur')
                             : theme == 'borders'
-                            ? 'Bordures'
-                            : 'Accessoires',
+                            ? tr('Bordures')
+                            : tr('Accessoires'),
                       ),
                       selected: _filter == theme,
                       onSelected: (_) => setState(() => _filter = theme),
@@ -490,10 +491,10 @@ class _CollectionAdminScreenState extends State<CollectionAdminScreen> {
                     title: Text(p['title'] as String),
                     subtitle: Text(
                       '${p['kind']} · ${p['coin_price'] != null
-                          ? '${p['coin_price']} Lunes d’or'
+                          ? trf("{0} Lunes d’or", [p['coin_price']])
                           : p['price_minor'] == null
-                          ? 'Prix non publié'
-                          : '${p['price_minor']} ${p['currency']} (unité minimale)'}\n${p['visible'] == 1 ? 'Visible' : 'Masqué'} · ${(p['bonus'] as List).length} bonus',
+                          ? tr('Prix non publié')
+                          : trf("{0} {1} (unité minimale)", [p['price_minor'], p['currency']])}\n${p['visible'] == 1 ? tr('Visible') : tr('Masqué')} · ${(p['bonus'] as List).length} bonus',
                     ),
                     trailing: const Icon(Icons.edit_outlined),
                     onTap: _busy ? null : () => _edit(p),

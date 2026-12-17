@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import '../services/immersion_preferences.dart';
@@ -112,11 +113,11 @@ class _SentenceWheelState extends State<SentenceWheel>
         child: Column(
           children: [
             Text(
-              'La sentence de ${widget.name(result!['eliminated'])}',
+              trf("La sentence de {0}", [widget.name(result!['eliminated'])]),
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 8),
-            const Text(
+            const LocalText(
               'Une mise en scène : le résultat du vote reste inchangé.',
               textAlign: TextAlign.center,
             ),
@@ -190,12 +191,12 @@ class _SentenceWheelState extends State<SentenceWheel>
                 icon: const Icon(Icons.casino_outlined),
                 label: Text(
                   widget.transitionPending
-                      ? 'Changement de phase en cours…'
-                      : 'Lancer la roue des sentences',
+                      ? tr('Changement de phase en cours…')
+                      : tr('Lancer la roue des sentences'),
                 ),
               ),
             if (!widget.isHost && sentence == null)
-              const Text('Le MDJ peut lancer la roue.'),
+              const LocalText('Le MDJ peut lancer la roue.'),
             if (sentence != null)
               AnimatedBuilder(
                 animation: _animation,
@@ -205,8 +206,8 @@ class _SentenceWheelState extends State<SentenceWheel>
                     liveRegion: true,
                     child: Text(
                       _animation.isCompleted
-                          ? 'Sentence : ${sentence['label']}'
-                          : 'Le sort du village tourne…',
+                          ? trf("Sentence : {0}", [tr(sentence['label'] as String)])
+                          : tr('Le sort du village tourne…'),
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                   ),
@@ -221,14 +222,14 @@ class _SentenceWheelState extends State<SentenceWheel>
                 icon: const Icon(Icons.arrow_forward),
                 label: Text(
                   (sentence['remaining_ms'] as int? ?? 0) > 0
-                      ? 'La roue termine son annonce…'
+                      ? tr('La roue termine son annonce…')
                       : widget.game['phase'] == 'hunter'
-                      ? 'Reprendre le dernier tir du Chasseur'
+                      ? tr('Reprendre le dernier tir du Chasseur')
                       : widget.game['phase'] == 'scapegoat'
-                      ? 'Reprendre le choix des électeurs'
+                      ? tr('Reprendre le choix des électeurs')
                       : widget.game['phase'] == 'ended'
-                      ? 'Voir le résultat de la partie'
-                      : 'Commencer la nuit suivante',
+                      ? tr('Voir le résultat de la partie')
+                      : tr('Commencer la nuit suivante'),
                 ),
               ),
             ],
@@ -242,14 +243,14 @@ class _SentenceWheelState extends State<SentenceWheel>
                 child: Column(
                   children: [
                     Text(
-                      'La sentence de ${widget.name(result['eliminated'])} : ${sentence['label']}',
+                      trf("La sentence de {0} : {1}", [widget.name(result['eliminated']), tr(sentence['label'] as String)]),
                     ),
                     const SizedBox(height: 10),
                     SizedBox(
                       height: 280,
                       child: Semantics(
                         label:
-                            'Illustration de la sentence ${sentence['label']}',
+                            trf("Illustration de la sentence {0}", [tr(sentence['label'] as String)]),
                         image: true,
                         child: ContentImage(
                           widget.horror
@@ -263,7 +264,7 @@ class _SentenceWheelState extends State<SentenceWheel>
                 ),
               ),
             if (sentence != null && !widget.isHost)
-              const Text('Le MDJ poursuit la partie après cette annonce.'),
+              const LocalText('Le MDJ poursuit la partie après cette annonce.'),
           ],
         ),
       ),
@@ -399,7 +400,7 @@ Future<void> showElimination(
   return showGeneralDialog<void>(
     context: context,
     barrierDismissible: false,
-    barrierLabel: 'Annonce d’élimination',
+    barrierLabel: tr('Annonce d’élimination'),
     barrierColor: const Color(0xF0080B10),
     pageBuilder: (_, _, _) => _DeathCard(
       name: name,
@@ -678,22 +679,22 @@ class _DeathCardState extends State<_DeathCard>
                       ),
                       Text(
                         widget.cursed
-                            ? 'Les pouvoirs du camp Village sont désactivés.'
+                            ? tr('Les pouvoirs du camp Village sont désactivés.')
                             : widget.cause == 'sulfuron_fire'
-                            ? 'Sulfuron consume cette carte et gagne une vie.'
+                            ? tr('Sulfuron consume cette carte et gagne une vie.')
                             : widget.cause == 'poison'
-                            ? 'Éliminé par une potion'
+                            ? tr('Éliminé par une potion')
                             : widget.cause == 'love'
-                            ? 'Le chagrin a emporté son destin'
+                            ? tr('Le chagrin a emporté son destin')
                             : widget.cause == 'white_wolf'
-                            ? 'Éliminé pendant la nuit'
+                            ? tr('Éliminé pendant la nuit')
                             : widget.cause == 'night'
-                            ? 'Éliminé pendant la nuit'
+                            ? tr('Éliminé pendant la nuit')
                             : widget.cause == 'hunter'
-                            ? 'Dernier tir du Chasseur'
+                            ? tr('Dernier tir du Chasseur')
                             : widget.cause == 'sacrifice'
-                            ? 'Le Gardien a offert sa vie'
-                            : 'Éliminé par le vote',
+                            ? tr('Le Gardien a offert sa vie')
+                            : tr('Éliminé par le vote'),
                       ),
                       const SizedBox(height: 16),
                       Expanded(
@@ -823,15 +824,15 @@ class _DeathCardState extends State<_DeathCard>
                         animation: _animation,
                         builder: (context, child) => Text(
                           _concealed
-                              ? 'Carte masquée'
+                              ? tr('Carte masquée')
                               : widget.cursed && widget.role == null
-                              ? 'L’identité reste cachée, mais la malédiction frappe le Village.'
+                              ? tr('L’identité reste cachée, mais la malédiction frappe le Village.')
                               : widget.role == null
-                              ? 'Son rôle reste secret selon les règles du salon.'
+                              ? tr('Son rôle reste secret selon les règles du salon.')
                               : _deathProgress <
                                     (_usesWolfDevourVideo ? .16 : .55)
-                              ? 'La carte se révèle…'
-                              : 'Rôle : ${configuredRole(widget.role!).name}',
+                              ? tr('La carte se révèle…')
+                              : trf("Rôle : {0}", [configuredRole(widget.role!).name]),
                           textAlign: TextAlign.center,
                         ),
                       ),
@@ -842,7 +843,7 @@ class _DeathCardState extends State<_DeathCard>
                             setState(() => _concealed = false);
                             if (!_usesWolfDevourVideo) _startDeathAnimation();
                           },
-                          child: const Text('Afficher la carte'),
+                          child: const LocalText('Afficher la carte'),
                         ),
                       if (widget.lastWords != null)
                         AnimatedBuilder(
@@ -861,7 +862,7 @@ class _DeathCardState extends State<_DeathCard>
                                         vertical: 8,
                                       ),
                                       child: Text(
-                                        '« ${widget.lastWords} »',
+                                        '« ${tr(widget.lastWords!)} »',
                                         textAlign: TextAlign.center,
                                         style: const TextStyle(
                                           fontStyle: FontStyle.italic,
@@ -872,7 +873,7 @@ class _DeathCardState extends State<_DeathCard>
                                 )
                               : const SizedBox.shrink(),
                         ),
-                      const Text(
+                      const LocalText(
                         'Glisser vers le bas pour continuer',
                         style: TextStyle(fontSize: 12),
                       ),
@@ -880,8 +881,8 @@ class _DeathCardState extends State<_DeathCard>
                         onPressed: _leaving ? null : _dismiss,
                         child: Text(
                           widget.hasNext
-                              ? 'Carte suivante'
-                              : 'Retourner au village',
+                              ? tr('Carte suivante')
+                              : tr('Retourner au village'),
                         ),
                       ),
                     ],

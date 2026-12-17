@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -82,14 +83,14 @@ class _ScanInvitationScreenState extends State<ScanInvitationScreen> {
                       Text(
                         error.errorCode ==
                                 MobileScannerErrorCode.permissionDenied
-                            ? 'Autorise la caméra pour scanner le QR du MDJ. Tu peux aussi coller son lien ou saisir le salon.'
-                            : 'La caméra n’est pas disponible. Tu peux coller le lien du MDJ ou saisir le salon.',
+                            ? tr('Autorise la caméra pour scanner le QR du MDJ. Tu peux aussi coller son lien ou saisir le salon.')
+                            : tr('La caméra n’est pas disponible. Tu peux coller le lien du MDJ ou saisir le salon.'),
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 12),
                       TextButton(
                         onPressed: () => setState(() => _attempt++),
-                        child: const Text('Réessayer la caméra'),
+                        child: const LocalText('Réessayer la caméra'),
                       ),
                     ],
                   ),
@@ -126,7 +127,7 @@ class _ScanInvitationScreenState extends State<ScanInvitationScreen> {
                   children: [
                     Icon(Icons.qr_code_scanner, size: 56),
                     SizedBox(height: 16),
-                    Text(
+                    LocalText(
                       'Le scan caméra est disponible sur téléphone. Sur cet appareil, colle le lien du salon ou utilise la saisie manuelle.',
                       textAlign: TextAlign.center,
                     ),
@@ -141,7 +142,7 @@ class _ScanInvitationScreenState extends State<ScanInvitationScreen> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
+        const LocalText(
           'Connecte-toi au même Wi-Fi que le MDJ et vise le QR affiché dans son salon.',
         ),
         if (_error != null)
@@ -159,11 +160,11 @@ class _ScanInvitationScreenState extends State<ScanInvitationScreen> {
         OutlinedButton.icon(
           onPressed: _accepted ? null : _paste,
           icon: const Icon(Icons.content_paste),
-          label: const Text('Coller le lien du salon'),
+          label: const LocalText('Coller le lien du salon'),
         ),
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Utiliser la saisie manuelle'),
+          child: const LocalText('Utiliser la saisie manuelle'),
         ),
       ],
     ),
@@ -171,7 +172,7 @@ class _ScanInvitationScreenState extends State<ScanInvitationScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Scanner pour rejoindre')),
+    appBar: AppBar(title: const LocalText('Scanner pour rejoindre')),
     body: SafeArea(
       child: Padding(
         padding: const EdgeInsets.all(20),

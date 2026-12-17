@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 import '../community/community_session.dart';
 import '../content/content_image.dart';
@@ -81,7 +82,7 @@ class _PlayerAvatarState extends State<PlayerAvatar> {
     );
     return Semantics(
       label:
-          'Portrait de ${widget.nickname.isEmpty ? 'joueur' : widget.nickname}',
+          trf("Portrait de {0}", [widget.nickname.isEmpty ? 'joueur' : widget.nickname]),
       image: true,
       child: Center(
         child: SizedBox.square(

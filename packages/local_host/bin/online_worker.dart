@@ -5,8 +5,13 @@ import '../lib/local_host.dart';
 /// Private JSON-lines control channel. Only FastAPI owns stdin/stdout.
 Future<void> main() async {
   final host = LocalHost();
-  final bots = TestBotTable(host, practice: false);
   void emit(Map<String, dynamic> event) => stdout.writeln(jsonEncode(event));
+  final bots = TestBotTable(
+    host,
+    practice: false,
+    onChatTiming: (source, ms) =>
+        emit({'type': 'bot.chat.timing', 'source': source, 'ms': ms}),
+  );
   final subscription = host.updates.listen(
     (snapshot) => emit({'type': 'host.snapshot', 'room': snapshot}),
   );

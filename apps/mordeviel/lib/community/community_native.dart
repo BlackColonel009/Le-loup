@@ -1,3 +1,5 @@
+import 'village_bubble.dart';
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -67,7 +69,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
         if (mounted && _token != null) {
           setState(() {
             _loadError = true;
-            _error = 'Ta session est conservée. ${_failureMessage(error)}';
+            _error = trf("Ta session est conservée. {0}", [_failureMessage(error)]);
           });
         }
       }
@@ -203,18 +205,18 @@ class _CommunityScreenState extends State<CommunityScreen> {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialog) => AlertDialog(
-          title: const Text('Associer mon compte Google'),
+          title: const LocalText('Associer mon compte Google'),
           content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('Pour associer ${data['email']}, confirme une seule fois ton mot de passe Mordeviel.'),
+            Text(trf("Pour associer {0}, confirme une seule fois ton mot de passe Mordeviel.", [data['email']])),
             TextField(
               obscureText: true, autocorrect: false, enableSuggestions: false,
-              decoration: const InputDecoration(labelText: 'Mot de passe Mordeviel'),
+              decoration: InputDecoration(labelText: tr('Mot de passe Mordeviel')),
               onChanged: (value) => password = value,
             ),
           ])),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Annuler')),
-            FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Associer')),
+            TextButton(onPressed: () => Navigator.pop(dialog), child: const LocalText('Annuler')),
+            FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const LocalText('Associer')),
           ],
         ),
       );
@@ -306,7 +308,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
         setState(() {
           _loadError = true;
           _error =
-              'Connexion réussie, mais le chargement de la communauté a échoué. ${_failureMessage(error)}';
+              trf("Connexion réussie, mais le chargement de la communauté a échoué. {0}", [_failureMessage(error)]);
         });
       } else {
         rethrow;
@@ -366,9 +368,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
           _userId = user['id'] as int?;
           _isAdmin = user['role'] == 'admin';
           _mutedUntil = (user['muted_until'] as num? ?? 0).toDouble();
-          _messages = (chat['messages'] as List)
-              .map((m) => Map<String, dynamic>.from(m as Map))
-              .toList();
+          _messages = communityFeed(chat);
           _tickets = (support['tickets'] as List)
               .map((m) => Map<String, dynamic>.from(m as Map))
               .toList();
@@ -436,7 +436,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Demande envoyée au support. Réponse visée sous 48 h.'),
+          content: LocalText('Demande envoyée au support. Réponse visée sous 48 h.'),
         ),
       );
     }
@@ -470,11 +470,11 @@ class _CommunityScreenState extends State<CommunityScreen> {
     length: 4,
     child: Scaffold(
       appBar: AppBar(
-        title: const Text('Communauté'),
+        title: const LocalText('Communauté'),
         actions: [
           if (_token != null)
             IconButton(
-              tooltip: 'Mon profil',
+              tooltip: tr('Mon profil'),
               icon: ListenableBuilder(
                 listenable: SocialService.instance,
                 builder: (context, _) => Badge(
@@ -494,7 +494,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
             ),
           if (_token != null && _isAdmin)
             IconButton(
-              tooltip: 'Dashboard administrateur',
+              tooltip: tr('Dashboard administrateur'),
               icon: const Icon(Icons.admin_panel_settings),
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
@@ -507,13 +507,13 @@ class _CommunityScreenState extends State<CommunityScreen> {
             ),
           if (_token != null)
             IconButton(
-              tooltip: 'Actualiser',
+              tooltip: tr('Actualiser'),
               onPressed: _busy ? null : () => _run(_refresh),
               icon: const Icon(Icons.refresh),
             ),
           if (_token != null)
             IconButton(
-              tooltip: 'Se déconnecter',
+              tooltip: tr('Se déconnecter'),
               onPressed: _busy
                   ? null
                   : () => _run(() async {
@@ -529,12 +529,12 @@ class _CommunityScreenState extends State<CommunityScreen> {
         ],
         bottom: _token == null
             ? null
-            : const TabBar(
+            : TabBar(
                 isScrollable: true,
                 tabs: [
-                  Tab(text: 'Discussion', icon: Icon(Icons.forum_outlined)),
-                  Tab(text: 'Support privé', icon: Icon(Icons.support_agent)),
-                  Tab(text: 'Annonces', icon: Icon(Icons.campaign_outlined)),
+                  Tab(text: tr('Discussion'), icon: Icon(Icons.forum_outlined)),
+                  Tab(text: tr('Support privé'), icon: Icon(Icons.support_agent)),
+                  Tab(text: tr('Annonces'), icon: Icon(Icons.campaign_outlined)),
                   Tab(text: 'FAQ', icon: Icon(Icons.help_outline)),
                 ],
               ),
@@ -552,7 +552,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
           if (_busy || _restoring) const LinearProgressIndicator(),
           Expanded(
             child: _restoring
-                ? const Center(child: Text('Restauration de ta connexion…'))
+                ? const Center(child: LocalText('Restauration de ta connexion…'))
                 : _token == null
                 ? _authForm()
                 : TabBarView(
@@ -578,21 +578,21 @@ class _CommunityScreenState extends State<CommunityScreen> {
         children: spaceGameActions([
           const Icon(Icons.groups_outlined, size: 56),
           const SizedBox(height: 16),
-          Text(
+          LocalText(
             'Le village se retrouve ici',
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           const SizedBox(height: 12),
-          const Text(
+          const LocalText(
             'Discute, partage tes idées et pose tes questions. Crée ton compte avec ton pseudo, ton email et un mot de passe.',
           ),
           if (Platform.isAndroid) ...[
             const SizedBox(height: 12),
             OutlinedButton(
               onPressed: _busy ? null : _googleLogin,
-              child: const Text('Continuer avec Google'),
+              child: const LocalText('Continuer avec Google'),
             ),
-            const Text('Crée ton profil de jeu ou retrouve ton compte existant.'),
+            const LocalText('Crée ton profil de jeu ou retrouve ton compte existant.'),
           ],
           const SizedBox(height: 20),
           TextField(
@@ -601,8 +601,8 @@ class _CommunityScreenState extends State<CommunityScreen> {
             autocorrect: false,
             decoration: InputDecoration(
               labelText: _register
-                  ? 'Pseudo de la communauté'
-                  : 'Pseudo ou email',
+                  ? tr('Pseudo de la communauté')
+                  : tr('Pseudo ou email'),
             ),
           ),
           TextField(
@@ -611,9 +611,9 @@ class _CommunityScreenState extends State<CommunityScreen> {
             enableSuggestions: false,
             autocorrect: false,
             maxLength: 128,
-            decoration: const InputDecoration(
-              labelText: 'Mot de passe',
-              helperText: '8 caractères minimum',
+            decoration: InputDecoration(
+              labelText: tr('Mot de passe'),
+              helperText: tr('8 caractères minimum'),
             ),
           ),
           if (_register)
@@ -622,29 +622,29 @@ class _CommunityScreenState extends State<CommunityScreen> {
               keyboardType: TextInputType.emailAddress,
               autocorrect: false,
               maxLength: 254,
-              decoration: const InputDecoration(
-                labelText: 'Adresse email',
-                helperText: 'Un code de vérification sera envoyé.',
+              decoration: InputDecoration(
+                labelText: tr('Adresse email'),
+                helperText: tr('Un code de vérification sera envoyé.'),
               ),
             ),
           const SizedBox(height: 16),
           FilledButton(
             onPressed: _busy ? null : _authenticate,
-            child: Text(_register ? 'Créer mon compte' : 'Me connecter'),
+            child: Text(_register ? tr('Créer mon compte') : tr('Me connecter')),
           ),
           TextButton(
             onPressed: _busy
                 ? null
                 : () => setState(() => _register = !_register),
-            child: Text(_register ? 'J’ai déjà un compte' : 'Créer un compte'),
+            child: Text(_register ? tr('J’ai déjà un compte') : tr('Créer un compte')),
           ),
           if (!_register)
             TextButton(
               onPressed: _busy ? null : _recovery,
-              child: const Text('Mot de passe oublié ?'),
+              child: const LocalText('Mot de passe oublié ?'),
             ),
           const SizedBox(height: 12),
-          const Text(
+          const LocalText(
             'Les discussions sont publiques. Pour ton problème personnel, utilise le support privé. Ne partage jamais de mot de passe.',
           ),
           TextButton.icon(
@@ -655,7 +655,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
               ),
             ),
             icon: const Icon(Icons.help_outline),
-            label: const Text('Consulter la FAQ'),
+            label: const LocalText('Consulter la FAQ'),
           ),
           TextButton.icon(
             onPressed: () => Navigator.of(context).push(
@@ -665,7 +665,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
               ),
             ),
             icon: const Icon(Icons.campaign_outlined),
-            label: const Text('Lire les annonces officielles'),
+            label: const LocalText('Lire les annonces officielles'),
           ),
         ]),
       ),
@@ -693,7 +693,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('Signalement transmis.')));
+        ).showSnackBar(const SnackBar(content: LocalText('Signalement transmis.')));
       }
     }),
   );
@@ -701,39 +701,39 @@ class _CommunityScreenState extends State<CommunityScreen> {
   Widget _support() => ListView(
     padding: const EdgeInsets.all(20),
     children: [
-      Text('Nous contacter', style: Theme.of(context).textTheme.headlineSmall),
+      LocalText('Nous contacter', style: Theme.of(context).textTheme.headlineSmall),
       const SizedBox(height: 8),
-      const Text(
+      const LocalText(
         'Échange privé avec le support du jeu. Réponse visée sous 48 h. Tu retrouveras la réponse dans cette rubrique.',
       ),
       const SizedBox(height: 16),
       TextField(
         controller: _subject,
         maxLength: 100,
-        decoration: const InputDecoration(labelText: 'Sujet du problème'),
+        decoration: InputDecoration(labelText: tr('Sujet du problème')),
       ),
       TextField(
         controller: _description,
         minLines: 3,
         maxLines: 7,
         maxLength: 4000,
-        decoration: const InputDecoration(
-          labelText: 'Que s’est-il passé ?',
+        decoration: InputDecoration(
+          labelText: tr('Que s’est-il passé ?'),
           helperText:
-              'Précise ton appareil et les étapes pour reproduire le problème.',
+              tr('Précise ton appareil et les étapes pour reproduire le problème.'),
         ),
       ),
       FilledButton.icon(
         onPressed: _busy ? null : _createTicket,
         icon: const Icon(Icons.support_agent),
-        label: const Text('Envoyer au support'),
+        label: const LocalText('Envoyer au support'),
       ),
       const SizedBox(height: 24),
-      Text('Mes demandes', style: Theme.of(context).textTheme.titleLarge),
+      LocalText('Mes demandes', style: Theme.of(context).textTheme.titleLarge),
       if (_tickets.isEmpty)
         const Padding(
           padding: EdgeInsets.all(12),
-          child: Text('Aucune demande pour le moment.'),
+          child: LocalText('Aucune demande pour le moment.'),
         ),
       for (final ticket in _tickets)
         Card(
@@ -741,8 +741,8 @@ class _CommunityScreenState extends State<CommunityScreen> {
             title: Text(ticket['subject'] as String),
             subtitle: Text(
               ticket['status'] == 'answered'
-                  ? 'Réponse du support disponible'
-                  : 'En attente de réponse',
+                  ? tr('Réponse du support disponible')
+                  : tr('En attente de réponse'),
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: _busy ? null : () => _openTicket(ticket['id'] as int),
@@ -811,7 +811,7 @@ class _TicketScreenState extends State<_TicketScreen> {
       title: Text(_ticket['subject'] as String),
       actions: [
         IconButton(
-          tooltip: 'Actualiser',
+          tooltip: tr('Actualiser'),
           onPressed: _busy ? null : () => _load(),
           icon: const Icon(Icons.refresh),
         ),
@@ -821,9 +821,9 @@ class _TicketScreenState extends State<_TicketScreen> {
       children: [
         const Padding(
           padding: EdgeInsets.all(12),
-          child: Text('Conversation privée · Réponse visée sous 48 h'),
+          child: LocalText('Conversation privée · Réponse visée sous 48 h'),
         ),
-        if (_error != null) Text(_error!),
+        if (_error != null) LocalText(_error!),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.all(12),
@@ -832,7 +832,7 @@ class _TicketScreenState extends State<_TicketScreen> {
                 Card(
                   child: ListTile(
                     title: Text(
-                      m['author'] == 'support' ? 'Support · Mordeviel' : 'Toi',
+                      m['author'] == 'support' ? tr('Support · Mordeviel') : tr('Toi'),
                     ),
                     subtitle: SelectableText(m['text'] as String),
                   ),
@@ -852,15 +852,15 @@ class _TicketScreenState extends State<_TicketScreen> {
                     minLines: 1,
                     maxLines: 4,
                     maxLength: 2000,
-                    decoration: const InputDecoration(
-                      labelText: 'Compléter ma demande',
+                    decoration: InputDecoration(
+                      labelText: tr('Compléter ma demande'),
                     ),
                   ),
                 ),
                 IconButton(
                   onPressed: _busy ? null : () => _load(send: true),
                   icon: const Icon(Icons.send),
-                  tooltip: 'Envoyer au support',
+                  tooltip: tr('Envoyer au support'),
                 ),
               ],
             ),
@@ -885,7 +885,7 @@ class _GoogleProfileDialogState extends State<_GoogleProfileDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Crée ton profil de jeu'),
+    title: const LocalText('Crée ton profil de jeu'),
     content: SingleChildScrollView(
       child: Form(
         key: _form,
@@ -895,13 +895,13 @@ class _GoogleProfileDialogState extends State<_GoogleProfileDialog> {
           children: [
             Text(widget.email),
             const SizedBox(height: 12),
-            const Text(
+            const LocalText(
               'Tu pourras te connecter avec Google ou avec ton pseudo et ton mot de passe Mordeviel.',
             ),
             TextFormField(
               maxLength: 24,
               autocorrect: false,
-              decoration: const InputDecoration(labelText: 'Pseudo de jeu'),
+              decoration: InputDecoration(labelText: tr('Pseudo de jeu')),
               onChanged: (value) => _nickname = value.trim(),
               validator: (_) => _nickname.length < 2 ? '2 caractères minimum' : null,
             ),
@@ -910,9 +910,9 @@ class _GoogleProfileDialogState extends State<_GoogleProfileDialog> {
               enableSuggestions: false,
               autocorrect: false,
               maxLength: 128,
-              decoration: const InputDecoration(
-                labelText: 'Nouveau mot de passe Mordeviel',
-                helperText: '8 caractères minimum',
+              decoration: InputDecoration(
+                labelText: tr('Nouveau mot de passe Mordeviel'),
+                helperText: tr('8 caractères minimum'),
               ),
               onChanged: (value) => _password = value,
               validator: (_) => _password.length < 8 ? '8 caractères minimum' : null,
@@ -921,7 +921,7 @@ class _GoogleProfileDialogState extends State<_GoogleProfileDialog> {
               obscureText: true,
               enableSuggestions: false,
               autocorrect: false,
-              decoration: const InputDecoration(labelText: 'Confirme le mot de passe'),
+              decoration: InputDecoration(labelText: tr('Confirme le mot de passe')),
               validator: (value) => value == _password ? null : 'Les mots de passe diffèrent.',
             ),
           ],
@@ -929,14 +929,14 @@ class _GoogleProfileDialogState extends State<_GoogleProfileDialog> {
       ),
     ),
     actions: [
-      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+      TextButton(onPressed: () => Navigator.pop(context), child: const LocalText('Annuler')),
       FilledButton(
         onPressed: () {
           if (_form.currentState!.validate()) {
             Navigator.pop(context, {'nickname': _nickname, 'password': _password});
           }
         },
-        child: const Text('Créer mon compte'),
+        child: const LocalText('Créer mon compte'),
       ),
     ],
   );

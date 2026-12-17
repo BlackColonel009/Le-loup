@@ -1,3 +1,4 @@
+import 'package:mordeviel/coins/welcome_chest.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -59,6 +60,14 @@ class ShopApi extends SocialApi {
         'balance': balance,
         'granted': ['border-ruby'],
         'already_owned': false,
+      };
+    }
+    if (path == '/coins/gifts/welcome/claim') {
+      gifts++;
+      return {
+        'user_id': 42,
+        'balance': balance + 1800,
+        'amount_credited': 1800,
       };
     }
     if (path == '/coins/gifts/creator') return gift;
@@ -205,6 +214,40 @@ void main() {
     expect(SocialService.instance.coinBalance, 1300);
     expect(find.text('100 lunes dans ta bourse !'), findsOneWidget);
     expect(find.text('Réclamer mes 100 lunes'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Welcome chest retries without granting locally and opens once', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      app(
+        const Scaffold(
+          body: WelcomeChest(gift: {'nickname': 'Aline', 'user_id': 42}),
+        ),
+      ),
+    );
+    api.unavailable = true;
+    expect(find.text('3 stickers aléatoires'), findsOneWidget);
+    await tester.ensureVisible(find.text('Ouvrir mon coffre'));
+    await tester.pump();
+    await tester.tap(find.text('Ouvrir mon coffre'));
+    await tester.pump();
+    expect(find.textContaining('Connexion interrompue'), findsOneWidget);
+    expect(api.gifts, 0);
+    api.unavailable = false;
+    await tester.ensureVisible(find.text('Ouvrir mon coffre'));
+    await tester.pump();
+    await tester.tap(find.text('Ouvrir mon coffre'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.text('+1 800 Lunes d’or'), findsOneWidget);
+    expect(api.gifts, 1);
+    expect(find.text('+2 500 Lunes de bronze'), findsOneWidget);
+    expect(SocialService.instance.coinBalance, 3000);
     expect(tester.takeException(), isNull);
   });
 }

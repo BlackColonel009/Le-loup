@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:audioplayers/audioplayers.dart';
@@ -164,7 +165,7 @@ class FriendMessagesService extends ChangeNotifier with WidgetsBindingObserver {
         'last_id': 1000000000000 + (message['id'] as int),
         'nickname': 'Communauté',
         'text':
-            '${message['nickname']} : ${text.startsWith('[[sticker:') ? 'Sticker reçu' : text}',
+            '${message['nickname']} : ${text.startsWith('[[sticker:') ? tr('Sticker reçu') : text}',
         'unread_count':
             (_community?['unread_count'] as int? ?? 0) + fresh.length,
         'avatar': null,

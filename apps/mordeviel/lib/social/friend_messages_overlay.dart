@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../profile/player_avatar.dart';
@@ -106,7 +107,7 @@ class _FriendMessagesOverlayState extends State<FriendMessagesOverlay> {
               : () => _open(id, message['nickname'] as String),
           child: Semantics(
             label:
-                '${message['nickname']} · ${message['unread_count']} message(s)',
+                trf("{0} · {1} message(s)", [message['nickname'], message['unread_count']]),
             button: true,
             child: Badge(
               label: Text('${message['unread_count']}'),
@@ -308,7 +309,7 @@ class _MessagePreview extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               (message['text'] as String).startsWith('[[sticker:')
-                  ? 'Sticker reçu'
+                  ? tr('Sticker reçu')
                   : message['text'] as String,
               maxLines: 3,
               overflow: TextOverflow.ellipsis,

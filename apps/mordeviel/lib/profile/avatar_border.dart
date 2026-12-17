@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../services/immersion_preferences.dart';
@@ -205,9 +206,9 @@ class CreatorBadge extends StatelessWidget {
   final bool compact;
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Créateur de Mordeviel, compte officiel',
+    label: tr('Créateur de Mordeviel, compte officiel'),
     child: Tooltip(
-      message: 'Créateur de Mordeviel · by Logan R.D',
+      message: tr('Créateur de Mordeviel · by Logan R.D'),
       child: Container(
         padding: EdgeInsets.symmetric(
           horizontal: compact ? 5 : 11,
@@ -230,7 +231,7 @@ class CreatorBadge extends StatelessWidget {
             ),
             const SizedBox(width: 4),
             Text(
-              compact ? 'Créateur' : 'CRÉATEUR',
+              compact ? tr('Créateur') : tr('CRÉATEUR'),
               style: TextStyle(
                 fontSize: compact ? 11 : 13,
                 letterSpacing: compact ? 0 : 1.3,

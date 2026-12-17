@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 import 'require_packs.dart';
 
@@ -28,6 +29,6 @@ Future<bool> prepareRoomContent(
     context,
     required,
     reason:
-        'Le décor, les cartes ou la voix choisis par le MDJ nécessitent ces packs avant de poursuivre.',
+        tr('Le décor, les cartes ou la voix choisis par le MDJ nécessitent ces packs avant de poursuivre.'),
   );
 }

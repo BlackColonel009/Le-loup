@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../cards/card_gallery.dart';
@@ -18,7 +19,7 @@ class _RevivalAnimationPreviewState extends State<RevivalAnimationPreview> {
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: const Color(0xFF13151A),
     appBar: AppBar(
-      title: const Text('Aperçu · Régénération de la carte'),
+      title: const LocalText('Aperçu · Régénération de la carte'),
       backgroundColor: const Color(0xFF13151A),
     ),
     body: Center(
@@ -63,7 +64,7 @@ class _RevivalAnimationPreviewState extends State<RevivalAnimationPreview> {
               children: [
                 panels,
                 const SizedBox(height: 16),
-                const Text(
+                const LocalText(
                   'La Sorcière vous a donné une chance.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Color(0xFFE7D9B6), fontSize: 17),
@@ -72,7 +73,7 @@ class _RevivalAnimationPreviewState extends State<RevivalAnimationPreview> {
                 FilledButton.icon(
                   onPressed: () => setState(() => _replay++),
                   icon: const Icon(Icons.replay),
-                  label: const Text('Rejouer les deux animations'),
+                  label: const LocalText('Rejouer les deux animations'),
                 ),
               ],
             );

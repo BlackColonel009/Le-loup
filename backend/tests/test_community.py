@@ -7,6 +7,19 @@ from mordeviel_api.main import app
 from .helpers import post_verified
 
 
+def test_intro_per_account(tmp_path, monkeypatch):
+    monkeypatch.setenv("MORDEVIEL_COMMUNITY_DB", str(tmp_path / "intro.sqlite3"))
+    with TestClient(app) as api:
+        assert api.post("/community/intro").status_code == 401
+        for name in ("Alice", "Boris"):
+            result = post_verified(api, "/community/register",
+                                   json={"nickname": name, "password": "test-password-123"})
+            headers = {"Authorization": "Bearer " + result.json()["token"]}
+            assert api.get("/community/intro", headers=headers).json() == {"seen": False}
+            assert api.post("/community/intro", headers=headers).status_code == 200
+            assert api.get("/community/intro", headers=headers).json() == {"seen": True}
+
+
 def test_community_accounts_chat_and_private_support(tmp_path, monkeypatch):
     path = tmp_path / "community.sqlite3"
     monkeypatch.setenv("MORDEVIEL_COMMUNITY_DB", str(path))

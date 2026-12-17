@@ -1,5 +1,7 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 import 'classic_audio.dart';
+import '../content/language_screen.dart';
 import 'voice_settings.dart';
 import '../content/downloads_screen.dart';
 import '../village/horror_ambience.dart';
@@ -15,7 +17,7 @@ void showAudioSettings(
     child: SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: ListenableBuilder(
-        listenable: ClassicAudio.instance,
+        listenable: Listenable.merge([ClassicAudio.instance, GameLanguage.instance]),
         builder: (context, _) {
           final audio = ClassicAudio.instance;
           Widget volume(
@@ -25,7 +27,7 @@ void showAudioSettings(
           ) => Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('$label · ${(value * 100).round()} %'),
+              Text('${tr(label)} · ${(value * 100).round()} %'),
               Slider(
                 value: value,
                 label: '${(value * 100).round()} %',
@@ -37,17 +39,28 @@ void showAudioSettings(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
+              LocalText(
                 'Ambiance et immersion',
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: 8),
-              const Text('Musique, narration, mouvements et vibrations.'),
+              ListTile(leading:const Icon(Icons.language),title:const LocalText('Langue · Language'),
+                onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const LanguageScreen()))),
+              const LocalText('Musique, narration, mouvements et vibrations.'),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Couper tous les sons'),
+                title: const LocalText('Couper tous les sons'),
                 value: audio.muted,
                 onChanged: (value) => audio.levels(mute: value),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(GameLanguage.instance.english ? 'Village whispers' : 'Murmures du village'),
+                subtitle: Text(GameLanguage.instance.english
+                    ? 'Occasional voices while idle on the home screen.'
+                    : 'Voix occasionnelles pendant les pauses sur l’accueil.'),
+                value: audio.whispersEnabled,
+                onChanged: (value) => audio.levels(whispers: value),
               ),
               VoiceSettings(audio: audio, onNarrationChange: onNarrationChange),
               ListenableBuilder(
@@ -58,20 +71,20 @@ void showAudioSettings(
                     children: [
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: const Text('Vibrations des interactions'),
+                        title: const LocalText('Vibrations des interactions'),
                         value: prefs.vibrations,
                         onChanged: (v) => prefs.configure(haptics: v),
                       ),
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: const Text('Bruitages des cartes'),
+                        title: const LocalText('Bruitages des cartes'),
                         value: prefs.cardSounds,
                         onChanged: (v) => prefs.configure(sounds: v),
                       ),
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: const Text('Effets visuels légers'),
-                        subtitle: const Text(
+                        title: const LocalText('Effets visuels légers'),
+                        subtitle: const LocalText(
                           'Moins de mouvements et de particules',
                         ),
                         value: prefs.lightEffects,
@@ -85,8 +98,8 @@ void showAudioSettings(
                 listenable: HorrorPreferences.instance,
                 builder: (context, _) => SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Frayeurs du thème Horreur'),
-                  subtitle: const Text(
+                  title: const LocalText('Frayeurs du thème Horreur'),
+                  subtitle: const LocalText(
                     'Hibou, chauves-souris et sons surprises',
                   ),
                   value: HorrorPreferences.instance.scares,
@@ -95,8 +108,8 @@ void showAudioSettings(
               ),
               ListTile(
                 leading: const Icon(Icons.download_for_offline_outlined),
-                title: const Text('Mes téléchargements'),
-                subtitle: const Text('Voix, stickers et thème Horreur'),
+                title: const LocalText('Mes téléchargements'),
+                subtitle: const LocalText('Voix, stickers et thème Horreur'),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => const DownloadsScreen(),
@@ -125,8 +138,8 @@ void showAudioSettings(
                   icon: const Icon(Icons.replay),
                   label: Text(
                     audio.scene == AudioScene.welcome
-                        ? 'Réécouter le hurlement'
-                        : 'Répéter le dernier appel',
+                        ? tr('Réécouter le hurlement')
+                        : tr('Répéter le dernier appel'),
                   ),
                 ),
               if (audio.error != null)
@@ -144,14 +157,14 @@ void showAudioSettings(
                     ),
                   ),
                   icon: const Icon(Icons.download),
-                  label: const Text('Télécharger le pack audio'),
+                  label: const LocalText('Télécharger le pack audio'),
                 ),
               const SizedBox(height: 12),
-              const Text(
+              const LocalText(
                 'En local, les sons de la partie sont diffusés uniquement chez le MDJ. Pense à connecter une enceinte.',
               ),
               const ExpansionTile(
-                title: Text('Crédits sonores'),
+                title: LocalText('Crédits sonores'),
                 children: [
                   Padding(
                     padding: EdgeInsets.all(12),
@@ -178,7 +191,7 @@ class AudioSettingsButton extends StatelessWidget {
   final void Function(String, bool)? onNarrationChange;
   @override
   Widget build(BuildContext context) => IconButton(
-    tooltip: 'Ambiance sonore',
+    tooltip: tr('Ambiance sonore'),
     onPressed: () =>
         showAudioSettings(context, onNarrationChange: onNarrationChange),
     icon: const Icon(Icons.volume_up_outlined),

@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import 'audio/classic_audio.dart';
 import 'challenges/challenges_screen.dart';
@@ -88,12 +89,12 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
     final enabled = _room?['voice_enabled'] == true;
     final tip = enabled ? 'join' : 'disabled';
     final message = enabled
-        ? 'Touche le casque pour rejoindre le vocal. Maintiens le micro pour parler et relâche pour le couper. Le cadenas garde le micro ouvert.'
+        ? tr('Touche le casque pour rejoindre le vocal. Maintiens le micro pour parler et relâche pour le couper. Le cadenas garde le micro ouvert.')
         : _host is OnlineHost
-        ? 'Tu es le MDJ. Active le vocal ci-dessous pour que les joueurs puissent se parler dès maintenant.'
+        ? tr('Tu es le MDJ. Active le vocal ci-dessous pour que les joueurs puissent se parler dès maintenant.')
         : _room?['auto_mdj'] != null
-        ? 'Le vocal est désactivé dans ce salon automatique. Utilise l’onglet Chats pour discuter.'
-        : 'Quand le MDJ active le vocal, touche le casque pour rejoindre la discussion. En attendant, utilise l’onglet Chats.';
+        ? tr('Le vocal est désactivé dans ce salon automatique. Utilise l’onglet Chats pour discuter.')
+        : tr('Quand le MDJ active le vocal, touche le casque pour rejoindre la discussion. En attendant, utilise l’onglet Chats.');
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -111,7 +112,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
           ? null
           : const Padding(
               padding: EdgeInsets.all(8),
-              child: Text(
+              child: LocalText(
                 'Le vocal nécessite une mise à jour du service de jeu.',
                 style: TextStyle(fontSize: 12),
               ),
@@ -122,18 +123,18 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
           ? TextButton.icon(
               onPressed: () => showVoiceSettings(context, _host as OnlineHost),
               icon: const Icon(Icons.headset_mic_outlined),
-              label: const Text('Configurer le vocal'),
+              label: const LocalText('Configurer le vocal'),
             ) : null;
       if (_host is OnlineHost) {
         return TextButton.icon(
           onPressed: () => showVoiceSettings(context, _host as OnlineHost),
           icon: const Icon(Icons.headset_mic_outlined),
-          label: const Text('Activer le vocal du salon'),
+          label: const LocalText('Activer le vocal du salon'),
         );
       }
       return const Padding(
         padding: EdgeInsets.all(6),
-        child: Text('Vocal désactivé dans ce salon', style: TextStyle(fontSize: 12)),
+        child: LocalText('Vocal désactivé dans ce salon', style: TextStyle(fontSize: 12)),
       );
     }
     return VoiceBar(
@@ -170,7 +171,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
     if (!available && mounted && _room != null && _appForeground) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
+          content: LocalText(
             'Les alertes en arrière-plan sont indisponibles. Vérifie les notifications de Mordeviel dans les réglages Android.',
           ),
         ),
@@ -233,21 +234,21 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
     final saved = await showDialog<List<String>>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Personnaliser les sentences'),
+        title: const LocalText('Personnaliser les sentences'),
         content: SizedBox(
           width: 420,
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
+                const LocalText(
                   'Huit mises en scène narratives, sans effet sur les pouvoirs.',
                 ),
                 for (var i = 0; i < fields.length; i++)
                   TextField(
                     controller: fields[i],
                     maxLength: 32,
-                    decoration: InputDecoration(labelText: 'Sentence ${i + 1}'),
+                    decoration: InputDecoration(labelText: trf("Sentence {0}", [i + 1])),
                   ),
               ],
             ),
@@ -256,7 +257,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Annuler'),
+            child: const LocalText('Annuler'),
           ),
           FilledButton(
             onPressed: () {
@@ -266,7 +267,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
                 fields.map((f) => f.text.trim()).toList(),
               );
             },
-            child: const Text('Appliquer'),
+            child: const LocalText('Appliquer'),
           ),
         ],
       ),
@@ -295,14 +296,14 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
       context: context,
       builder: (dialog) => StatefulBuilder(
         builder: (context, update) => AlertDialog(
-          title: const Text('Collections mélangées'),
+          title: const LocalText('Collections mélangées'),
           content: SizedBox(
             width: 520,
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
+                  const LocalText(
                     'Choisis l’édition de chaque carte : ses pouvoirs Classiques, Intense ou Horreur la suivent en partie mixte. Consulte le Codex avant de démarrer. L’environnement reste celui du salon.',
                   ),
                   for (final role in collectionCards)
@@ -329,13 +330,13 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
                             isExpanded: true,
                             decoration: InputDecoration(
                               labelText:
-                                  '${role.name}${((room['deck'] as Map)[role.id] as int? ?? 0) > 1 ? ' · carte ${copy + 1}' : ''}',
+                                  '${role.name}${((room['deck'] as Map)[role.id] as int? ?? 0) > 1 ? trf(" · carte {0}", [copy + 1]) : ''}',
                             ),
                             items: [
                               for (final style in CardAmbience.values)
                                 DropdownMenuItem(
                                   value: style.asset,
-                                  child: Text(style.label),
+                                  child: LocalText(style.label),
                                 ),
                             ],
                             onChanged: (value) => update(() {
@@ -355,11 +356,11 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialog),
-              child: const Text('Annuler'),
+              child: const LocalText('Annuler'),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialog, styles),
-              child: const Text('Appliquer les éditions'),
+              child: const LocalText('Appliquer les éditions'),
             ),
           ],
         ),
@@ -392,12 +393,12 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
       final id = await showDialog<int>(
         context: context,
         builder: (dialog) => SimpleDialog(
-          title: const Text('Inviter un compagnon'),
+          title: const LocalText('Inviter un compagnon'),
           children: [
             if (friends.isEmpty)
               const Padding(
                 padding: EdgeInsets.all(20),
-                child: Text(
+                child: LocalText(
                   'Retrouve tes joueurs récents dans Amis pour construire ton cercle.',
                 ),
               ),
@@ -418,7 +419,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('Invitation envoyée.')));
+        ).showSnackBar(const SnackBar(content: LocalText('Invitation envoyée.')));
       }
     } catch (error) {
       if (mounted) {
@@ -522,16 +523,16 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
           builder: (context, update) => AlertDialog(
             title: Text(
               host is OnlineHost
-                  ? 'Compléter le salon avec des bots'
-                  : 'Joueurs virtuels · Admin',
+                  ? tr('Compléter le salon avec des bots')
+                  : tr('Joueurs virtuels · Admin'),
             ),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   host is OnlineHost
-                      ? 'Les bots comblent les places manquantes, jouent leurs rôles et restent prêts. Prévois une carte par joueur. Les statistiques publiques sont désactivées pour cette partie.'
-                      : 'Partie locale de test, sans statistiques publiques. Tu gardes les commandes du MDJ. Prévois une carte par joueur.',
+                      ? tr('Les bots comblent les places manquantes, jouent leurs rôles et restent prêts. Prévois une carte par joueur. Les statistiques publiques sont désactivées pour cette partie.')
+                      : tr('Partie locale de test, sans statistiques publiques. Tu gardes les commandes du MDJ. Prévois une carte par joueur.'),
                 ),
                 const SizedBox(height: 16),
                 Row(
@@ -555,13 +556,13 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialog),
-                child: const Text('Annuler'),
+                child: const LocalText('Annuler'),
               ),
               FilledButton(
                 onPressed: players < 20
                     ? () => Navigator.pop(dialog, count)
                     : null,
-                child: const Text('Ajouter'),
+                child: const LocalText('Ajouter'),
               ),
             ],
           ),
@@ -896,8 +897,8 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
                     }
                   : null,
               continueLabel: widget.online && _client != null
-                  ? 'Continuer · voir mes défis'
-                  : 'Voir les rôles et retourner au village',
+                  ? tr('Continuer · voir mes défis')
+                  : tr('Voir les rôles et retourner au village'),
             );
             if (mounted && _client != null && widget.online) {
               await Navigator.of(context).push<void>(
@@ -1018,15 +1019,15 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: Text(_error!),
+              child: LocalText(_error!),
             ),
           ),
         if (!_connected && (_client != null || _host is OnlineHost))
           ListTile(
-            title: const Text('Connexion interrompue'),
+            title: const LocalText('Connexion interrompue'),
             trailing: TextButton(
               onPressed: _busy ? null : _reconnect,
-              child: const Text('Reconnecter'),
+              child: const LocalText('Reconnecter'),
             ),
           ),
         ..._lobby(
@@ -1074,15 +1075,15 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
                 Icons.speaker_outlined,
                 color: GameTheme.gold,
               ),
-              title: const Text(
+              title: const LocalText(
                 'Connecte une enceinte pour plus d’immersion',
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
               ),
-              subtitle: const Text(
+              subtitle: const LocalText(
                 'Les sons de la partie sont diffusés uniquement sur ton appareil de MDJ.',
               ),
               trailing: IconButton(
-                tooltip: 'Fermer le rappel',
+                tooltip: tr('Fermer le rappel'),
                 icon: const Icon(Icons.close),
                 onPressed: () =>
                     setState(() => _speakerReminderDismissed = true),
@@ -1174,16 +1175,16 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
             spacing: 12,
             children: [
               Text(
-                'Maison de ${player['nickname']}',
+                trf("Maison de {0}", [player['nickname']]),
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               Text(
                 player['connected'] == true
-                    ? 'Connecté au village'
-                    : 'Connexion interrompue · Maison conservée pendant la partie',
+                    ? tr('Connecté au village')
+                    : tr('Connexion interrompue · Maison conservée pendant la partie'),
               ),
               if (role == null)
-                const Text('L’identité de cet habitant reste secrète.'),
+                const LocalText('L’identité de cet habitant reste secrète.'),
               if (role != null)
                 FilledButton(
                   onPressed: () {
@@ -1201,8 +1202,8 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
                   },
                   child: Text(
                     _host != null
-                        ? 'Voir la carte · MDJ'
-                        : 'Consulter la carte',
+                        ? tr('Voir la carte · MDJ')
+                        : tr('Consulter la carte'),
                   ),
                 ),
               if (day || pack)
@@ -1213,7 +1214,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
                   },
                   icon: const Icon(Icons.chat_bubble_outline),
                   label: Text(
-                    day ? 'Discussion générale' : 'Discussion de la meute',
+                    day ? tr('Discussion générale') : tr('Discussion de la meute'),
                   ),
                 ),
             ],
@@ -1419,7 +1420,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
             );
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
-                content: Text(
+                content: LocalText(
                   'On vous attend pour débuter le jeu. Indiquez que vous êtes prêt.',
                 ),
               ),
@@ -1512,22 +1513,22 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(_host != null ? 'Fermer le salon ?' : 'Quitter le salon ?'),
+        title: LocalText(_host != null ? 'Fermer le salon ?' : 'Quitter le salon ?'),
         content: Text(
           _host != null
-              ? 'Tous les joueurs seront déconnectés.'
+              ? tr('Tous les joueurs seront déconnectés.')
               : _room != null && _room!['phase'] != 'lobby'
-              ? 'Quitter cet écran efface ta session privée sur cet appareil. Tu ne pourras plus récupérer ton rôle dans cette partie.'
-              : 'Tu pourras rejoindre de nouveau avec le même code.',
+              ? tr('Quitter cet écran efface ta session privée sur cet appareil. Tu ne pourras plus récupérer ton rôle dans cette partie.')
+              : tr('Tu pourras rejoindre de nouveau avec le même code.'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Rester'),
+            child: const LocalText('Rester'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Quitter'),
+            child: const LocalText('Quitter'),
           ),
         ],
       ),
@@ -1541,7 +1542,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text(
+              content: LocalText(
                 'Fermeture non confirmée par le serveur. Vérifie ta connexion et réessaie.',
               ),
             ),
@@ -1573,7 +1574,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
     if (closedByHost) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Le MDJ a fermé le salon.')));
+      ).showSnackBar(const SnackBar(content: LocalText('Le MDJ a fermé le salon.')));
     }
   }
 
@@ -1604,8 +1605,8 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
           : AppBar(
               title: Text(
                 widget.online
-                    ? 'Le village · En ligne'
-                    : 'Le village · Salon local',
+                    ? tr('Le village · En ligne')
+                    : tr('Le village · Salon local'),
               ),
               actions: const [AudioSettingsButton()],
             ),
@@ -1622,7 +1623,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
                         color: Theme.of(context).colorScheme.errorContainer,
                         child: Padding(
                           padding: const EdgeInsets.all(16),
-                          child: Text(_error!),
+                          child: LocalText(_error!),
                         ),
                       ),
                     if (_room == null)
@@ -1700,7 +1701,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Invitation copiée : partage-la avec tes amis.'),
+            content: LocalText('Invitation copiée : partage-la avec tes amis.'),
           ),
         );
       }
@@ -1708,7 +1709,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Impossible de copier l’invitation. Réessaie.'),
+            content: LocalText('Impossible de copier l’invitation. Réessaie.'),
           ),
         );
       }
@@ -1718,15 +1719,15 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
   }
 
   List<Widget> _entry() => [
-    Text(
+    LocalText(
       'Rassemble ton village',
       style: Theme.of(context).textTheme.headlineMedium,
     ),
     const SizedBox(height: 12),
     Text(
       widget.online
-          ? 'Rejoins le village de tes amis avec leur code de salon. Retrouvez le jeu sur $publicSiteUrl.'
-          : 'Connectez vos appareils au même Wi-Fi. Aucun compte ni accès Internet requis.',
+          ? trf("Rejoins le village de tes amis avec leur code de salon. Retrouvez le jeu sur {0}.", [publicSiteUrl])
+          : tr('Connectez vos appareils au même Wi-Fi. Aucun compte ni accès Internet requis.'),
     ),
     const SizedBox(height: 24),
     TextField(
@@ -1734,10 +1735,10 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
       focusNode: _nameFocus,
       enabled: !_busy,
       maxLength: 24,
-      decoration: const InputDecoration(
-        labelText: 'Pseudo de partie',
+      decoration: InputDecoration(
+        labelText: tr('Pseudo de partie'),
         helperText:
-            'Visible dans ce salon uniquement. Ton compte reste inchangé.',
+            tr('Visible dans ce salon uniquement. Ton compte reste inchangé.'),
         helperMaxLines: 2,
         border: OutlineInputBorder(),
       ),
@@ -1747,14 +1748,14 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
       isExpanded: true,
       initialValue: _appearance,
       key: const ValueKey('lobby-appearance'),
-      hint: const Text('Choisis Villageois ou Villageoise'),
-      decoration: const InputDecoration(
-        labelText: 'Sexe / apparence de la carte',
-        helperText: 'Choix visuel uniquement, sans effet sur les pouvoirs.',
+      hint: const LocalText('Choisis Villageois ou Villageoise'),
+      decoration: InputDecoration(
+        labelText: tr('Sexe / apparence de la carte'),
+        helperText: tr('Choix visuel uniquement, sans effet sur les pouvoirs.'),
       ),
       items: const [
-        DropdownMenuItem(value: 'male', child: Text('Masculin · Villageois')),
-        DropdownMenuItem(value: 'female', child: Text('Féminin · Villageoise')),
+        DropdownMenuItem(value: 'male', child: LocalText('Masculin · Villageois')),
+        DropdownMenuItem(value: 'female', child: LocalText('Féminin · Villageoise')),
       ],
       onChanged: _busy ? null : (value) => setState(() => _appearance = value),
     ),
@@ -1762,7 +1763,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
       const Center(
         child: Padding(
           padding: EdgeInsets.symmetric(vertical: 12),
-          child: Text(
+          child: LocalText(
             'mordeviel.newtechnologiestg.com',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
@@ -1774,7 +1775,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
     FilledButton.icon(
       onPressed: _busy ? null : () => _start(true),
       icon: const Icon(Icons.cottage_outlined),
-      label: const Text('Créer un salon · Je suis le MDJ'),
+      label: const LocalText('Créer un salon · Je suis le MDJ'),
     ),
     const Padding(
       padding: EdgeInsets.symmetric(vertical: 24),
@@ -1784,13 +1785,13 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
       FilledButton.icon(
         onPressed: _busy || _scanning ? null : _scanToJoin,
         icon: const Icon(Icons.qr_code_scanner),
-        label: const Text('Scanner pour rejoindre'),
+        label: const LocalText('Scanner pour rejoindre'),
       ),
     const SizedBox(height: 8),
     Text(
       widget.online
-          ? 'Pour rejoindre, saisis le code à six chiffres partagé par le MDJ.'
-          : 'Choisis ton pseudo, puis scanne le QR du MDJ. Ou saisis son adresse et son code ci-dessous.',
+          ? tr('Pour rejoindre, saisis le code à six chiffres partagé par le MDJ.')
+          : tr('Choisis ton pseudo, puis scanne le QR du MDJ. Ou saisis son adresse et son code ci-dessous.'),
     ),
     const SizedBox(height: 20),
     if (!widget.online)
@@ -1799,8 +1800,8 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
         enabled: !_busy,
         autocorrect: false,
         keyboardType: TextInputType.url,
-        decoration: const InputDecoration(
-          labelText: 'Adresse affichée par le MDJ',
+        decoration: InputDecoration(
+          labelText: tr('Adresse affichée par le MDJ'),
           hintText: '192.168.1.10:8080',
           border: OutlineInputBorder(),
         ),
@@ -1814,8 +1815,8 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
         FilteringTextInputFormatter.digitsOnly,
         LengthLimitingTextInputFormatter(6),
       ],
-      decoration: const InputDecoration(
-        labelText: 'Code du salon',
+      decoration: InputDecoration(
+        labelText: tr('Code du salon'),
         border: OutlineInputBorder(),
       ),
     ),
@@ -1823,7 +1824,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
     OutlinedButton.icon(
       onPressed: _busy ? null : () => _start(false),
       icon: const Icon(Icons.group_add_outlined),
-      label: const Text('Rejoindre le village'),
+      label: const LocalText('Rejoindre le village'),
     ),
     if (_busy)
       const Padding(
@@ -1831,7 +1832,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
         child: Center(child: CircularProgressIndicator()),
       ),
     const SizedBox(height: 24),
-    const Text(
+    const LocalText(
       'Créez votre salon, choisissez les rôles et découvrez votre carte secrète. Le MDJ guide les nuits, les débats et les votes.',
     ),
   ];
@@ -1870,8 +1871,8 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
         setState(() {
           _busy = false;
           _error = widget.online
-              ? 'Reconnexion impossible. Vérifie Internet et réessaie.'
-              : 'Reconnexion impossible. Vérifie le Wi-Fi et réessaie.';
+              ? tr('Reconnexion impossible. Vérifie Internet et réessaie.')
+              : tr('Reconnexion impossible. Vérifie le Wi-Fi et réessaie.');
         });
       }
     }
@@ -1987,8 +1988,8 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
           ].contains(section))
         SwitchListTile(
           key: const ValueKey('player-ready-control'),
-          title: const Text('Je suis prêt'),
-          subtitle: const Text(
+          title: const LocalText('Je suis prêt'),
+          subtitle: const LocalText(
             'Je confirme les règles. Je reste prêt en arrière-plan et une alerte m’avertira au lancement si les notifications sont autorisées.',
           ),
           value: self['ready'] as bool,
@@ -2018,34 +2019,34 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
           icon: const Icon(Icons.smart_toy_outlined),
           label: Text(
             _addingBots
-                ? 'Connexion des bots…'
-                : 'Ajouter des joueurs virtuels',
+                ? tr('Connexion des bots…')
+                : tr('Ajouter des joueurs virtuels'),
           ),
         ),
       if (section == VillageDestination.preparation) ...[
         Text(
           !started
-              ? 'Le village se rassemble'
+              ? tr('Le village se rassemble')
               : _room!['phase'] == 'ended'
-              ? 'La partie est terminée'
+              ? tr('La partie est terminée')
               : day
-              ? 'Le village est en conseil'
+              ? tr('Le village est en conseil')
               : _room!['phase'] == 'role_reveal'
-              ? 'Découvrez vos cartes'
-              : 'Le village vit son histoire',
+              ? tr('Découvrez vos cartes')
+              : tr('Le village vit son histoire'),
           style: Theme.of(context).textTheme.headlineMedium,
         ),
         const SizedBox(height: 16),
-        Text('Code du salon', style: Theme.of(context).textTheme.labelLarge),
+        LocalText('Code du salon', style: Theme.of(context).textTheme.labelLarge),
         SelectableText(
           _room!['code'] as String,
           style: Theme.of(context).textTheme.displaySmall,
         ),
-        Text('Maître du jeu : ${_room!['host']}'),
+        Text(trf("Maître du jeu : {0}", [_room!['host']])),
         OutlinedButton.icon(
           onPressed: () => showGameCodex(context, _room!),
           icon: const Icon(Icons.menu_book),
-          label: const Text('Codex et règles de la partie'),
+          label: const LocalText('Codex et règles de la partie'),
         ),
         const SizedBox(height: 16),
       ],
@@ -2091,7 +2092,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
                 pack && _nightPrivate?['can_act'] == true))
           TextButton.icon(
             icon: const Icon(Icons.add_reaction_outlined),
-            label: const Text('Réagir sur ma maison'),
+            label: const LocalText('Réagir sur ma maison'),
             onPressed: () async {
               final sticker = await showStickerPicker(context);
               if (!mounted || sticker == null || _room == null) return;
@@ -2106,9 +2107,9 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
         Text(
           started
               ? (day
-                    ? 'Le conseil vous attend'
-                    : 'Le village retient son souffle')
-              : 'Votre histoire commence ici',
+                    ? tr('Le conseil vous attend')
+                    : tr('Le village retient son souffle'))
+              : tr('Votre histoire commence ici'),
           style: Theme.of(context).textTheme.headlineSmall,
         ),
         const SizedBox(height: 12),
@@ -2127,7 +2128,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
                 ? Icons.forum_outlined
                 : Icons.nights_stay_outlined,
           ),
-          label: Text(
+          label: LocalText(
             !started
                 ? 'Préparer la partie'
                 : day
@@ -2141,7 +2142,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
           OutlinedButton.icon(
             onPressed: _showInviteQr,
             icon: const Icon(Icons.qr_code_2),
-            label: const Text('Inviter par QR code'),
+            label: const LocalText('Inviter par QR code'),
           ),
       ],
       if (section == VillageDestination.village ||
@@ -2157,17 +2158,17 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
                   children: [
                     Text(
                       widget.online
-                          ? 'Joueurs virtuels · MDJ'
-                          : 'Simulation · Administrateur',
+                          ? tr('Joueurs virtuels · MDJ')
+                          : tr('Simulation · Administrateur'),
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
+                    const LocalText(
                       'Les bots décident seuls. Lance les appels et les votes avec les commandes du MDJ.',
                     ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Pause des bots'),
+                      title: const LocalText('Pause des bots'),
                       value: _botsPaused,
                       onChanged: !_connected
                           ? null
@@ -2176,21 +2177,21 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
                     DropdownButtonFormField<int>(
                       key: ValueKey('bot-speed-$_botDelay'),
                       initialValue: _botDelay,
-                      decoration: const InputDecoration(
-                        labelText: 'Vitesse de décision',
+                      decoration: InputDecoration(
+                        labelText: tr('Vitesse de décision'),
                       ),
                       items: const [
                         DropdownMenuItem(
                           value: 250,
-                          child: Text('Rapide · 0,25 s'),
+                          child: LocalText('Rapide · 0,25 s'),
                         ),
                         DropdownMenuItem(
                           value: 900,
-                          child: Text('Normale · 0,9 s'),
+                          child: LocalText('Normale · 0,9 s'),
                         ),
                         DropdownMenuItem(
                           value: 2500,
-                          child: Text('Lente · 2,5 s'),
+                          child: LocalText('Lente · 2,5 s'),
                         ),
                       ],
                       onChanged: (value) {
@@ -2207,7 +2208,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
         if (_room?['test_mode'] == true || _room?['has_bots'] == true)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
-            child: Text(
+            child: LocalText(
               'PARTIE AVEC BOTS · Statistiques publiques désactivées',
               style: TextStyle(
                 color: GameTheme.gold,
@@ -2229,12 +2230,12 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
               covered: true,
             ),
             icon: const Icon(Icons.style_outlined),
-            label: const Text('Ma carte secrète'),
+            label: const LocalText('Ma carte secrète'),
           ),
       ],
       if (section == VillageDestination.actions) ...[
         if (!started)
-          const Text('La partie commencera après la préparation du salon.'),
+          const LocalText('La partie commencera après la préparation du salon.'),
         if (game != null &&
             (game['vote_result'] as Map?)?['eliminated'] != null)
           SentenceWheel(
@@ -2303,15 +2304,15 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
                 icon: const Icon(Icons.copy),
                 label: Text(
                   _copyingInvitation
-                      ? 'Préparation de l’invitation…'
-                      : 'Copier l’invitation en ligne',
+                      ? tr('Préparation de l’invitation…')
+                      : tr('Copier l’invitation en ligne'),
                 ),
               ),
             const SizedBox(height: 12),
             Text(
               widget.online
-                  ? 'Copie l’invitation pour partager le site, le code du salon et le lien de téléchargement disponible.'
-                  : 'Partage une adresse Wi-Fi et le code avec tes amis :',
+                  ? tr('Copie l’invitation pour partager le site, le code du salon et le lien de téléchargement disponible.')
+                  : tr('Partage une adresse Wi-Fi et le code avec tes amis :'),
             ),
             if (!widget.online)
               for (final address in _addresses)
@@ -2319,19 +2320,19 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
                   contentPadding: EdgeInsets.zero,
                   title: SelectableText(address),
                   trailing: IconButton(
-                    tooltip: 'Copier l’adresse',
+                    tooltip: tr('Copier l’adresse'),
                     icon: const Icon(Icons.copy),
                     onPressed: () =>
                         Clipboard.setData(ClipboardData(text: address)),
                   ),
                 ),
             if (!widget.online && _addresses.isEmpty)
-              const Text(
+              const LocalText(
                 'Aucune adresse réseau détectée. Vérifie ta connexion Wi-Fi.',
               ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Accepter de nouveaux joueurs'),
+              title: const LocalText('Accepter de nouveaux joueurs'),
               value: !(_room!['locked'] as bool),
               onChanged: (value) => _host!.setLocked(!value),
             ),
@@ -2343,18 +2344,18 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
             DropdownButtonFormField<String>(
               isExpanded: true,
               initialValue: _room?['visual_pack'] as String? ?? 'classic',
-              decoration: const InputDecoration(
-                labelText: 'Habillage du salon · gratuit',
+              decoration: InputDecoration(
+                labelText: tr('Habillage du salon · gratuit'),
               ),
               items: const [
-                DropdownMenuItem(value: 'classic', child: Text('Classique')),
+                DropdownMenuItem(value: 'classic', child: LocalText('Classique')),
                 DropdownMenuItem(
                   value: 'horror',
-                  child: Text('Horreur · Téléchargeable'),
+                  child: LocalText('Horreur · Téléchargeable'),
                 ),
                 DropdownMenuItem(
                   value: 'intense',
-                  child: Text('Intense Premium · Gratuit'),
+                  child: LocalText('Intense Premium · Gratuit'),
                 ),
               ],
               onChanged: (value) async {
@@ -2374,30 +2375,30 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
                 }
               },
             ),
-            const Text(
+            const LocalText(
               'Le décor est partagé. Les pouvoirs suivent chaque carte : consulte le Codex pour les variantes Intense/Horreur.',
             ),
             OutlinedButton.icon(
               onPressed: _editSentences,
               icon: const Icon(Icons.edit_outlined),
-              label: const Text('Modifier les sentences de la roue'),
+              label: const LocalText('Modifier les sentences de la roue'),
             ),
             OutlinedButton.icon(
               onPressed: _editCardStyles,
               icon: const Icon(Icons.style_outlined),
-              label: const Text('Personnaliser les cartes · Mode Mixte'),
+              label: const LocalText('Personnaliser les cartes · Mode Mixte'),
             ),
             if (widget.online)
               OutlinedButton.icon(
                 onPressed: _inviteFriend,
                 icon: const Icon(Icons.person_add_alt),
-                label: const Text('Inviter un ami'),
+                label: const LocalText('Inviter un ami'),
               ),
             Text(
-              'Composition · $total cartes / ${players.length} joueurs',
+              trf("Composition · {0} cartes / {1} joueurs", [total, players.length]),
               style: Theme.of(context).textTheme.titleLarge,
             ),
-            const Text(
+            const LocalText(
               'Chaque modification remet les joueurs en attente de confirmation.',
             ),
             for (final role in playableClassicRoles)
@@ -2408,14 +2409,14 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
                   role.id == 'villager' || role.id == 'werewolf'
                       ? role.camp
                       : role.id == 'sisters'
-                      ? 'Village · Deux cartes ensemble'
-                      : '${role.camp} · Unique',
+                      ? tr('Village · Deux cartes ensemble')
+                      : trf("{0} · Unique", [tr((role.camp).toString())]),
                 ),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      tooltip: 'Retirer ${role.name}',
+                      tooltip: trf("Retirer {0}", [role.name]),
                       icon: const Icon(Icons.remove_circle_outline),
                       onPressed: (deck[role.id] ?? 0) > 0
                           ? () => _configure(
@@ -2427,7 +2428,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
                     ),
                     Text('${deck[role.id] ?? 0}'),
                     IconButton(
-                      tooltip: 'Ajouter ${role.name}',
+                      tooltip: trf("Ajouter {0}", [role.name]),
                       icon: const Icon(Icons.add_circle_outline),
                       onPressed:
                           (deck[role.id] ?? 0) <
@@ -2448,15 +2449,15 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
               ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Variante Voyante : camp uniquement'),
-              subtitle: const Text('Désactivé : elle découvre le rôle exact.'),
+              title: const LocalText('Variante Voyante : camp uniquement'),
+              subtitle: const LocalText('Désactivé : elle découvre le rôle exact.'),
               value: _room!['seer_camp_only'] == true,
               onChanged: (value) => _host!.configure(deck, campOnly: value),
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Révéler les cartes à l’élimination'),
-              subtitle: const Text(
+              title: const LocalText('Révéler les cartes à l’élimination'),
+              subtitle: const LocalText(
                 'Sinon les autres joueurs voient un dos de carte. Ce choix est public au Codex.',
               ),
               value: _room!['reveal_roles_on_death'] == true,
@@ -2467,8 +2468,8 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
               ),
             ),
             SwitchListTile(
-              title: const Text('Révéler la Sorcière au joueur sauvé'),
-              subtitle: const Text(
+              title: const LocalText('Révéler la Sorcière au joueur sauvé'),
+              subtitle: const LocalText(
                 'Son pseudo est montré uniquement à la personne sauvée par sa potion de vie.',
               ),
               value: _room!['reveal_rescuer'] == true,
@@ -2479,7 +2480,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
               ),
             ),
             if (_room!['launch_error'] != null)
-              Text(_room!['launch_error'] as String),
+              LocalText(_room!['launch_error'] as String),
             const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: players.any((p) => p['ready'] != true)
@@ -2495,18 +2496,18 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
                       final confirm = await showDialog<bool>(
                         context: context,
                         builder: (context) => AlertDialog(
-                          title: const Text('Distribuer les rôles ?'),
+                          title: const LocalText('Distribuer les rôles ?'),
                           content: Text(
-                            '$total cartes seront distribuées secrètement. La composition sera verrouillée.',
+                            trf("{0} cartes seront distribuées secrètement. La composition sera verrouillée.", [total]),
                           ),
                           actions: [
                             TextButton(
                               onPressed: () => Navigator.pop(context, false),
-                              child: const Text('Annuler'),
+                              child: const LocalText('Annuler'),
                             ),
                             FilledButton(
                               onPressed: () => Navigator.pop(context, true),
-                              child: const Text('Distribuer'),
+                              child: const LocalText('Distribuer'),
                             ),
                           ],
                         ),
@@ -2529,12 +2530,12 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
                     }
                   : null,
               icon: const Icon(Icons.play_arrow),
-              label: const Text('Lancer et distribuer les rôles'),
+              label: const LocalText('Lancer et distribuer les rôles'),
             ),
           ] else
             ExpansionTile(
-              title: const Text('Distribution privée · MDJ'),
-              subtitle: const Text('À consulter à l’abri des regards'),
+              title: const LocalText('Distribution privée · MDJ'),
+              subtitle: const LocalText('À consulter à l’abri des regards'),
               children: [
                 for (final player in players)
                   ListTile(
@@ -2549,11 +2550,11 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
               ],
             ),
           const SizedBox(height: 12),
-          const Text(
+          const LocalText(
             'Garde cette application ouverte au premier plan. Le MDJ ne compte pas parmi les joueurs.',
           ),
           ExpansionTile(
-            title: const Text('Diagnostic des connexions'),
+            title: const LocalText('Diagnostic des connexions'),
             children: [
               for (final line
                   in (_room!['connection_diagnostics'] as List? ?? const []))
@@ -2564,14 +2565,14 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
           const SizedBox(height: 16),
           Text(
             _connected
-                ? 'Connecté au village'
-                : 'Déconnecté — garde cet écran pour récupérer ta session.',
+                ? tr('Connecté au village')
+                : tr('Déconnecté — garde cet écran pour récupérer ta session.'),
           ),
           if (!_connected)
             FilledButton.icon(
               onPressed: _busy ? null : _reconnect,
               icon: const Icon(Icons.refresh),
-              label: Text(_busy ? 'Reconnexion…' : 'Se reconnecter'),
+              label: Text(_busy ? tr('Reconnexion…') : tr('Se reconnecter')),
             ),
           if (started && _connected && _role != null)
             FilledButton.icon(
@@ -2585,26 +2586,26 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
                 covered: true,
               ),
               icon: const Icon(Icons.visibility_outlined),
-              label: const Text('Consulter ma carte secrète'),
+              label: const LocalText('Consulter ma carte secrète'),
             ),
           if (!started)
             Text(
               _room!['locked'] == true
-                  ? 'Les inscriptions sont fermées.'
-                  : 'Les inscriptions sont ouvertes.',
+                  ? tr('Les inscriptions sont fermées.')
+                  : tr('Les inscriptions sont ouvertes.'),
             ),
         ],
         const SizedBox(height: 24),
         Text(
           started
-              ? '${players.length} joueurs · Distribution terminée'
-              : '${players.length}/${_room!['capacity'] ?? 20} joueurs · $ready prêts',
+              ? trf("{0} joueurs · Distribution terminée", [players.length])
+              : trf("{0}/{1} joueurs · {2} prêts", [players.length, _room!['capacity'] ?? 20, ready]),
           style: Theme.of(context).textTheme.titleLarge,
         ),
         if (players.isEmpty)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 24),
-            child: Text('Les maisons attendent leurs habitants…'),
+            child: LocalText('Les maisons attendent leurs habitants…'),
           ),
         for (final player in players)
           Card(
@@ -2619,9 +2620,9 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
                     : Icons.person_outline,
               ),
               title: Text(
-                '${player['nickname']}${player['is_bot'] == true ? ' · Virtuel' : ''}${player['id'] == _client?.id ? ' (toi)' : ''}',
+                '${player['nickname']}${player['is_bot'] == true ? tr(' · Virtuel') : ''}${player['id'] == _client?.id ? tr(' (toi)') : ''}',
               ),
-              subtitle: Text(
+              subtitle: LocalText(
                 !started &&
                         player['background'] == true &&
                         player['ready'] == true
@@ -2642,7 +2643,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
               trailing: _host == null || started
                   ? null
                   : IconButton(
-                      tooltip: 'Retirer ce joueur',
+                      tooltip: tr('Retirer ce joueur'),
                       icon: const Icon(Icons.person_remove_outlined),
                       onPressed: () async {
                         try {
@@ -2661,18 +2662,18 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
         const SizedBox(height: 24),
         Text(
           started
-              ? 'Le MDJ dirige les appels, la discussion et les votes du village.'
-              : 'Pack ${switch (_room?["pack_label"]) {
-                  "mixed" => "Mixte",
-                  "horror" => "Horreur",
-                  "intense" => "Intense Premium · Gratuit",
-                  _ => "Classique",
-                }} · 4 joueurs minimum, hors MDJ.',
+              ? tr('Le MDJ dirige les appels, la discussion et les votes du village.')
+              : trf("Pack {0} · 4 joueurs minimum, hors MDJ.", [switch (_room?["pack_label"]) {
+                  "mixed" => tr("Mixte"),
+                  "horror" => tr("Horreur"),
+                  "intense" => tr("Intense Premium · Gratuit"),
+                  _ => tr("Classique"),
+                }]),
         ),
         const SizedBox(height: 16),
         OutlinedButton(
           onPressed: _leaveRoom,
-          child: Text(_host != null ? 'Fermer le salon' : 'Quitter le salon'),
+          child: LocalText(_host != null ? 'Fermer le salon' : 'Quitter le salon'),
         ),
       ],
     ];

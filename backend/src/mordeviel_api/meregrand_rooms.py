@@ -38,7 +38,7 @@ class Entrance(BaseModel):
 
 
 class Command(BaseModel):
-    command: int = Field(ge=0, le=26)
+    command: int = Field(ge=0, le=30)
     value: int = 0
     data: list[float] = Field(default_factory=list, max_length=256)
     text: str | None = Field(default=None, max_length=240)
@@ -137,6 +137,48 @@ def _eligible(seat):
     return bool(seat and not seat['Observer'] and not seat.get('eliminated'))
 
 
+def _arrival(room, seat, target, *, placed=None):
+    occupied = ([p['position'] for p in room['seats'].values() if p is not seat and _eligible(p)]
+                if placed is None else placed)
+    for i in range(17 if placed is None else 1 + 8 * len(placed)):
+        angle = i * math.pi / 4
+        radius = ((i + 7) // 8) * .95
+        point = [target[0] + radius * math.cos(angle), target[1], target[2] + radius * math.sin(angle)]
+        if all(math.dist(point, other) >= .85 for other in occupied):
+            return point
+    return None
+
+
+def _strike(room, wolf, kind, name, now):
+    if (room['phase'] != 5 or not _eligible(wolf) or wolf['role'] != 2
+            or kind not in (1, 2, 3) or now < wolf.get('next_hit', 0)
+            or now >= room['night_ends']):
+        return
+    duel = room.get('grab_duel') or {}
+    if duel.get('Wolf') == wolf['Name']:
+        return
+    jump = kind == 3
+    if jump and (room.get('malefic_name') != wolf['Name'] or room.get('malefic_night') != room['night_ends']
+                 or now < wolf.get('next_jump', 0)):
+        return
+    if jump:
+        wolf['next_jump'] = now + 30
+    yaw = math.radians(wolf.get('yaw', 0))
+    wolf['next_hit'] = now + (.6 if kind == 1 else 1.1)
+    for p in room['seats'].values():
+        if (not _eligible(p) or p['role'] != 1 or p.get('hidden') or duel.get('Rubine') == p['Name']
+                or (not jump and p['Name'] != name)):
+            continue
+        dx, dy, dz = (a-b for a, b in zip(p['position'], wolf['position']))
+        distance = math.hypot(dx, dz)
+        if abs(dy) > 1.2 or distance > (5 if jump else 1.75):
+            continue
+        if not jump and dx*math.sin(yaw) + dz*math.cos(yaw) < .1*distance:
+            continue
+        p['hit_total'] = p.get('hit_total', 0) + (4 if jump else 2)
+        p['hit_kind'] = kind
+
+
 def _council_seat(room, token):
     if token not in room.get('candidates', ()) or not _eligible(room['seats'].get(token)):
         return False
@@ -168,6 +210,7 @@ def _advance_phase(room):
             room['night_ends'] = room['day_ends'] + room['night']
             room['lantern_fault_at'] = room['day_ends'] + 22 + secrets.randbelow(24)
         elif room['phase'] == 5 and now >= room['night_ends']:
+            room['traps'] = [t for t in room.get('traps', ()) if not t['Victim']]
             room.update(phase=6, council_ends=room['night_ends']+5, condemned='', condemned_wolf=False,
                         council_number=room.get('council_number', 0)+1,
                         candidates=[token for token, seat in room['seats'].items() if _eligible(seat)])
@@ -281,6 +324,34 @@ def _persist_finished_match(request, room):
         return
 
 
+def _trap_command(room, seat, cmd, value, data):
+    if not _eligible(seat) or any(not math.isfinite(v) or abs(v) > 10000 for v in data):
+        return 'Piège indisponible.'
+    traps = room.setdefault('traps', [])
+    if cmd == 29:
+        if (room['phase'] != 4 or seat['role'] != 1 or not 0 <= value <= 3 or len(data) != 3
+                or math.dist(data, seat['position']) > (4 if value == 3 else 2)
+                or len(traps) >= 120):
+            return 'Pose refusée.'
+        if any(not t['Victim'] and abs(t['Y']-data[1]) < .8
+               and math.hypot(t['X']-data[0], t['Z']-data[2]) < 1.5 for t in traps):
+            return 'Emplacement occupé.'
+        room['trap_seq'] = room.get('trap_seq', 0) + 1
+        traps.append(dict(Id=room['trap_seq'], Kind=value, Owner=seat['Name'], Victim='',
+                          X=data[0], Y=data[1], Z=data[2]))
+        return ''
+    trap = next((t for t in traps if t['Id'] == value), None)
+    if (room['phase'] != 5 or seat['role'] != 2 or seat.get('hidden') or not trap or trap['Victim']
+            or len(data) != 3 or math.dist(data, seat['position']) > 2.5):
+        return 'Déclenchement refusé.'
+    fridge = trap['Kind'] == 3
+    if (abs(data[1]-trap['Y']) > (1.2 if fridge else .65)
+            or math.hypot(data[0]-trap['X'], data[2]-trap['Z']) > (2.35 if fridge else .66)):
+        return 'Piège hors de portée.'
+    trap['Victim'] = seat['Name']
+    return ''
+
+
 def _snapshot(code, room, seat, error='', request=None):
     _advance_phase(room)
     if request is not None:
@@ -301,7 +372,8 @@ def _snapshot(code, room, seat, error='', request=None):
             actor = {'Name': player['Name'], 'Start': player['start'], 'Form': form,
                      'X': x, 'Y': y, 'Z': z, 'Yaw': player['yaw'], 'Speed': player['speed'],
                      'StepSurface': player.get('step_surface', 0) if time.monotonic() - player['motion_at'] < .8 and player['speed'] > .18 else 0,
-                     'Hidden': player.get('hidden', False)}
+                     'Hidden': player.get('hidden', False), 'HitTotal': player.get('hit_total', 0),
+                     'HitKind': player.get('hit_kind', 0), 'DeniedHide': player.get('denied_hide', 0)}
             quick_at = player.get('quick_at', 0)
             if room['phase'] in (4, 5) and now - quick_at < 3 and seat['Name'] in player.get('quick_recipients', ()):
                 actor.update(QuickAt=quick_at, QuickIndex=player['quick_index'])
@@ -313,10 +385,11 @@ def _snapshot(code, room, seat, error='', request=None):
     # A public seat is intentionally constructed without the secret role field.
     return {'Code': code, 'Phase': room['phase'], 'WolfCount': room['wolves'],
                 'GrabDuel': ({k: duel[k] for k in ('Id', 'Wolf', 'Rubine', 'StartAt', 'EndAt', 'WolfPresses', 'RubinePresses', 'Result')} if duel else None),
+                'Traps': room.get('traps', []),
                 'Seats': [{'Name': p['Name'], 'IsHost': p['IsHost'], 'Observer': p['Observer'],
                            'Ready': p['Ready'], 'HasStart': p['HasStart'],
-                           'Role': int(p['role']) if room['phase'] == 11 else 0,
-                           'Avatar': p.get('avatar') or {}}
+                           **({'Role': int(p['role'])} if room['phase'] == 11 else {}),
+                           **({'Avatar': p['avatar']} if p.get('avatar') else {})}
                        for p in room['seats'].values()],
                 'IsHost': seat['IsHost'], 'Observer': seat['Observer'], 'Ready': seat['Ready'],
                 'OwnName': seat['Name'], 'OwnStart': seat.get('start', -1), 'OwnRole': seat['role'], 'ReminderCount': 0, 'Error': error,
@@ -466,6 +539,17 @@ def game_profile_portrait(request: Request, authorization: str = Header(default=
     return FileResponse(path, media_type=media, headers={'Cache-Control':'private,max-age=300'})
 
 
+def _unity_portrait(path):
+    from io import BytesIO
+    from PIL import Image
+    from fastapi.responses import Response
+    with Image.open(path) as image:
+        image.thumbnail((384, 384))
+        output = BytesIO()
+        image.convert('RGBA').save(output, 'PNG')
+    return Response(output.getvalue(), media_type='image/png', headers={'Cache-Control': 'private,max-age=300'})
+
+
 @router.get('/account-portrait/{target_id}')
 def game_account_portrait(target_id: int, request: Request, authorization: str = Header(default='')):
     """Serve a lobby member's selected avatar to authenticated Mordeviel players only."""
@@ -486,13 +570,15 @@ def game_account_portrait(target_id: int, request: Request, authorization: str =
         name = str(avatar.get('photo_url') or '').rsplit('/', 1)[-1]
         if len(name) == 37 and name.endswith('.webp') and all(c in '0123456789abcdef' for c in name[:-5]):
             path = directory(db) / name
-            if path.is_file(): return FileResponse(path, media_type='image/webp', headers={'Cache-Control':'private,max-age=300'})
+            if path.is_file(): return _unity_portrait(path)
     entry = next((item for item in CATALOG if item['id'] == avatar.get('id')), None)
     pack = next((item for item in content_packs.catalog().get('packs', []) if item.get('id') == (entry or {}).get('pack_id')), None)
     file = next((item for item in (pack or {}).get('files', []) if item.get('asset') == (entry or {}).get('asset')), None)
     if not pack or not file: raise HTTPException(404, 'Portrait indisponible.')
     path = content_packs.root() / pack['id'] / pack['version'] / file['sha256']
     if not path.is_file(): raise HTTPException(404, 'Portrait indisponible.')
+    if entry['asset'].lower().endswith('.webp'):
+        return _unity_portrait(path)
     media = 'image/png' if entry['asset'].lower().endswith('.png') else 'image/jpeg'
     return FileResponse(path, media_type=media, headers={'Cache-Control':'private,max-age=300'})
 
@@ -527,7 +613,7 @@ def verify_game_ticket(data: AccessTicketRequest, request: Request):
         user = c.execute('SELECT nickname,banned FROM users WHERE id=?', (record[0],)).fetchone()
     if user is None or user['banned']:
         raise HTTPException(403, 'Compte Mordeviel indisponible.')
-    return {'Nickname': user['nickname']}
+    return {'Nickname': user['nickname'], 'AccountId': record[0]}
 
 @router.post('')
 def create(data: Entrance, request: Request, authorization: str = Header(default="")):
@@ -584,10 +670,13 @@ def poll(code: str, request: Request, authorization: str | None = Header(default
 def _try_load(room):
     if room['phase'] != 2 or 'starts' not in room or any(not p['HasStart'] for p in room['seats'].values() if not p['Observer']):
         return
+    placed = []
     for p in room['seats'].values():
         p['loaded'] = False
         if not p['Observer']:
-            p['position'] = room['starts'][p['start'] * 3:p['start'] * 3 + 3]
+            target = room['starts'][p['start'] * 3:p['start'] * 3 + 3]
+            p['position'] = _arrival(room, p, target, placed=placed)
+            placed.append(p['position'])
             p['yaw'], p['speed'] = 0., 0.
     room['phase'] = 3
     _record_event(room, 'La partie commence', 'Les joueurs arrivent dans la clairière.', kind='match_start')
@@ -610,6 +699,10 @@ def command(code: str, data: Command, request: Request, authorization: str | Non
                 _record_event(room, 'Un joueur est éliminé', f"{seat['Name']} a été éliminé.", actor=seat['Name'], kind='elimination')
         elif seat.get('eliminated') and cmd != 17:
             error = 'Action indisponible pour un fantôme.'
+        elif cmd in (29, 30):
+            error = _trap_command(room, seat, cmd, value, payload)
+        elif cmd == 28:
+            _strike(room, seat, value, data.text, time.time())
         elif cmd == 24:
             now = time.time()
             _advance_grab_duel(room, now)
@@ -734,7 +827,8 @@ def command(code: str, data: Command, request: Request, authorization: str | Non
         elif cmd == 11 and room['phase'] in (4, 5) and not seat['Observer']:
             now = time.monotonic()
             elapsed = min(2, max(0, now - seat['motion_at']))
-            if (len(payload) not in (5, 6, 7) or (len(payload) >= 6 and payload[5] not in (0, 1, 2)) or (len(payload) == 7 and payload[6] not in (0, 1)) or any(not math.isfinite(n) for n in payload)
+            if (len(payload) not in (5, 6, 7, 8) or (len(payload) >= 6 and payload[5] not in (0, 1, 2)) or (len(payload) >= 7 and payload[6] not in (0, 1)) or any(not math.isfinite(n) for n in payload)
+                    or (len(payload) == 8 and (not payload[7].is_integer() or abs(payload[7]) > 16777215))
                     or any(abs(n) > 10000 for n in payload[:3]) or not 0 <= payload[4] <= 7
                     or sum((payload[i] - seat['position'][i]) ** 2 for i in (0, 2)) > (7 * elapsed + .35) ** 2
                     or abs(payload[1] - seat['position'][1]) > 8 * elapsed + 1):
@@ -742,7 +836,11 @@ def command(code: str, data: Command, request: Request, authorization: str | Non
             else:
                 seat['position'], seat['yaw'], seat['speed'], seat['motion_at'] = payload[:3], payload[3] % 360, payload[4], now
                 seat['step_surface'] = int(payload[5]) if len(payload) >= 6 else 0
-                seat['hidden'] = len(payload) == 7 and payload[6] == 1
+                key = int(payload[7]) if len(payload) == 8 and payload[6] else 0
+                busy = key and any(p is not seat and _eligible(p) and p.get('hide_key') == key
+                                   for p in room['seats'].values())
+                seat['denied_hide'], seat['hide_key'] = (key, 0) if busy else (0, key)
+                seat['hidden'] = len(payload) >= 7 and payload[6] == 1 and not busy
         elif cmd == 13 and room['phase'] == 5 and not seat['Observer'] and seat['role'] == 2 and time.time() < room.get('night_ends', 0):
             if room.get('malefic_night') != room['night_ends']:
                 room['malefic_night'] = room['night_ends']
@@ -809,7 +907,11 @@ def command(code: str, data: Command, request: Request, authorization: str | Non
                     or abs(seat['position'][1] - route['source'][1]) >= 5):
                 error = 'Passage refusé.'
             else:
-                seat['position'], seat['speed'], seat['motion_at'] = route['target'][:], 0., time.monotonic()
+                point = _arrival(room, seat, route['target'])
+                if point is None:
+                    error = 'Passage occupé.'
+                else:
+                    seat.update(position=point, speed=0., motion_at=time.monotonic(), hide_key=0)
         else:
             error = 'Commande indisponible.'
         return _snapshot(code, room, seat, error, request=request)

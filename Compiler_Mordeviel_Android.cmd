@@ -20,7 +20,7 @@ exit /b 2
 set "PS7=%ProgramFiles%\PowerShell\7\pwsh.exe"
 if not exist "%PS7%" set "PS7=%USERPROFILE%\.cache\codex-runtimes\codex-primary-runtime\dependencies\native\powershell\pwsh.exe"
 if not exist "%PS7%" set "PS7=pwsh.exe"
-"%PS7%" -NoProfile -ExecutionPolicy Bypass -File "%ROOT%scripts\compiler-oppo-release.ps1" -Mordeviel %2
+"%PS7%" -NoProfile -ExecutionPolicy Bypass -File "%ROOT%scripts\compiler-oppo-release.ps1" -Mordeviel %2 %3
 exit /b %errorlevel%
 :DEBUG_COMPLET
 echo Preparation du projet Unity filtre sur D:...

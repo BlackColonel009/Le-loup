@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -43,7 +44,7 @@ class _InviteQrCardState extends State<InviteQrCard> {
       return const Card(
         child: Padding(
           padding: EdgeInsets.all(20),
-          child: Text(
+          child: LocalText(
             'Connecte le MDJ au Wi-Fi pour afficher le QR code du salon.',
           ),
         ),
@@ -59,12 +60,12 @@ class _InviteQrCardState extends State<InviteQrCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
+            LocalText(
               'Inviter par QR code',
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 8),
-            const Text(
+            const LocalText(
               'Même Wi-Fi, puis dans Mordeviel : « Scanner pour rejoindre ».',
             ),
             const SizedBox(height: 16),
@@ -72,8 +73,8 @@ class _InviteQrCardState extends State<InviteQrCard> {
               DropdownButtonFormField<String>(
                 key: ValueKey(addresses.join('|')),
                 initialValue: selected,
-                decoration: const InputDecoration(
-                  labelText: 'Adresse Wi-Fi du MDJ',
+                decoration: InputDecoration(
+                  labelText: tr('Adresse Wi-Fi du MDJ'),
                 ),
                 isExpanded: true,
                 items: [
@@ -93,7 +94,7 @@ class _InviteQrCardState extends State<InviteQrCard> {
                   backgroundColor: Colors.white,
                   errorCorrectionLevel: QrErrorCorrectLevel.M,
                   semanticsLabel:
-                      'QR code pour rejoindre le salon ${widget.code}',
+                      trf("QR code pour rejoindre le salon {0}", [widget.code]),
                   eyeStyle: const QrEyeStyle(
                     eyeShape: QrEyeShape.square,
                     color: Colors.black,
@@ -107,7 +108,7 @@ class _InviteQrCardState extends State<InviteQrCard> {
             ),
             const SizedBox(height: 12),
             Text(
-              'Salon ${widget.code}',
+              trf("Salon {0}", [widget.code]),
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleLarge,
             ),
@@ -115,14 +116,14 @@ class _InviteQrCardState extends State<InviteQrCard> {
             const SizedBox(height: 12),
             OutlinedButton.icon(
               icon: const Icon(Icons.copy),
-              label: const Text('Copier le lien du salon'),
+              label: const LocalText('Copier le lien du salon'),
               onPressed: () async {
                 await Clipboard.setData(
                   ClipboardData(text: invitation.payload),
                 );
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Lien du salon copié.')),
+                    const SnackBar(content: LocalText('Lien du salon copié.')),
                   );
                 }
               },

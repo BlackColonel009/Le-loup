@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 
 String friendPresenceLabel(Map person) {
@@ -11,7 +12,7 @@ String friendPresenceLabel(Map person) {
     (stamp * 1000).round(),
   ).toLocal();
   String two(int value) => value.toString().padLeft(2, '0');
-  return 'Déconnecté depuis le ${two(date.day)}/${two(date.month)}/${date.year} à ${two(date.hour)}:${two(date.minute)}';
+  return trf("Déconnecté depuis le {0}/{1}/{2} à {3}:{4}", [two(date.day), two(date.month), date.year, two(date.hour), two(date.minute)]);
 }
 
 class FriendPresenceBadge extends StatelessWidget {

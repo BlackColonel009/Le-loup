@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'challenge_card.dart';
@@ -89,7 +90,7 @@ Future<void> showRewardClaimDialog(
 }) => showGeneralDialog<void>(
   context: context,
   barrierDismissible: false,
-  barrierLabel: 'Récompenses de défis',
+  barrierLabel: tr('Récompenses de défis'),
   barrierColor: Colors.black.withValues(alpha: .86),
   transitionDuration: MediaQuery.disableAnimationsOf(context)
       ? Duration.zero
@@ -264,14 +265,14 @@ class _RewardClaimDialogState extends State<RewardClaimDialog>
                   : Icon(_received ? Icons.check : Icons.redeem),
               label: Text(
                 _busy
-                    ? 'Récupération…'
+                    ? tr('Récupération…')
                     : _received
                     ? _revealed
-                          ? 'Super, continuer !'
-                          : 'Passer l’animation'
+                          ? tr('Super, continuer !')
+                          : tr('Passer l’animation')
                     : count == 1
-                    ? 'Réclamer ma récompense'
-                    : 'Réclamer mes $count récompenses',
+                    ? tr('Réclamer ma récompense')
+                    : trf("Réclamer mes {0} récompenses", [count]),
                 textAlign: TextAlign.center,
               ),
             ),
@@ -281,7 +282,7 @@ class _RewardClaimDialogState extends State<RewardClaimDialog>
               padding: const EdgeInsets.only(top: 8),
               child: TextButton(
                 onPressed: _busy ? null : () => Navigator.pop(context),
-                child: const Text(
+                child: const LocalText(
                   'Plus tard · mes cadeaux restent disponibles',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Colors.white60, fontSize: 12),
@@ -346,10 +347,10 @@ class _RewardClaimDialogState extends State<RewardClaimDialog>
                                   ),
                                   child: Text(
                                     _received
-                                        ? 'RÉCOMPENSES RÉCUPÉRÉES'
+                                        ? tr('RÉCOMPENSES RÉCUPÉRÉES')
                                         : widget.challenges.length == 1
-                                        ? 'DÉFI ACCOMPLI !'
-                                        : '${widget.challenges.length} DÉFIS ACCOMPLIS !',
+                                        ? tr('DÉFI ACCOMPLI !')
+                                        : trf("{0} DÉFIS ACCOMPLIS !", [widget.challenges.length]),
                                     textAlign: TextAlign.center,
                                     style: const TextStyle(
                                       color: challengeGold,
@@ -384,17 +385,17 @@ class _RewardClaimDialogState extends State<RewardClaimDialog>
                                 Text(
                                   _received
                                       ? _revealed
-                                            ? 'Ces trésors sont à vous !'
-                                            : 'Le coffre s’ouvre…'
+                                            ? tr('Ces trésors sont à vous !')
+                                            : tr('Le coffre s’ouvre…')
                                       : switch (challengeChestTier(
                                           widget.challenges,
                                         )) {
                                           RewardChestTier.classic =>
-                                            'Un coffre classique vous attend',
+                                            tr('Un coffre classique vous attend'),
                                           RewardChestTier.epic =>
-                                            'Un coffre épique vous attend',
+                                            tr('Un coffre épique vous attend'),
                                           RewardChestTier.premium =>
-                                            'Un coffre premium vous attend',
+                                            tr('Un coffre premium vous attend'),
                                         },
                                   textAlign: TextAlign.center,
                                   style: Theme.of(context)
@@ -409,9 +410,9 @@ class _RewardClaimDialogState extends State<RewardClaimDialog>
                                 Text(
                                   _received
                                       ? _revealed
-                                            ? 'Cadeaux conservés dans votre compte. Retrouvez portraits et bordures dans votre profil, et stickers dans les discussions.'
-                                            : 'Vos cadeaux sont récupérés. Place à la découverte !'
-                                      : '$count récompense${count > 1 ? 's' : ''} vous attend${count > 1 ? 'ent' : ''}. Réclamez votre butin !',
+                                            ? tr('Cadeaux conservés dans votre compte. Retrouvez portraits et bordures dans votre profil, et stickers dans les discussions.')
+                                            : tr('Vos cadeaux sont récupérés. Place à la découverte !')
+                                      : trf("{0} récompense{1} vous attend{2}. Réclamez votre butin !", [count, count > 1 ? 's' : '', count > 1 ? 'ent' : '']),
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
                                     color: Color(0xFFD6D1C8),
@@ -496,15 +497,15 @@ class _RewardClaimDialogState extends State<RewardClaimDialog>
                                                         Text(
                                                           switch (reward['kind']) {
                                                             'gold_moons' =>
-                                                              'Ajoutées à ta bourse à la récupération',
+                                                              tr('Ajoutées à ta bourse à la récupération'),
                                                             'avatar' =>
-                                                              'Portrait de profil',
+                                                              tr('Portrait de profil'),
                                                             'avatar_choice' =>
-                                                              'Un portrait à choisir après la récupération',
+                                                              tr('Un portrait à choisir après la récupération'),
                                                             'border' =>
-                                                              'Bordure de profil',
+                                                              tr('Bordure de profil'),
                                                             _ =>
-                                                              'Sticker de discussion',
+                                                              tr('Sticker de discussion'),
                                                           },
                                                           style:
                                                               const TextStyle(

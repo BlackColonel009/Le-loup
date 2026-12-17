@@ -1,4 +1,5 @@
 """Account-bound virtual coins awarded once from authoritative game results."""
+import secrets
 import time
 from typing import Annotated
 
@@ -112,9 +113,67 @@ def wallet(*, user: User, db: DB):
         return {'user_id': user['id'], 'balance': balance_in(c, user['id']), 'currency': CURRENCY,
                 'bronze_balance': bronze_balance_in(c, user['id']),
                 'rewards': [receipt(c, row) for row in rows],
-                'gifts': [dict(r) for r in c.execute('SELECT * FROM coin_gifts WHERE user_id=? ORDER BY created DESC', (user['id'],))],
+                'gifts': [dict(r, bronze=WELCOME_BRONZE, stickers=welcome_stickers(c,user['id']))
+                          if r['gift_id']=='welcome' else dict(r) for r in c.execute('SELECT * FROM coin_gifts WHERE user_id=? ORDER BY created DESC', (user['id'],))],
+                'welcome_chest': welcome_chest(c, user['id']),
                 'creator_gift': creator_gift(c, user['id']),
                 'purchases': [dict(r) for r in c.execute('SELECT cp.*,p.title FROM coin_purchases cp JOIN collection_products p ON p.id=cp.product_id WHERE cp.user_id=? ORDER BY cp.created DESC LIMIT 50', (user['id'],))]}
+
+
+WELCOME_AMOUNT = 1800
+WELCOME_BRONZE = 2500
+
+
+def welcome_stickers(c, uid):
+    return [r[0].removeprefix('sticker-') for r in c.execute(
+        "SELECT product_id FROM collection_owned WHERE user_id=? AND source='welcome-chest' ORDER BY product_id",
+        (uid,))]
+
+
+def draw_welcome_stickers(c, uid):
+    from .stickers import STICKERS
+    from .challenges import CATALOG
+    reserved = {reward['id'] for challenge in CATALOG if challenge['metric']=='verified'
+                for reward in challenge['rewards'] if reward['kind']=='sticker'}
+    owned = {r[0] for r in c.execute('SELECT product_id FROM collection_owned WHERE user_id=?', (uid,))}
+    available = [sid for sid, item in STICKERS.items() if item.get('pack')=='rewards'
+                 and item.get('unlock')=='challenge_or_shop' and sid not in reserved
+                 and f'sticker-{sid}' not in owned]
+    for sid in secrets.SystemRandom().sample(available, min(3, len(available))):
+        c.execute("INSERT INTO collection_owned VALUES(?,?,'welcome-chest',?)",
+                  (uid, f'sticker-{sid}', time.time()))
+
+
+
+def welcome_chest(c, uid):
+    row = c.execute("""SELECT nickname FROM users WHERE id=? AND welcome_chest=1
+        AND NOT EXISTS (SELECT 1 FROM coin_gifts WHERE user_id=? AND gift_id='welcome')""",
+        (uid, uid)).fetchone()
+    if row:
+        return dict(user_id=uid, nickname=row['nickname'], amount=WELCOME_AMOUNT, bronze=WELCOME_BRONZE)
+    return None
+
+
+@router.post('/gifts/welcome/claim')
+def open_welcome_chest(*, user: User, db: DB):
+    uid = user['id']
+    with db.db() as c:
+        c.execute('BEGIN IMMEDIATE')
+        if not c.execute('SELECT 1 FROM users WHERE id=? AND welcome_chest=1', (uid,)).fetchone():
+            raise HTTPException(403, 'welcome_unavailable')
+        inserted = c.execute("INSERT OR IGNORE INTO coin_gifts VALUES(?,'welcome',?,?)",
+                             (uid, WELCOME_AMOUNT, time.time())).rowcount
+        if inserted:
+            c.execute("""INSERT INTO coin_wallets VALUES(?,?)
+                ON CONFLICT(user_id) DO UPDATE SET balance=balance+excluded.balance""",
+                (uid, WELCOME_AMOUNT))
+            c.execute("""INSERT INTO bronze_wallets VALUES(?,?)
+                ON CONFLICT(user_id) DO UPDATE SET balance=balance+excluded.balance""",
+                (uid, WELCOME_BRONZE))
+            draw_welcome_stickers(c, uid)
+        return dict(user_id=uid, balance=balance_in(c, uid), bronze_balance=bronze_balance_in(c, uid),
+                    stickers=welcome_stickers(c, uid), bronze_credited=WELCOME_BRONZE if inserted else 0,
+                    amount_credited=WELCOME_AMOUNT if inserted else 0)
 
 
 def creator_gift(c, uid):
@@ -130,7 +189,7 @@ def creator_gift(c, uid):
 @router.get('/gifts/creator')
 def gift_status(*, user: User, db: DB):
     with db.db() as c:
-        return creator_gift(c, user['id'])
+        return {**creator_gift(c, user['id']), 'welcome_chest': welcome_chest(c, user['id'])}
 
 
 @router.post('/gifts/0.3.5/claim')

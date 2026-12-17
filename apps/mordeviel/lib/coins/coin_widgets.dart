@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 
 const coinName = 'Lunes d’or';
@@ -30,8 +31,8 @@ class CoinToken extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     label: metal == MoonMetal.gold
-        ? 'Pièce Lune d’or, tête de loup'
-        : 'Pièce Lune bronze, tête de loup',
+        ? tr('Pièce Lune d’or, tête de loup')
+        : tr('Pièce Lune bronze, tête de loup'),
     image: true,
     child: SizedBox.square(
       dimension: size,
@@ -103,12 +104,12 @@ class CoinBalanceCard extends StatelessWidget {
                           color: coinGold,
                         ),
                       ),
-                      const Text(
+                      const LocalText(
                         'Lunes d’or',
                         style: TextStyle(color: coinGold),
                       ),
                       const SizedBox(height: 4),
-                      const Text(
+                      const LocalText(
                         'Ma bourse · gains et achats',
                         style: TextStyle(fontSize: 12, color: Colors.white70),
                       ),
@@ -125,12 +126,12 @@ class CoinBalanceCard extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    '${bronzeBalance ?? '—'} Lunes bronze',
+                    trf("{0} Lunes bronze", [bronzeBalance ?? '—']),
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
                 const SizedBox(width: 8),
-                const Text(
+                const LocalText(
                   'À venir',
                   style: TextStyle(fontSize: 12, color: Colors.white60),
                 ),

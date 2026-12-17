@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'admin_drafts.dart';
@@ -105,16 +106,16 @@ class _AdminDashboardState extends State<AdminDashboard> {
       await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Confirmer'),
+          title: const LocalText('Confirmer'),
           content: Text(text),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Annuler'),
+              child: const LocalText('Annuler'),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Confirmer'),
+              child: const LocalText('Confirmer'),
             ),
           ],
         ),
@@ -171,7 +172,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, update) => AlertDialog(
-          title: Text(offer == null ? 'Nouvelle offre' : 'Modifier l’offre'),
+          title: Text(offer == null ? tr('Nouvelle offre') : tr('Modifier l’offre')),
           content: SizedBox(
             width: 460,
             child: SingleChildScrollView(
@@ -181,26 +182,26 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   TextField(
                     controller: id,
                     enabled: offer == null,
-                    decoration: const InputDecoration(
-                      labelText: 'Identifiant (lettres minuscules)',
+                    decoration: InputDecoration(
+                      labelText: tr('Identifiant (lettres minuscules)'),
                     ),
                   ),
                   TextField(
                     controller: title,
-                    decoration: const InputDecoration(labelText: 'Nom'),
+                    decoration: InputDecoration(labelText: tr('Nom')),
                   ),
                   TextField(
                     controller: category,
-                    decoration: const InputDecoration(labelText: 'Rubrique'),
+                    decoration: InputDecoration(labelText: tr('Rubrique')),
                   ),
                   TextField(
                     controller: description,
                     maxLines: 3,
-                    decoration: const InputDecoration(labelText: 'Description'),
+                    decoration: InputDecoration(labelText: tr('Description')),
                   ),
                   DropdownButtonFormField<String>(
                     initialValue: currency,
-                    decoration: const InputDecoration(labelText: 'Devise'),
+                    decoration: InputDecoration(labelText: tr('Devise')),
                     items: [
                       for (final c in ['EUR', 'USD', 'XOF'])
                         DropdownMenuItem(value: c, child: Text(c)),
@@ -215,10 +216,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    decoration: const InputDecoration(labelText: 'Prix prévu'),
+                    decoration: InputDecoration(labelText: tr('Prix prévu')),
                   ),
                   SwitchListTile(
-                    title: const Text('Visible dans la boutique'),
+                    title: const LocalText('Visible dans la boutique'),
                     value: visible,
                     onChanged: (v) {
                       update(() => visible = v);
@@ -226,15 +227,15 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     },
                   ),
                   SwitchListTile(
-                    title: const Text('Afficher l’offre et son prix'),
-                    subtitle: const Text('Les paiements restent désactivés.'),
+                    title: const LocalText('Afficher l’offre et son prix'),
+                    subtitle: const LocalText('Les paiements restent désactivés.'),
                     value: onSale,
                     onChanged: (v) {
                       update(() => onSale = v);
                       saveDraft();
                     },
                   ),
-                  if (error != null) Text(error!),
+                  if (error != null) LocalText(error!),
                 ],
               ),
             ),
@@ -242,7 +243,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Fermer · garder le brouillon'),
+              child: const LocalText('Fermer · garder le brouillon'),
             ),
             FilledButton(
               onPressed: () {
@@ -269,7 +270,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   'on_sale': onSale,
                 });
               },
-              child: const Text('Enregistrer'),
+              child: const LocalText('Enregistrer'),
             ),
           ],
         ),
@@ -308,8 +309,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
       if (!mounted) return;
       final counts = state['deliveries'] as Map? ?? {};
       final confirmed = await _confirm(
-        'Envoyer par email l’annonce publiée « ${item['title']} » aux membres abonnés dont l’adresse est vérifiée ?\n\n'
-        'Envoyés : ${counts['sent'] ?? 0} · En attente : ${counts['pending'] ?? 0} · Échecs : ${counts['failed'] ?? 0}.\n'
+        trf("Envoyer par email l’annonce publiée « {0} » aux membres abonnés dont l’adresse est vérifiée ?\n\n", [item['title']]) +
+        trf("Envoyés : {0} · En attente : {1} · Échecs : {2}.\n", [counts['sent'] ?? 0, counts['pending'] ?? 0, counts['failed'] ?? 0]) +
         'Une même version ne sera pas envoyée deux fois. Les échecs ne sont pas relancés automatiquement.',
       );
       if (!confirmed || !mounted) return;
@@ -322,8 +323,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
         SnackBar(
           content: Text(
             result['already_queued'] == true
-                ? 'Cette version a déjà été programmée. Aucun nouvel envoi ajouté.'
-                : '${result['queued'] ?? 0} email(s) mis en file. Envoi en arrière-plan.',
+                ? tr('Cette version a déjà été programmée. Aucun nouvel envoi ajouté.')
+                : trf("{0} email(s) mis en file. Envoi en arrière-plan.", [result['queued'] ?? 0]),
           ),
         ),
       );
@@ -335,22 +336,22 @@ class _AdminDashboardState extends State<AdminDashboard> {
     length: 5,
     child: Scaffold(
       appBar: AppBar(
-        title: const Text('Administration certifiée'),
+        title: const LocalText('Administration certifiée'),
         actions: [
           IconButton(
             onPressed: _busy ? null : _load,
             icon: const Icon(Icons.refresh),
-            tooltip: 'Actualiser',
+            tooltip: tr('Actualiser'),
           ),
         ],
-        bottom: const TabBar(
+        bottom: TabBar(
           isScrollable: true,
           tabs: [
-            Tab(text: 'Contrôler'),
-            Tab(text: 'Boutique'),
-            Tab(text: 'Comptes'),
-            Tab(text: 'Support'),
-            Tab(text: 'Publications'),
+            Tab(text: tr('Contrôler')),
+            Tab(text: tr('Boutique')),
+            Tab(text: tr('Comptes')),
+            Tab(text: tr('Support')),
+            Tab(text: tr('Publications')),
           ],
         ),
       ),
@@ -358,11 +359,11 @@ class _AdminDashboardState extends State<AdminDashboard> {
         children: [
           if (_busy) const LinearProgressIndicator(),
           if (_error != null)
-            Padding(padding: const EdgeInsets.all(12), child: Text(_error!)),
+            Padding(padding: const EdgeInsets.all(12), child: LocalText(_error!)),
           Expanded(
             child: _data == null
                 ? const Center(
-                    child: Text('Vérification des droits administrateur…'),
+                    child: LocalText('Vérification des droits administrateur…'),
                   )
                 : AbsorbPointer(
                     absorbing: _busy,
@@ -371,29 +372,29 @@ class _AdminDashboardState extends State<AdminDashboard> {
                         ListView(
                           padding: const EdgeInsets.all(20),
                           children: [
-                            const Text(
+                            const LocalText(
                               'Contrôler l’accès au jeu',
                               style: TextStyle(fontSize: 22),
                             ),
                             SwitchListTile(
-                              title: const Text('Jeu en ligne disponible'),
+                              title: const LocalText('Jeu en ligne disponible'),
                               value: _online,
                               onChanged: (v) => setState(() => _online = v),
                             ),
                             SwitchListTile(
-                              title: const Text('Jeu local disponible'),
+                              title: const LocalText('Jeu local disponible'),
                               value: _local,
                               onChanged: (v) => setState(() => _local = v),
                             ),
-                            const Text(
+                            const LocalText(
                               'Décoche un mode pour sa maintenance. Les parties déjà lancées ne sont pas interrompues. Hors connexion, le mode local utilise le dernier état reçu.',
                             ),
                             ListTile(
                               leading: const Icon(
                                 Icons.mark_email_unread_outlined,
                               ),
-                              title: const Text('Rappels par email'),
-                              subtitle: const Text(
+                              title: const LocalText('Rappels par email'),
+                              subtitle: const LocalText(
                                 'Fréquence, messages et activation',
                               ),
                               trailing: const Icon(Icons.chevron_right),
@@ -407,10 +408,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
                             ),
                             ListTile(
                               leading: const Icon(Icons.emoji_events_outlined),
-                              title: const Text(
+                              title: const LocalText(
                                 'Défis et événements officiels',
                               ),
-                              subtitle: const Text(
+                              subtitle: const LocalText(
                                 'Programmer les périodes des défis événementiels',
                               ),
                               trailing: const Icon(Icons.chevron_right),
@@ -423,8 +424,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
                             TextField(
                               controller: _maintenance,
                               maxLength: 240,
-                              decoration: const InputDecoration(
-                                labelText: 'Message de maintenance',
+                              decoration: InputDecoration(
+                                labelText: tr('Message de maintenance'),
                               ),
                             ),
                             FilledButton(
@@ -448,14 +449,14 @@ class _AdminDashboardState extends State<AdminDashboard> {
                                   );
                                 }
                               },
-                              child: const Text('Appliquer les contrôles'),
+                              child: const LocalText('Appliquer les contrôles'),
                             ),
                           ],
                         ),
                         ListView(
                           padding: const EdgeInsets.all(16),
                           children: [
-                            const Text(
+                            const LocalText(
                               'Offres et prix préparatoires · Paiements indisponibles',
                             ),
                             FilledButton.icon(
@@ -470,21 +471,21 @@ class _AdminDashboardState extends State<AdminDashboard> {
                               icon: const Icon(
                                 Icons.collections_bookmark_outlined,
                               ),
-                              label: const Text(
+                              label: const LocalText(
                                 'Collections, restrictions et Collectionneur',
                               ),
                             ),
                             FilledButton.icon(
                               onPressed: () => _offer(),
                               icon: const Icon(Icons.add),
-                              label: const Text('Créer une offre'),
+                              label: const LocalText('Créer une offre'),
                             ),
                             for (final p in _data!['offers'] as List)
                               Card(
                                 child: ListTile(
                                   title: Text(p['title'] as String),
                                   subtitle: Text(
-                                    '${((p['price_minor'] as num) / (p['currency'] == 'XOF' ? 1 : 100)).toStringAsFixed(p['currency'] == 'XOF' ? 0 : 2)} ${p['currency']} · ${p['visible'] == 1 ? 'Visible' : 'Masquée'}',
+                                    '${((p['price_minor'] as num) / (p['currency'] == 'XOF' ? 1 : 100)).toStringAsFixed(p['currency'] == 'XOF' ? 0 : 2)} ${p['currency']} · ${p['visible'] == 1 ? tr('Visible') : tr('Masquée')}',
                                   ),
                                   trailing: const Icon(Icons.edit),
                                   onTap: () => _offer(p as Map),
@@ -497,8 +498,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
                           children: [
                             TextField(
                               onChanged: (v) => setState(() => _search = v),
-                              decoration: const InputDecoration(
-                                labelText: 'Rechercher un compte',
+                              decoration: InputDecoration(
+                                labelText: tr('Rechercher un compte'),
                               ),
                             ),
                             for (final u in (_data!['users'] as List).where(
@@ -521,15 +522,15 @@ class _AdminDashboardState extends State<AdminDashboard> {
                                       ),
                                       Text(
                                         u['role'] == 'admin'
-                                            ? 'Administrateur certifié'
+                                            ? tr('Administrateur certifié')
                                             : u['banned'] == 1
-                                            ? 'Compte banni'
+                                            ? tr('Compte banni')
                                             : (u['muted_until'] as num) >
                                                   DateTime.now()
                                                           .millisecondsSinceEpoch /
                                                       1000
-                                            ? 'Chat restreint'
-                                            : 'Compte actif',
+                                            ? tr('Chat restreint')
+                                            : tr('Compte actif'),
                                       ),
                                       if (u['role'] != 'admin')
                                         Wrap(
@@ -541,7 +542,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                                                     ? 'unban'
                                                     : 'ban';
                                                 if (await _confirm(
-                                                      '${action == 'ban' ? 'Bannir' : 'Débannir'} ${u['nickname']} de la communauté ?',
+                                                      trf("{0} {1} de la communauté ?", [action == 'ban' ? tr('Bannir') : tr('Débannir'), u['nickname']]),
                                                     ) &&
                                                     mounted) {
                                                   await _run(
@@ -559,8 +560,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
                                               },
                                               child: Text(
                                                 u['banned'] == 1
-                                                    ? 'Débannir'
-                                                    : 'Bannir',
+                                                    ? tr('Débannir')
+                                                    : tr('Bannir'),
                                               ),
                                             ),
                                             TextButton(
@@ -575,7 +576,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                                                     )
                                                     .then((_) {}),
                                               ),
-                                              child: const Text(
+                                              child: const LocalText(
                                                 'Lever la restriction du chat',
                                               ),
                                             ),
@@ -590,7 +591,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                         ListView(
                           padding: const EdgeInsets.all(16),
                           children: [
-                            const Text('Demandes privées et signalements'),
+                            const LocalText('Demandes privées et signalements'),
                             for (final t in _tickets)
                               Card(
                                 child: ListTile(
@@ -622,10 +623,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
                                     text: r['text'] as String,
                                   ),
                                   subtitle: Text(
-                                    '${r['reports']} signalement(s)',
+                                    trf("{0} signalement(s)", [r['reports']]),
                                   ),
                                   trailing: IconButton(
-                                    tooltip: 'Masquer ce message',
+                                    tooltip: tr('Masquer ce message'),
                                     icon: const Icon(Icons.delete_outline),
                                     onPressed: () => _run(
                                       () => widget
@@ -646,14 +647,14 @@ class _AdminDashboardState extends State<AdminDashboard> {
                             FilledButton.icon(
                               onPressed: () => _publication(),
                               icon: const Icon(Icons.add),
-                              label: const Text('Publier une annonce ou FAQ'),
+                              label: const LocalText('Publier une annonce ou FAQ'),
                             ),
                             for (final item in _content)
                               Card(
                                 child: ListTile(
                                   title: Text(item['title'] as String),
                                   subtitle: Text(
-                                    item['kind'] == 'faq' ? 'FAQ' : 'Annonce',
+                                    item['kind'] == 'faq' ? 'FAQ' : tr('Annonce'),
                                   ),
                                   onTap: () => _publication(item as Map),
                                   trailing: Row(
@@ -665,7 +666,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                                             Icons.forward_to_inbox_outlined,
                                           ),
                                           tooltip:
-                                              'Envoyer ou suivre les emails de cette annonce',
+                                              tr('Envoyer ou suivre les emails de cette annonce'),
                                           onPressed: _busy
                                               ? null
                                               : () => _emailPublication(
@@ -674,7 +675,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                                         ),
                                       IconButton(
                                         icon: const Icon(Icons.delete_outline),
-                                        tooltip: 'Masquer la publication',
+                                        tooltip: tr('Masquer la publication'),
                                         onPressed: () async {
                                           if (await _confirm(
                                                 'Masquer cette publication ?',
@@ -764,7 +765,7 @@ class _AdminTicketState extends State<_AdminTicket> {
     appBar: AppBar(title: Text(widget.ticket['subject'] as String)),
     body: Column(
       children: [
-        if (_error != null) Text(_error!),
+        if (_error != null) LocalText(_error!),
         Expanded(
           child: ListView(
             children: [
@@ -772,7 +773,7 @@ class _AdminTicketState extends State<_AdminTicket> {
                 ListTile(
                   title: Text(
                     m['author'] == 'support'
-                        ? 'Support'
+                        ? tr('Support')
                         : widget.ticket['nickname'] as String,
                   ),
                   subtitle: SelectableText(m['text'] as String),
@@ -792,8 +793,8 @@ class _AdminTicketState extends State<_AdminTicket> {
                     maxLength: 2000,
                     minLines: 1,
                     maxLines: 5,
-                    decoration: const InputDecoration(
-                      labelText: 'Réponse officielle du support',
+                    decoration: InputDecoration(
+                      labelText: tr('Réponse officielle du support'),
                     ),
                   ),
                 ),

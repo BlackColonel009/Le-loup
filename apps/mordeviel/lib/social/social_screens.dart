@@ -1,3 +1,5 @@
+import '../profile/prestige.dart';
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import '../challenges/challenges_screen.dart';
 import 'package:flutter/material.dart';
@@ -99,8 +101,8 @@ class _SocialActionBarState extends State<SocialActionBar> {
         children: [
           IconButton(
             tooltip: social.challengeRewards > 0
-                ? 'Profil · cadeaux de défis à réclamer'
-                : 'Amis et profil',
+                ? tr('Profil · cadeaux de défis à réclamer')
+                : tr('Amis et profil'),
             onPressed: () => _open(0),
             icon: Badge(
               isLabelVisible:
@@ -123,7 +125,7 @@ class _SocialActionBarState extends State<SocialActionBar> {
                   : null,
             ),
             child: IconButton(
-              tooltip: 'Invitations',
+              tooltip: tr('Invitations'),
               onPressed: () => _open(2),
               icon: Badge(
                 isLabelVisible: social.invitations > 0,
@@ -263,12 +265,12 @@ class _SocialHubScreenState extends State<SocialHubScreen> {
             title: Text(p['nickname'] as String),
             subtitle: Text(
               recent
-                  ? '${p['games']} partie(s) ensemble · ${_date(p['played_at'])}'
+                  ? trf("{0} partie(s) ensemble · {1}", [p['games'], _date(p['played_at'])])
                   : p['status'] == 'pending'
                   ? p['incoming'] == true
-                        ? 'Souhaite rejoindre ton cercle'
-                        : 'Demande envoyée'
-                  : 'Ami du village',
+                        ? tr('Souhaite rejoindre ton cercle')
+                        : tr('Demande envoyée')
+                  : tr('Ami du village'),
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _visit(p['id'] as int),
@@ -283,7 +285,7 @@ class _SocialHubScreenState extends State<SocialHubScreen> {
                     ? null
                     : () => _friend(p['id'] as int, 'request'),
                 icon: const Icon(Icons.person_add_alt_1),
-                label: const Text('Ajouter en ami'),
+                label: const LocalText('Ajouter en ami'),
               ),
             ),
           if (!recent && p['status'] == 'pending')
@@ -296,7 +298,7 @@ class _SocialHubScreenState extends State<SocialHubScreen> {
                     onPressed: _busy
                         ? null
                         : () => _friend(p['id'] as int, 'accept'),
-                    child: const Text('Accepter'),
+                    child: const LocalText('Accepter'),
                   ),
                 TextButton(
                   onPressed: _busy
@@ -305,7 +307,7 @@ class _SocialHubScreenState extends State<SocialHubScreen> {
                           p['id'] as int,
                           p['incoming'] == true ? 'decline' : 'cancel',
                         ),
-                  child: Text(p['incoming'] == true ? 'Refuser' : 'Annuler'),
+                  child: Text(p['incoming'] == true ? tr('Refuser') : tr('Annuler')),
                 ),
               ],
             ),
@@ -320,7 +322,7 @@ class _SocialHubScreenState extends State<SocialHubScreen> {
                 ),
               ),
               icon: const Icon(Icons.chat_bubble_outline),
-              label: const Text('Message privé · 24 h'),
+              label: const LocalText('Message privé · 24 h'),
             ),
         ],
       ),
@@ -392,19 +394,19 @@ class _SocialHubScreenState extends State<SocialHubScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    '${i['nickname']} t’invite',
+                    trf("{0} t’invite", [i['nickname']]),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
                 if (active && i['seen'] == 0)
-                  const Badge(label: Text('Nouveau')),
+                  const Badge(label: LocalText('Nouveau')),
               ],
             ),
             const SizedBox(height: 10),
             Text(room?['title'] as String? ?? 'Une soirée au village'),
             if (room != null)
               Text(
-                '${themeName(room['theme'])} · ${room['players']}/${room['capacity']} joueurs',
+                trf("{0} · {1}/{2} joueurs", [themeName(room['theme']), room['players'], room['capacity']]),
               ),
             const SizedBox(height: 8),
             Text(
@@ -428,7 +430,7 @@ class _SocialHubScreenState extends State<SocialHubScreen> {
                     }
                   }
                 },
-                child: const Text('Décliner l’invitation'),
+                child: const LocalText('Décliner l’invitation'),
               ),
             if (active)
               Align(
@@ -440,8 +442,8 @@ class _SocialHubScreenState extends State<SocialHubScreen> {
                   ),
                   label: Text(
                     room?['joinable'] == true
-                        ? 'Rejoindre le salon'
-                        : 'Marquer comme vue',
+                        ? tr('Rejoindre le salon')
+                        : tr('Marquer comme vue'),
                   ),
                 ),
               ),
@@ -457,10 +459,10 @@ class _SocialHubScreenState extends State<SocialHubScreen> {
     initialIndex: widget.initialTab,
     child: Scaffold(
       appBar: AppBar(
-        title: const Text('Ton cercle du village'),
+        title: const LocalText('Ton cercle du village'),
         actions: [
           IconButton(
-            tooltip: 'Mon profil',
+            tooltip: tr('Mon profil'),
             onPressed: () => Navigator.of(context)
                 .push(
                   MaterialPageRoute<void>(
@@ -475,16 +477,16 @@ class _SocialHubScreenState extends State<SocialHubScreen> {
           ),
           IconButton(
             onPressed: _load,
-            tooltip: 'Actualiser',
+            tooltip: tr('Actualiser'),
             icon: const Icon(Icons.refresh),
           ),
         ],
         bottom: _signed
-            ? const TabBar(
+            ? TabBar(
                 tabs: [
-                  Tab(icon: Icon(Icons.people_outline), text: 'Amis'),
-                  Tab(icon: Icon(Icons.history), text: 'Récents'),
-                  Tab(icon: Icon(Icons.mail_outline), text: 'Invitations'),
+                  Tab(icon: Icon(Icons.people_outline), text: tr('Amis')),
+                  Tab(icon: Icon(Icons.history), text: tr('Récents')),
+                  Tab(icon: Icon(Icons.mail_outline), text: tr('Invitations')),
                 ],
               )
             : null,
@@ -502,7 +504,7 @@ class _SocialHubScreenState extends State<SocialHubScreen> {
                       color: _gold,
                     ),
                     const SizedBox(height: 20),
-                    Text(
+                    LocalText(
                       'Retrouve tes compagnons de jeu',
                       style: Theme.of(context).textTheme.headlineSmall,
                       textAlign: TextAlign.center,
@@ -523,7 +525,7 @@ class _SocialHubScreenState extends State<SocialHubScreen> {
                         );
                         await _load();
                       },
-                      child: const Text('Me connecter à la communauté'),
+                      child: const LocalText('Me connecter à la communauté'),
                     ),
                   ],
                 ),
@@ -535,7 +537,7 @@ class _SocialHubScreenState extends State<SocialHubScreen> {
                 if (_error != null)
                   Padding(
                     padding: const EdgeInsets.all(12),
-                    child: Text(_error!),
+                    child: LocalText(_error!),
                   ),
                 Expanded(
                   child: TabBarView(
@@ -555,7 +557,7 @@ class _SocialHubScreenState extends State<SocialHubScreen> {
                                 if (mounted) await _load();
                               },
                               icon: const Icon(Icons.person_search_outlined),
-                              label: const Text('Rechercher un joueur'),
+                              label: const LocalText('Rechercher un joueur'),
                             ),
                             const SizedBox(height: 16),
                             if (_friends.isEmpty)
@@ -719,7 +721,7 @@ class _SocialProfileScreenState extends State<SocialProfileScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text(
+              content: LocalText(
                 'Autorise les notifications sur ton téléphone Android pour activer cette option.',
               ),
             ),
@@ -783,18 +785,18 @@ class _SocialProfileScreenState extends State<SocialProfileScreen> {
     final yes = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(blocked ? 'Débloquer ce joueur ?' : 'Bloquer ce joueur ?'),
-        content: const Text(
+        title: Text(blocked ? tr('Débloquer ce joueur ?') : tr('Bloquer ce joueur ?')),
+        content: const LocalText(
           'Le blocage empêche les nouvelles demandes et invitations entre vous.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Annuler'),
+            child: const LocalText('Annuler'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Confirmer'),
+            child: const LocalText('Confirmer'),
           ),
         ],
       ),
@@ -818,7 +820,7 @@ class _SocialProfileScreenState extends State<SocialProfileScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          p?['is_self'] == true ? 'Mon carnet de joueur' : 'Profil du joueur',
+          p?['is_self'] == true ? tr('Mon carnet de joueur') : tr('Profil du joueur'),
         ),
       ),
       body: ListView(
@@ -841,7 +843,7 @@ class _SocialProfileScreenState extends State<SocialProfileScreen> {
               Center(
                 child: TextButton.icon(
                   icon: const Icon(Icons.edit_outlined),
-                  label: const Text('Changer mon portrait'),
+                  label: const LocalText('Changer mon portrait'),
                   onPressed: () async {
                     final changed = await Navigator.push<bool>(
                       context,
@@ -864,7 +866,7 @@ class _SocialProfileScreenState extends State<SocialProfileScreen> {
             if ((p['avatar'] as Map?)?['is_creator'] == true) ...[
               const Center(child: CreatorBadge()),
               const SizedBox(height: 8),
-              const Text(
+              const LocalText(
                 'Fondateur de Mordeviel · by Logan R.D',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Color(0xFFD6AE70)),
@@ -873,7 +875,7 @@ class _SocialProfileScreenState extends State<SocialProfileScreen> {
               const Center(
                 child: Chip(
                   avatar: Icon(Icons.verified, size: 18),
-                  label: Text('Administrateur certifié'),
+                  label: LocalText('Administrateur certifié'),
                 ),
               ),
             const SizedBox(height: 24),
@@ -905,11 +907,11 @@ class _SocialProfileScreenState extends State<SocialProfileScreen> {
                       size: 30,
                     ),
                   ),
-                  title: const Text('Mes défis et mes récompenses'),
+                  title: const LocalText('Mes défis et mes récompenses'),
                   subtitle: Text(
                     (p['challenge_rewards'] as num? ?? 0) > 0
-                        ? '${p['challenge_rewards']} défi(s) accompli(s) · cadeaux à réclamer !'
-                        : 'Votre progression, vos portraits et vos trésors.',
+                        ? trf("{0} défi(s) accompli(s) · cadeaux à réclamer !", [p['challenge_rewards']])
+                        : tr('Votre progression, vos portraits et vos trésors.'),
                   ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () async {
@@ -925,23 +927,24 @@ class _SocialProfileScreenState extends State<SocialProfileScreen> {
               const SizedBox(height: 16),
             ],
             if (p['stats_visible'] == true) ...[
+              if (p['prestige'] is Map) PrestigeCard(p['prestige'] as Map),
               StatsGrid(stats: p['stats'] as Map),
-              const Text(
+              const LocalText(
                 'Statistiques des parties en ligne entre joueurs humains.',
               ),
               if (p['practice_stats'] is Map &&
                   ((p['practice_stats'] as Map)['games'] as num? ?? 0) > 0) ...[
                 const SizedBox(height: 16),
-                const Text('Mes parties avec bots · Résultats personnels'),
+                const LocalText('Mes parties avec bots · Résultats personnels'),
                 StatsGrid(stats: p['practice_stats'] as Map),
               ],
               const SizedBox(height: 12),
-              const Text(
+              const LocalText(
                 'Résultats de parties en ligne terminées. Les victimes de la meute sont des éliminations collectives confirmées.',
                 style: TextStyle(fontSize: 12, color: Colors.white60),
               ),
               if (p['is_self'] == true)
-                const Text(
+                const LocalText(
                   'Connecte ton compte et joue un rôle pour enregistrer tes résultats. Le MDJ n’appartient à aucun camp et ne reçoit pas de victoire personnelle.',
                 ),
             ] else
@@ -952,7 +955,7 @@ class _SocialProfileScreenState extends State<SocialProfileScreen> {
                     children: [
                       Icon(Icons.lock_outline, size: 38, color: _gold),
                       SizedBox(height: 12),
-                      Text(
+                      LocalText(
                         'Ce carnet est réservé aux amis.',
                         textAlign: TextAlign.center,
                       ),
@@ -962,7 +965,7 @@ class _SocialProfileScreenState extends State<SocialProfileScreen> {
               ),
             const SizedBox(height: 22),
             if (p['is_self'] == true && pref != null) ...[
-              Text(
+              LocalText(
                 'Ton espace, tes règles',
                 style: Theme.of(context).textTheme.titleLarge,
               ),
@@ -970,17 +973,17 @@ class _SocialProfileScreenState extends State<SocialProfileScreen> {
               DropdownButtonFormField<String>(
                 key: const ValueKey('profile-stats-visibility'),
                 initialValue: pref['stats_visibility'] as String,
-                decoration: const InputDecoration(
-                  labelText: 'Qui peut voir mes statistiques ?',
+                decoration: InputDecoration(
+                  labelText: tr('Qui peut voir mes statistiques ?'),
                 ),
                 items: const [
                   DropdownMenuItem(
                     value: 'public',
-                    child: Text('Tous les joueurs'),
+                    child: LocalText('Tous les joueurs'),
                   ),
                   DropdownMenuItem(
                     value: 'friends',
-                    child: Text('Mes amis uniquement'),
+                    child: LocalText('Mes amis uniquement'),
                   ),
                 ],
                 onChanged: _busy
@@ -991,14 +994,14 @@ class _SocialProfileScreenState extends State<SocialProfileScreen> {
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Inviter mes amis quand je crée un salon'),
+                title: const LocalText('Inviter mes amis quand je crée un salon'),
                 value: _yes(pref['auto_invite']),
                 onChanged: _busy ? null : (v) => _save('auto_invite', v),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Emails d’invitation'),
-                subtitle: const Text(
+                title: const LocalText('Emails d’invitation'),
+                subtitle: const LocalText(
                   'Pour les invitations reçues lorsque tu es absent.',
                 ),
                 value: _yes(pref['invite_emails']),
@@ -1006,8 +1009,8 @@ class _SocialProfileScreenState extends State<SocialProfileScreen> {
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Notifications sur mon téléphone'),
-                subtitle: const Text(
+                title: const LocalText('Notifications sur mon téléphone'),
+                subtitle: const LocalText(
                   'Messages privés, invitations et amis. Une notification discrète maintient la réception en arrière-plan.',
                 ),
                 value: _yes(pref['phone_notifications']),
@@ -1023,24 +1026,24 @@ class _SocialProfileScreenState extends State<SocialProfileScreen> {
                 initialValue:
                     pref['game_notification_sound'] as String? ?? 'game',
                 isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Son de début de partie',
+                decoration: InputDecoration(
+                  labelText: tr('Son de début de partie'),
                   helperText:
-                      'L’alerte qui t’invite à revenir quand le MDJ lance la partie.',
+                      tr('L’alerte qui t’invite à revenir quand le MDJ lance la partie.'),
                   helperMaxLines: 2,
                   border: OutlineInputBorder(),
                 ),
                 items: const [
                   DropdownMenuItem(
                     value: 'game',
-                    child: Text(
+                    child: LocalText(
                       'Mordeviel · Voix et suspense',
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   DropdownMenuItem(
                     value: 'phone',
-                    child: Text(
+                    child: LocalText(
                       'Son standard du téléphone',
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -1066,7 +1069,7 @@ class _SocialProfileScreenState extends State<SocialProfileScreen> {
                   label: Text('${SocialService.instance.friendRequests}'),
                   child: const Icon(Icons.people_outline),
                 ),
-                label: const Text('Mes amis et mes demandes'),
+                label: const LocalText('Mes amis et mes demandes'),
               ),
             ] else ...[
               if (p['blocked_by_me'] != true)
@@ -1074,7 +1077,7 @@ class _SocialProfileScreenState extends State<SocialProfileScreen> {
                   OutlinedButton.icon(
                     onPressed: _busy ? null : () => _act('remove'),
                     icon: const Icon(Icons.person_remove_outlined),
-                    label: const Text('Retirer de mes amis'),
+                    label: const LocalText('Retirer de mes amis'),
                   )
                 else if (p['relationship'] == 'pending')
                   Wrap(
@@ -1083,7 +1086,7 @@ class _SocialProfileScreenState extends State<SocialProfileScreen> {
                       if (p['request_incoming'] == true)
                         FilledButton(
                           onPressed: _busy ? null : () => _act('accept'),
-                          child: const Text('Accepter la demande'),
+                          child: const LocalText('Accepter la demande'),
                         ),
                       TextButton(
                         onPressed: _busy
@@ -1095,8 +1098,8 @@ class _SocialProfileScreenState extends State<SocialProfileScreen> {
                               ),
                         child: Text(
                           p['request_incoming'] == true
-                              ? 'Refuser'
-                              : 'Annuler ma demande',
+                              ? tr('Refuser')
+                              : tr('Annuler ma demande'),
                         ),
                       ),
                     ],
@@ -1105,15 +1108,15 @@ class _SocialProfileScreenState extends State<SocialProfileScreen> {
                   FilledButton.icon(
                     onPressed: _busy ? null : () => _act('request'),
                     icon: const Icon(Icons.person_add_alt),
-                    label: const Text('Ajouter à mes amis'),
+                    label: const LocalText('Ajouter à mes amis'),
                   ),
               TextButton.icon(
                 onPressed: _busy ? null : _block,
                 icon: const Icon(Icons.block),
                 label: Text(
                   p['blocked_by_me'] == true
-                      ? 'Débloquer'
-                      : 'Bloquer ce joueur',
+                      ? tr('Débloquer')
+                      : tr('Bloquer ce joueur'),
                 ),
               ),
             ],
@@ -1171,11 +1174,11 @@ class _ProfileSocialCardState extends State<ProfileSocialCard> {
             label: Text('${_data?['challenge_rewards'] ?? 0}'),
             child: const Icon(Icons.redeem, color: _gold),
           ),
-          title: const Text('Mes défis et mes cadeaux'),
+          title: const LocalText('Mes défis et mes cadeaux'),
           subtitle: Text(
             (_data?['challenge_rewards'] as num? ?? 0) > 0
-                ? 'Des cadeaux vous attendent · réclamez-les !'
-                : 'Accomplissez des défis et gagnez des récompenses.',
+                ? tr('Des cadeaux vous attendent · réclamez-les !')
+                : tr('Accomplissez des défis et gagnez des récompenses.'),
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () async {
@@ -1186,15 +1189,16 @@ class _ProfileSocialCardState extends State<ProfileSocialCard> {
           },
         ),
       ),
+      if (_data?['prestige'] is Map) PrestigeCard(_data!['prestige'] as Map, refresh: _load),
       if (_data?['stats'] is Map) StatsGrid(stats: _data!['stats'] as Map),
       if (_data?['practice_stats'] is Map &&
           ((_data!['practice_stats'] as Map)['games'] as num? ?? 0) > 0) ...[
-        const Text('Mes parties avec bots'),
+        const LocalText('Mes parties avec bots'),
         StatsGrid(stats: _data!['practice_stats'] as Map),
       ],
       ListTile(
         leading: const Icon(Icons.shield_moon_outlined, color: _gold),
-        title: const Text('Statistiques, amis et confidentialité'),
+        title: const LocalText('Statistiques, amis et confidentialité'),
         trailing: Badge(
           isLabelVisible: SocialService.instance.friendRequests > 0,
           label: Text('${SocialService.instance.friendRequests}'),

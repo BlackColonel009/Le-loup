@@ -13,6 +13,27 @@ Future<void> flush() async {
 }
 
 void main() {
+  test('Prestige 100 plays howl then chime then Sage', () async {
+    final backend = FakeAudio();
+    final audio = ClassicAudio(backend: backend, fadeDuration: Duration.zero);
+    audio.room(state('ended', 10), isHost: true);
+    await audio.settled;
+    backend.calls.clear();
+    final owner = Object();
+    audio.celebrate(owner, 'immortal', () => true);
+    for (final asset in [
+      'prestige_howl.wav',
+      'prestige_chime.wav',
+      'sage/immortal.wav',
+    ]) {
+      await flush();
+      expect(backend.calls.last, asset);
+      backend.completed.add(null);
+    }
+    await audio.settled;
+    audio.dispose();
+  });
+
   test(
     'Trois tirs puis cri seulement pour un loup publiquement révélé',
     () async {

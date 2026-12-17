@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../content/content_image.dart';
@@ -152,7 +153,7 @@ class _ChallengeCardState extends State<ChallengeCard>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      c['category'] as String? ?? 'Défi',
+                      tr(c['category'] as String? ?? 'Défi'),
                       style: TextStyle(
                         fontSize: 11,
                         letterSpacing: 1.2,
@@ -161,7 +162,7 @@ class _ChallengeCardState extends State<ChallengeCard>
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      c['title'] as String,
+                      tr(c['title'] as String),
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         color: Colors.white,
                         fontWeight: FontWeight.w700,
@@ -191,7 +192,7 @@ class _ChallengeCardState extends State<ChallengeCard>
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(
-              challengeTierLabel(c),
+              tr(challengeTierLabel(c)),
               style: TextStyle(
                 fontSize: 11,
                 color: rewardChestLight(
@@ -202,7 +203,7 @@ class _ChallengeCardState extends State<ChallengeCard>
           ),
           const SizedBox(height: 10),
           Text(
-            c['description'] as String,
+            tr(c['description'] as String),
             style: const TextStyle(color: Color(0xFFCDD6D9), height: 1.45),
           ),
           const SizedBox(height: 17),
@@ -212,7 +213,7 @@ class _ChallengeCardState extends State<ChallengeCard>
               final t = Curves.easeInOutCubic.transform(_motion.value);
               final value = before + (current - before) * t;
               return Semantics(
-                label: '${c['title']}, $current sur $goal',
+                label: trf("{0}, {1} sur {2}", [c['title'], current, goal]),
                 value: '$current/$goal',
                 child: Column(
                   children: [
@@ -222,11 +223,11 @@ class _ChallengeCardState extends State<ChallengeCard>
                           child: Text(
                             completed
                                 ? (claimable
-                                      ? 'CADEAU À RÉCLAMER'
+                                      ? tr('CADEAU À RÉCLAMER')
                                       : c['newly_completed'] == true
-                                      ? 'NOUVELLE RÉCOMPENSE'
-                                      : 'DÉFI ACCOMPLI')
-                                : 'Votre progression',
+                                      ? tr('NOUVELLE RÉCOMPENSE')
+                                      : tr('DÉFI ACCOMPLI'))
+                                : tr('Votre progression'),
                             style: TextStyle(
                               color: color,
                               fontSize: 11,
@@ -313,7 +314,7 @@ class _ChallengeCardState extends State<ChallengeCard>
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      reward['title'] as String? ?? 'Récompense',
+                      tr(reward['title'] as String? ?? 'Récompense'),
                       style: const TextStyle(
                         color: Color(0xFFE2D6BA),
                         fontSize: 13,
@@ -340,7 +341,7 @@ class _ChallengeCardState extends State<ChallengeCard>
                 child: FilledButton.icon(
                   onPressed: widget.onClaim,
                   icon: const Icon(Icons.redeem),
-                  label: const Text('Réclamer ma récompense'),
+                  label: const LocalText('Réclamer ma récompense'),
                 ),
               ),
             ),
@@ -354,8 +355,8 @@ class _ChallengeCardState extends State<ChallengeCard>
                 icon: Icon(c['choice'] == null ? Icons.face : Icons.check),
                 label: Text(
                   c['choice'] == null
-                      ? 'Choisir mon portrait'
-                      : 'Portrait reçu',
+                      ? tr('Choisir mon portrait')
+                      : tr('Portrait reçu'),
                 ),
               ),
             ),

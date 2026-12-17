@@ -177,6 +177,14 @@ const _freeReplies = <String, List<String>>{
 
 const _freeTemperamentReplies = <BotTemperament, Map<String, List<String>>>{
   BotTemperament.prudent: {
+    'wellbeing': [
+      'Ça va, je prends mes marques. Et toi ?',
+      'Plutôt bien. Tu fais confiance à quelqu’un ici ?',
+    ],
+    'thanks': [
+      'Avec plaisir. On garde les yeux ouverts ?',
+      'De rien, on se serre les coudes.',
+    ],
     'greeting': ['Bonsoir ! Je préfère écouter avant de me faire une idée.'],
     'icebreaker': [
       'Tu préfères observer les votes ou poser des questions au conseil ?',
@@ -184,6 +192,14 @@ const _freeTemperamentReplies = <BotTemperament, Map<String, List<String>>>{
     ],
   },
   BotTemperament.theatrical: {
+    'wellbeing': [
+      'Le cœur bat un peu vite… et le tien ?',
+      'Ça ira tant que le feu reste allumé. Et toi ?',
+    ],
+    'thanks': [
+      'À charge de revanche, au prochain clair de lune !',
+      'Que la nuit te soit douce !',
+    ],
     'greeting': [
       'Bonsoir… la forêt semble bien calme ce soir. Pour combien de temps ?',
     ],
@@ -193,6 +209,14 @@ const _freeTemperamentReplies = <BotTemperament, Map<String, List<String>>>{
     ],
   },
   BotTemperament.playful: {
+    'wellbeing': [
+      'En pleine forme, même mes soupçons ont la pêche 😂 Et toi ?',
+      'Je tiens le coup avec une soupe et zéro certitude 😄 Et toi ?',
+    ],
+    'thanks': [
+      'Je prends les pourboires en Lunes 😂',
+      'Avec plaisir, ça fera deux patates 😄',
+    ],
     'greeting': ['Coucou ! J’espère que tu as apporté ta meilleure théorie 😄'],
     'icebreaker': [
       'Question très sérieuse : qui survivrait le mieux sans la Voyante ?',
@@ -200,6 +224,8 @@ const _freeTemperamentReplies = <BotTemperament, Map<String, List<String>>>{
     ],
   },
   BotTemperament.direct: {
+    'wellbeing': ['Ça roule. Et toi ?', 'En forme. On fait équipe ?'],
+    'thanks': ['De rien. À toi de jouer !', 'Pas de souci, on avance.'],
     'greeting': [
       'Salut. Tu as déjà un suspect ou tu attends les premiers indices ?',
     ],
@@ -395,8 +421,124 @@ String botIntent(String text) {
   return 'fallback';
 }
 
+// Only whole, simple turns bypass inference. "Salut, pourquoi tu votes ?"
+// must never be treated as a greeting alone.
+String? quickBotIntent(String text, String botName) {
+  final body = normalizeBotText(text)
+      .replaceAll('@' + normalizeBotText(botName), '')
+      .replaceAll(RegExp(r'[.,!?…\s]+'), ' ')
+      .trim();
+  if (RegExp(
+    r'^(salut|bonjour|bonsoir|coucou|cc|hello|hey|yo)( tout le monde| a tous| le village| les amis)?$',
+  ).hasMatch(body))
+    return 'greeting';
+  if (RegExp(
+    r'^((salut|cc|hey|bonjour|coucou) )?(ca va( bien)?|comment (tu vas|vas tu)|la forme|et toi|cv)$',
+  ).hasMatch(body))
+    return 'wellbeing';
+  if (RegExp(r'^(merci( beaucoup)?|mercii+|thx)$').hasMatch(body))
+    return 'thanks';
+  if (RegExp(r'^(mdr+|ptdr+|lol|(?:ha){2,}|[🤣😂 ]+)$').hasMatch(body))
+    return 'laugh';
+  return null;
+}
+
 /// Public conversation memory shared by a table, kept across council resets.
 class BotDialogueMemory {
+  // Public quotes only. No private state, persistence or cross-channel history.
+  final _quotes =
+      <(String, String), List<({String id, String text, int night})>>{};
+  final _observed = <String>{};
+  final _accusations = <(String, String), int>{};
+  String? _latest;
+
+  void observeChat(Map game) {
+    final rows = game['day_messages'] as List? ?? [];
+    if (rows.isEmpty || rows.last is! Map || rows.last['id'] == _latest) return;
+    _latest = rows.last['id'] as String?;
+    final messages = rows.whereType<Map>();
+
+    for (final row in messages) {
+      final id = row['id'], author = row['author'], body = row['text'];
+      if (id is! String ||
+          author is! String ||
+          body is! String ||
+          !_observed.add(id))
+        continue;
+      if (_observed.length > 300) _observed.remove(_observed.first);
+      if (body.startsWith('[[sticker:')) continue;
+      final channel = row['context'] ?? game['chat_context'] ?? 'council';
+      if (channel != 'free' && channel != 'council') continue;
+      if (channel == 'council' && game['night'] is int) {
+        final players = (game['players'] as List? ?? []).whereType<Map>();
+        final targets = mentionedPlayers(body, players);
+        if (targets.isEmpty && row['reply_author'] is String) {
+          targets.add(row['reply_author'] as String);
+        }
+        if (targets.length == 1 &&
+            players.any((p) => p['id'] == author && p['is_bot'] != true)) {
+          final nick = players
+              .where((p) => p['id'] == targets.single)
+              .firstOrNull?['nickname'];
+          final plain = normalizeBotText(
+            body,
+          ).replaceAll('@' + normalizeBotText('$nick'), '').trim();
+          if (RegExp(
+            r"^(c'est toi (le loup|la louve)|tu es (le loup|la louve)|je t'accuse|je te suspecte)[.! ]*$",
+          ).hasMatch(plain)) {
+            _accusations[(author, targets.single)] = game['night'] as int;
+          }
+        }
+      }
+      final history = _quotes.putIfAbsent(('$channel', author), () => []);
+      history.add((
+        id: id,
+        text: String.fromCharCodes(body.runes.take(110)),
+        night: game['night'] as int? ?? 0,
+      ));
+      if (history.length > 12) history.removeAt(0);
+    }
+  }
+
+  int? accusationNight(String author, String bot) =>
+      _accusations[(author, bot)];
+
+  List<Map<String, String>> recall(
+    String channel,
+    String human,
+    String bot,
+    Set<String> exclude,
+  ) {
+    final result = <Map<String, String>>[];
+    for (final speaker in [human, bot]) {
+      final history = _quotes[(channel, speaker)];
+      if (history == null) continue;
+      final older = history.reversed
+          .where((q) => !exclude.contains(q.id))
+          .toList();
+      if (older.isEmpty) continue;
+      final relevant = older
+          .skip(1)
+          .where(
+            (q) => RegExp(
+              r'\b(loup|suspecte?|accuse|vote|defends|innocent)\b',
+            ).hasMatch(normalizeBotText(q.text)),
+          )
+          .firstOrNull;
+      for (final item in [
+        older.first,
+        if (speaker == human && older.length > 1) relevant ?? older[1],
+      ]) {
+        result.add({
+          'pseudo': speaker == human ? 'joueur' : 'toi',
+          'message': item.text,
+          'nuit': '${item.night}',
+        });
+      }
+    }
+    return result;
+  }
+
   final welcomedHumans = <String>{};
   final answeredMessages = <String>{};
   final claimedReplies = <String>{};
@@ -604,6 +746,7 @@ class _BotDialogueSession {
       String text, {
       String? replyTo,
       String? askTarget,
+      bool quick = false,
     }) {
       _last = now;
       _messages++;
@@ -612,6 +755,7 @@ class _BotDialogueSession {
         'phase_revision': game['phase_revision'],
         'text': text.length > 300 ? text.substring(0, 300) : text,
         if (replyTo != null) 'reply_to': replyTo,
+        if (quick) 'quick': true,
         if (askTarget != null) 'ai_target': askTarget,
         if (askTarget != null) 'ai_mode': 'ask',
       };
@@ -642,7 +786,8 @@ class _BotDialogueSession {
               .map((p) => '${p['id']}')
               .toList()
             ..sort();
-      final intent = botIntent(text);
+      final quick = free ? quickBotIntent(text, persona.name) : null;
+      final intent = quick ?? botIntent(text);
       final recent = memory.lastReply['$author'];
       final previousSpeaker =
           recent != null && now.difference(recent).inSeconds <= 45
@@ -685,9 +830,36 @@ class _BotDialogueSession {
             : intent;
         _lastIntentByAuthor['$author'] = intent;
         if (free) memory.replied('$author', id, key, now);
+        final previous = memory.accusationNight('$author', id);
+        final defense = normalizeBotText(
+          text,
+        ).replaceAll('@' + normalizeBotText(persona.name), '').trim();
+        if (!free &&
+            previous != null &&
+            previous < (game['night'] as int? ?? 0) &&
+            RegExp(
+              r"^(je te defends|je te crois|je te fais confiance|tu es innocent[e]?)[.! ]*$",
+            ).hasMatch(defense) &&
+            _announce('recall:$author:$previous')) {
+          final question = switch (persona.temperament) {
+            BotTemperament.prudent =>
+              'Tu me soupçonnais pourtant… quel indice t’a fait changer d’avis ?',
+            BotTemperament.theatrical =>
+              'De suspect à allié, quel retournement ! Qu’est-ce qui t’a convaincu ?',
+            BotTemperament.playful =>
+              'Tu me voyais déjà avec des crocs et maintenant tu me défends ? 😂',
+            BotTemperament.direct => 'Tu m’accusais. Pourquoi ce revirement ?',
+          };
+          return say(
+            '@${name(author)} $question',
+            replyTo: m['id'] as String?,
+            quick: true,
+          );
+        }
         return say(
           '@${name(author)} ${line(replyIntent)}',
           replyTo: m['id'] as String?,
+          quick: quick != null,
         );
       }
       // One rotating peer reacts to addressed bot messages; stickers cannot

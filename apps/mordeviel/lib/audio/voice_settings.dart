@@ -1,3 +1,4 @@
+import '../content/game_language.dart';
 import 'package:flutter/material.dart';
 import 'classic_audio.dart';
 import 'package:local_host/local_host.dart' show mdjNarrationLines;
@@ -17,7 +18,7 @@ class VoiceSettings extends StatelessWidget {
             context,
             ['voice-${id.replaceAll('_', '-')}'],
             reason:
-                'Pour lire les annonces du MDJ avec cette voix, installe son pack audio. Les extraits de test sont déjà inclus.',
+                tr('Pour lire les annonces du MDJ avec cette voix, installe son pack audio. Les extraits de test sont déjà inclus.'),
           ) ||
           !context.mounted) {
         return;
@@ -40,11 +41,11 @@ class VoiceSettings extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Narration', style: Theme.of(context).textTheme.titleLarge),
+            LocalText('Narration', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
-            const Text('Les appels sont lus en direct par le maître du jeu.'),
+            const LocalText('Les appels sont lus en direct par le maître du jeu.'),
             const SizedBox(height: 8),
-            const Text(
+            const LocalText(
               'Les nouvelles voix expressives seront proposées après validation des essais.',
             ),
             const SizedBox(height: 20),
@@ -57,12 +58,12 @@ class VoiceSettings extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Voix OFF', style: Theme.of(context).textTheme.titleLarge),
+          LocalText('Voix OFF', style: Theme.of(context).textTheme.titleLarge),
           if (onNarrationChange != null)
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Voix automatique du MDJ'),
-              subtitle: const Text(
+              title: const LocalText('Voix automatique du MDJ'),
+              subtitle: const LocalText(
                 'Appels et rendormissements pour tout le salon. Désactive pour les annoncer toi-même.',
               ),
               value: audio.roomAutomatic,
@@ -72,7 +73,7 @@ class VoiceSettings extends StatelessWidget {
                         context,
                         ['voice-${selected.id.replaceAll('_', '-')}'],
                         reason:
-                            'Les annonces automatiques nécessitent le pack de la voix choisie.',
+                            tr('Les annonces automatiques nécessitent le pack de la voix choisie.'),
                       ) ||
                       !context.mounted) {
                     return;
@@ -85,8 +86,8 @@ class VoiceSettings extends StatelessWidget {
             contentPadding: EdgeInsets.zero,
             title: Text(
               onNarrationChange == null
-                  ? 'Activer les voix OFF'
-                  : 'Écouter les voix sur cet appareil',
+                  ? tr('Activer les voix OFF')
+                  : tr('Écouter les voix sur cet appareil'),
             ),
             value: audio.narrationEnabled,
             onChanged: (value) => audio.levels(narration: value),
@@ -96,10 +97,10 @@ class VoiceSettings extends StatelessWidget {
             key: ValueKey('edition-${selected.edition}'),
             initialValue: selected.edition,
             isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Ambiance de la voix'),
+            decoration: InputDecoration(labelText: tr('Ambiance de la voix')),
             items: [
               for (final edition in available.map((p) => p.edition).toSet())
-                DropdownMenuItem(value: edition, child: Text(edition)),
+                DropdownMenuItem(value: edition, child: LocalText(edition)),
             ],
             onChanged: (edition) {
               if (edition != null) {
@@ -117,37 +118,37 @@ class VoiceSettings extends StatelessWidget {
             key: ValueKey('voice-${selected.id}'),
             initialValue: selected.id,
             isExpanded: true,
-            decoration: const InputDecoration(
-              labelText: 'Narrateur ou narratrice',
+            decoration: InputDecoration(
+              labelText: tr('Narrateur ou narratrice'),
             ),
             items: [
               for (final profile in choices)
-                DropdownMenuItem(value: profile.id, child: Text(profile.label)),
+                DropdownMenuItem(value: profile.id, child: LocalText(profile.label)),
             ],
             onChanged: (id) {
               if (id != null) select(context, id);
             },
           ),
           const SizedBox(height: 10),
-          Text(selected.description),
-          if (!selected.id.startsWith('classic_'))
+          LocalText(selected.description),
+          if (!GameLanguage.instance.english && !selected.id.startsWith('classic_'))
             ListenableBuilder(
               listenable: PackStore.instance,
               builder: (context, _) => ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(
-                  PackStore.instance.installed(
+                  GameLanguage.instance.english || PackStore.instance.installed(
                         'voice-${selected.id.replaceAll('_', '-')}',
                       )
                       ? Icons.offline_pin
                       : Icons.download,
                 ),
                 title: Text(
-                  PackStore.instance.installed(
+                  GameLanguage.instance.english || PackStore.instance.installed(
                         'voice-${selected.id.replaceAll('_', '-')}',
                       )
-                      ? 'Voix disponible hors connexion'
-                      : 'Pack vocal à télécharger avant de jouer',
+                      ? tr('Voix disponible hors connexion')
+                      : tr('Pack vocal à télécharger avant de jouer'),
                 ),
                 trailing: TextButton(
                   onPressed: () => Navigator.of(context).push(
@@ -159,7 +160,7 @@ class VoiceSettings extends StatelessWidget {
                       ),
                     ),
                   ),
-                  child: const Text('Ouvrir'),
+                  child: const LocalText('Ouvrir'),
                 ),
               ),
             ),
@@ -168,19 +169,19 @@ class VoiceSettings extends StatelessWidget {
           )) ...[
             const SizedBox(height: 8),
             Text(
-              '${mdjNarrationLines.keys.where((cue) => selected.supports('mdj_$cue.wav')).length}/${mdjNarrationLines.length} annonces disponibles. Les autres annonces restent à lire par le maître du jeu pendant leur préparation.',
+              trf("{0}/{1} annonces disponibles. Les autres annonces restent à lire par le maître du jeu pendant leur préparation.", [mdjNarrationLines.keys.where((cue) => selected.supports('mdj_$cue.wav')).length, mdjNarrationLines.length]),
             ),
           ],
           const SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: audio.canPreviewVoice ? audio.previewVoice : null,
             icon: const Icon(Icons.record_voice_over_outlined),
-            label: const Text('Écouter cette voix'),
+            label: const LocalText('Écouter cette voix'),
           ),
           Text(
             onNarrationChange != null
-                ? 'Le profil choisi par le MDJ s’applique à tous les joueurs du salon.'
-                : 'Voix validée. Le choix est conservé et s’applique au prochain appel.',
+                ? tr('Le profil choisi par le MDJ s’applique à tous les joueurs du salon.')
+                : tr('Voix validée. Le choix est conservé et s’applique au prochain appel.'),
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 20),

@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 import 'game_voice.dart';
 
@@ -62,8 +63,8 @@ class _VoiceBarState extends State<VoiceBar> with WidgetsBindingObserver {
             children: [
               IconButton(
                 tooltip: voice.wanted
-                    ? 'Quitter le vocal'
-                    : 'Rejoindre le vocal',
+                    ? tr('Quitter le vocal')
+                    : tr('Rejoindre le vocal'),
                 onPressed: voice.wanted ? voice.leave : voice.join,
                 icon: Icon(
                   voice.wanted
@@ -87,8 +88,8 @@ class _VoiceBarState extends State<VoiceBar> with WidgetsBindingObserver {
                 _HoldMicrophone(voice: voice),
                 IconButton(
                   tooltip: voice.locked
-                      ? 'Déverrouiller et couper le micro'
-                      : 'Verrouiller le micro ouvert',
+                      ? tr('Déverrouiller et couper le micro')
+                      : tr('Verrouiller le micro ouvert'),
                   onPressed: voice.canSpeak ? voice.toggleLock : null,
                   icon: Icon(
                     voice.locked ? Icons.lock : Icons.lock_open,
@@ -98,7 +99,7 @@ class _VoiceBarState extends State<VoiceBar> with WidgetsBindingObserver {
               ],
               if (onSettings != null)
                 IconButton(
-                  tooltip: 'Contrôle vocal du MDJ',
+                  tooltip: tr('Contrôle vocal du MDJ'),
                   onPressed: onSettings,
                   icon: const Icon(Icons.tune, size: 21),
                 ),
@@ -127,7 +128,7 @@ class _HoldMicrophoneState extends State<_HoldMicrophone> {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: widget.voice.transmitting ? 'Micro ouvert' : 'Maintenir pour parler',
+    label: widget.voice.transmitting ? tr('Micro ouvert') : tr('Maintenir pour parler'),
     button: true,
     onTap: widget.voice.canSpeak ? widget.voice.toggleLock : null,
     child: Listener(

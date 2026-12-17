@@ -4,7 +4,7 @@ import os
 import re
 from pathlib import Path, PurePosixPath
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Header
 from fastapi.responses import FileResponse
 
 router = APIRouter(prefix='/content', tags=['content'])
@@ -16,7 +16,13 @@ def root():
 
 def catalog():
     path = root() / 'catalog.json'
-    return json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {'packs': []}
+    data = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {'packs': []}
+    extra = root() / 'language-en' / 'active.json'
+    if extra.is_file():
+        pack = json.loads(extra.read_text(encoding='utf-8'))
+        if pack.get('id') == 'language-en':
+            data['packs'] = [p for p in data['packs'] if p['id'] != 'language-en'] + [pack]
+    return data
 
 
 def meregrand_root():
@@ -78,8 +84,11 @@ def meregrand_latest():
 
 
 @router.get('/packs')
-def packs():
-    return catalog()
+def packs(x_mordeviel_languages: str = Header(default="")):
+    data = catalog()
+    if x_mordeviel_languages != "1":
+        data["packs"] = [p for p in data["packs"] if p["id"] != "language-en"]
+    return data
 
 
 @router.get('/packs/{pack_id}/{version}/{file_id}')

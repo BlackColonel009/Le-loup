@@ -44,11 +44,19 @@ void main() {
       await tester.tap(find.text('Envoyer'));
       expect(command, 'bond.chat');
       expect(sent, 'Un secret entre nous.');
+      await tester.enterText(find.byType(TextField), 'Brouillon privé');
       g.advance();
       await tester.pumpWidget(scene());
       await tester.pump();
-      expect(find.byType(TextField), findsNothing);
+      expect(find.text('Échange des amoureux'), findsNothing);
+      expect(find.text('Discussion libre'), findsOneWidget);
+      expect(find.text('Brouillon privé'), findsNothing);
       expect(find.text('Un secret entre nous.'), findsNothing);
+      await tester.enterText(find.byType(TextField), 'Bonjour au village');
+      await tester.pump();
+      await tester.tap(find.text('Envoyer'));
+      expect(command, 'day.chat');
+      expect(sent, 'Bonjour au village');
       expect(tester.takeException(), isNull);
     },
   );

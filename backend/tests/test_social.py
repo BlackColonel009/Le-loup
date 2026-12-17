@@ -58,6 +58,7 @@ class Room:
         self.db = db
         self.owner_id = owner
         self.social_id = secrets.token_hex(16)
+        self.opened_at = 100.0
         self.public_room = public
         self.closed = False
         self.title = "Le village test"
@@ -329,6 +330,7 @@ def test_stats_are_authoritative_idempotent_and_recent_includes_mdj(api):
             "phase": "ended",
             "game": {
                 "phase": "ended",
+                "winner": "village",
                 "winner_ids": ["victim"],
                 "history": [
                     {
@@ -348,6 +350,7 @@ def test_stats_are_authoritative_idempotent_and_recent_includes_mdj(api):
     )
     social.sync_match(db, r)
     social.sync_match(db, r)
+    assert [n["kind"] for n in api.get("/social/summary",headers=a[1]).json()["village_news"]]==["village"]
     a_stats = api.get("/social/me", headers=a[1]).json()["stats"]
     b_stats = api.get("/social/me", headers=b[1]).json()["stats"]
     assert a_stats == {
@@ -605,3 +608,36 @@ def test_sacrifice_statistics_follow_the_actual_source(api, source_cause):
     assert api.get("/social/me", headers=guard[1]).json()["stats"]["devoured"] == int(
         source_cause == "night"
     )
+
+
+def test_village_summary_privacy_and_expiry(api):
+    import time
+    a, b = account(api,'HostNews'), account(api,'ReaderNews')
+    room(api,a[0],code='101101',public=False)
+    public = room(api,a[0],code='404404')
+    public.snapshot.update(capacity=4,players=[{'name':'private'}])
+    def summary():
+        return api.get('/social/summary',headers=b[1]).json()
+    assert summary()['prestige']['level']==1
+    event = summary()['village_news'][0]
+    assert event == dict(kind='seats',seats=3,theme='classic',host='HostNews',room_id=public.social_id,created=100.0)
+    assert api.get('/community/messages',headers=b[1]).json()['village_news']==[event]
+    path = '/social/village/'+public.social_id
+    assert api.get(path,headers=b[1]).json()=={'code':'404404'}
+    assert api.get(path,headers=a[1]).status_code==404
+    public.public_room=False
+    assert api.get(path,headers=b[1]).status_code==404
+    public.public_room=True
+    public.snapshot['capacity']=1
+    assert api.get(path,headers=b[1]).status_code==404
+    public.snapshot['capacity']=4
+    public.snapshot['locked']=True
+    assert summary()['village_news']==[]
+    with api.app.state.community.db() as c:
+        c.executemany("INSERT INTO village_news(winner,finished) VALUES(?,?)",
+                      [('wolves',time.time()-700),('village',time.time())])
+    assert [n['kind'] for n in summary()['village_news']]==['village']
+    assert api.get(path,headers=b[1]).status_code==404
+    with api.app.state.community.db() as c:
+        c.execute("INSERT INTO village_news(winner,finished) VALUES('title-10',?)",(time.time(),))
+    assert summary()['village_news'][0]['level']==10

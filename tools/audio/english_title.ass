@@ -1,0 +1,11 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 720
+PlayResY: 1280
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Gold,Georgia,31,&H00A9E7FF,&H00000000,&H00132235,&H00132235,-1,0,0,0,100,100,1,0,1,1,1,5,0,0,0,1
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:36.86,0:00:40.05,Gold,,0,0,0,,{\an7\pos(0,0)\fad(145,0)\blur4\bord0\shad0\1c&H17273E&\p1}m 213 906 l 240 865 496 865 520 906 496 947 240 947 213 906
+Dialogue: 1,0:00:36.89,0:00:40.05,Gold,,0,0,0,,{\pos(365,906)\fad(430,0)}ENTER THE\NVILLAGE

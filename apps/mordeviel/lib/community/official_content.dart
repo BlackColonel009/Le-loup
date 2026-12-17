@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 import '../services/public_content.dart';
 import '../services/server_config.dart';
@@ -67,12 +68,12 @@ class _OfficialContentPageState extends State<OfficialContentPage> {
           children: [
             Expanded(
               child: Text(
-                widget.faq ? 'Questions fréquentes' : 'Annonces officielles',
+                widget.faq ? tr('Questions fréquentes') : tr('Annonces officielles'),
                 style: Theme.of(context).textTheme.titleLarge,
               ),
             ),
             IconButton(
-              tooltip: 'Actualiser',
+              tooltip: tr('Actualiser'),
               onPressed: _loading ? null : _load,
               icon: const Icon(Icons.refresh),
             ),
@@ -81,8 +82,8 @@ class _OfficialContentPageState extends State<OfficialContentPage> {
         if (widget.faq)
           TextField(
             onChanged: (value) => setState(() => _search = value),
-            decoration: const InputDecoration(
-              labelText: 'Rechercher dans la FAQ',
+            decoration: InputDecoration(
+              labelText: tr('Rechercher dans la FAQ'),
               prefixIcon: Icon(Icons.search),
             ),
           ),
@@ -92,14 +93,14 @@ class _OfficialContentPageState extends State<OfficialContentPage> {
             child: Center(child: CircularProgressIndicator()),
           ),
         if (_error != null) ...[
-          Text(_error!),
-          TextButton(onPressed: _load, child: const Text('Réessayer')),
+          LocalText(_error!),
+          TextButton(onPressed: _load, child: const LocalText('Réessayer')),
         ],
         if (!_loading && _error == null && filtered.isEmpty)
           Text(
             _search.isEmpty
-                ? 'Aucune publication pour le moment.'
-                : 'Aucun résultat. Tu peux poser ta question au support.',
+                ? tr('Aucune publication pour le moment.')
+                : tr('Aucun résultat. Tu peux poser ta question au support.'),
           ),
         for (final item in filtered)
           Card(
@@ -118,7 +119,7 @@ class _OfficialContentPageState extends State<OfficialContentPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Équipe Mordeviel · Officiel'),
+                        const LocalText('Équipe Mordeviel · Officiel'),
                         const SizedBox(height: 8),
                         Text(
                           item['title'] as String,
@@ -160,7 +161,7 @@ class _OfficialContentPageState extends State<OfficialContentPage> {
     );
     return widget.standalone
         ? Scaffold(
-            appBar: AppBar(title: Text(widget.faq ? 'FAQ' : 'Annonces')),
+            appBar: AppBar(title: Text(widget.faq ? 'FAQ' : tr('Annonces'))),
             body: body,
           )
         : body;

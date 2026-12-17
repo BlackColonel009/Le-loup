@@ -5,6 +5,7 @@ import 'client.dart';
 import 'server.dart';
 import 'bot_dialogue.dart';
 import 'bot_language_model.dart';
+import 'village_chatter.dart';
 
 /// Makes decisions from a player's public and private views only.
 /// Never accepts a host snapshot, assignments, or another player's private view.
@@ -177,10 +178,13 @@ class BotDecisions {
 /// Runs next to the Dart host, on the device or inside the remote worker.
 /// Local practice is admin-only; remote commands require the room host token.
 class TestBotTable {
-  TestBotTable(this.host, {this.practice = true});
+  TestBotTable(this.host, {this.practice = true, this.onChatTiming});
+  final void Function(String source, int milliseconds)? onChatTiming;
   final LocalHost host;
   final bool practice;
   final dialogueMemory = BotDialogueMemory();
+  final chatter = VillageChatter();
+  int pendingReplies = 0;
   final BotLanguageModel? languageModel = BotLanguageModel.fromEnvironment();
   final _bots = <_TestBot>[];
   bool _disposed = false;
@@ -279,6 +283,15 @@ class _TestBot {
             'auto_mdj': event['auto_mdj'],
           };
           _lobby = event['phase'] == 'lobby';
+          final model = table.languageModel;
+          if ((_game['auto_mdj'] as Map?)?['theme'] == 'classic' &&
+              client.id != null) {
+            table.chatter.styles[client.id!] = persona.temperament;
+            table.chatter.observe(_game, DateTime.now());
+          }
+          if (model != null && model.isAllowedRoom(_game['auto_mdj'])) {
+            table.dialogueMemory.observeChat(_game);
+          }
           final self = (event['players'] as List? ?? [])
               .whereType<Map>()
               .where((p) => p['id'] == client.id)
@@ -331,7 +344,7 @@ class _TestBot {
     _announceWolfTarget(id);
     final move = policy.next(id, _game, _own);
     if (_chatReady) {
-      final message = conversation.next(
+      var message = conversation.next(
         id,
         _game,
         _own,
@@ -340,9 +353,30 @@ class _TestBot {
             ? (move['target'] as String?)
             : null,
       );
+      if (message?['ai_mode'] == 'ask' &&
+          table.chatter.suppressInitiative(DateTime.now())) {
+        message = null;
+      }
+      final humanReply = message?['reply_to'] != null;
+      if (message == null &&
+          _own['alive'] == true &&
+          _own['phase_revision'] == _game['phase_revision']) {
+        message = table.chatter.next(
+          id,
+          _game,
+          DateTime.now(),
+          humanPending: table.pendingReplies > 0,
+        );
+      }
       if (message != null) {
         _lastChat = DateTime.now();
-        unawaited(_sendConversation(message));
+        final pending = humanReply || message['ai_mode'] == 'ask';
+        if (pending) table.pendingReplies++;
+        unawaited(
+          _sendConversation(message).whenComplete(() {
+            if (pending) table.pendingReplies--;
+          }),
+        );
       }
     }
     if (move == null) return;
@@ -371,6 +405,13 @@ class _TestBot {
     final startingEpoch = _game['chat_epoch'] ?? _game['night'];
     var text = message['text'] as String;
     final model = table.languageModel;
+    final timing = Stopwatch()..start();
+    String? sourceKind;
+    if (message['quick'] == true &&
+        model != null &&
+        model.isAllowedRoom(_game['auto_mdj'])) {
+      sourceKind = 'quick';
+    }
     final players = (_game['players'] as List? ?? []).whereType<Map>().toList();
     final sourceMessages = (_game['day_messages'] as List? ?? [])
         .whereType<Map>()
@@ -381,20 +422,22 @@ class _TestBot {
     final targetId = sourceIndex >= 0
         ? sourceMessages[sourceIndex]['author']
         : message['ai_target'];
-    if (model != null &&
+    if (message['quick'] != true &&
+        model != null &&
         model.isAllowedRoom(_game['auto_mdj']) &&
         targetId != null) {
       final author = players
           .where((player) => player['id'] == targetId)
           .firstOrNull;
       if (author != null && author['is_bot'] != true) {
-        final contextEnd = sourceIndex >= 0
-            ? sourceIndex + 1
-            : sourceMessages.length;
-        final start = max(0, contextEnd - 5);
+        final channel = _game['chat_context'] == 'free' ? 'free' : 'council';
+        final context = sourceMessages
+            .take(sourceIndex >= 0 ? sourceIndex : sourceMessages.length)
+            .where((m) => m['context'] == null || m['context'] == channel)
+            .toList();
+        final start = max(0, context.length - 3);
         final recent = <Map<String, String>>[];
-        for (final item
-            in sourceMessages.skip(start).take(contextEnd - start)) {
+        for (final item in context.skip(start)) {
           final speaker = players
               .where((player) => player['id'] == item['author'])
               .firstOrNull;
@@ -406,9 +449,14 @@ class _TestBot {
           }
           recent.add({
             'pseudo': '${speaker['nickname'] ?? 'Villageois'}',
-            'message': body.length > 220 ? body.substring(0, 220) : body,
+            'message': String.fromCharCodes(body.runes.take(110)),
           });
         }
+        final memories = table.dialogueMemory
+            .recall(channel, '$targetId', client.id!, {
+              if (replyTo != null) replyTo,
+              for (final m in context.skip(start)) '${m['id']}',
+            });
         final String targetMessage;
         if (sourceIndex >= 0) {
           final source = sourceMessages[sourceIndex];
@@ -422,16 +470,19 @@ class _TestBot {
               'Tu engages la conversation avec ce joueur. Pose-lui une question naturelle sur la partie ou sur les pistes publiques du village.';
         }
         const temperaments = {
-          'prudent': 'prudent et attentif, tu écoutes avant de conclure',
-          'theatrical':
-              'théâtral et mystérieux, tu aimes les images de la nuit',
-          'playful': 'joueur et taquin, avec une pointe d’humour bienveillant',
-          'direct': 'franc et concis, tu vas droit à la question',
+          BotTemperament.prudent:
+              'nuance tes doutes et cherche un détail vérifiable',
+          BotTemperament.theatrical:
+              'conteur mystérieux, une image de la forêt si elle sert le propos',
+          BotTemperament.playful:
+              'plaisante avec humour, parfois un emoji, jamais de mépris',
+          BotTemperament.direct:
+              'stratège, phrases franches, demande un argument précis',
         };
         final reply = await model.phraseReply(
           persona: persona.name,
           gender: persona.feminine ? 'féminin' : 'masculin',
-          temperament: temperaments[persona.temperament.name]!,
+          temperament: temperaments[persona.temperament]!,
           mode: message['ai_mode'] == 'ask'
               ? 'Tu prends l’initiative : adresse-toi à ce joueur et pose une seule question ouverte, en lien avec la discussion.'
               : 'Tu réponds au joueur. Réponds d’abord à sa question ou à son propos avant de relancer éventuellement.',
@@ -440,19 +491,36 @@ class _TestBot {
           targetName: '${author['nickname'] ?? 'Villageois'}',
           targetMessage: targetMessage,
           recentMessages: recent,
+          memories: memories,
+          night: _game['night'] as int? ?? 0,
         );
-        if (reply != null) text = '@${author['nickname']} $reply';
+        sourceKind = 'fallback';
+        if (reply != null &&
+            !context.any(
+              (m) =>
+                  m['author'] == client.id &&
+                  m['text'] == '@${author['nickname']} $reply',
+            )) {
+          text = '@${author['nickname']} $reply';
+          sourceKind = 'ollama';
+        }
       }
     }
-    if (_disposed ||
+    if (_disposed || table._disposed) return;
+    if (table.paused ||
+        _game['paused'] == true ||
         !connected ||
         _game['phase'] == 'ended' ||
         _game['chat_open'] != true ||
         _own['alive'] != true ||
         _own['phase_revision'] != message['phase_revision'] ||
         (_game['chat_epoch'] ?? _game['night']) != startingEpoch) {
+      if (sourceKind != null)
+        table.onChatTiming?.call('stale', timing.elapsedMilliseconds);
       return;
     }
+    if (sourceKind != null)
+      table.onChatTiming?.call(sourceKind, timing.elapsedMilliseconds);
     client.gameAction(
       'day.chat',
       message['phase_revision'] as int,

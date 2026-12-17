@@ -86,6 +86,8 @@ def confirm_deletion(
                     "player_avatar_styles",
                     "border_unlocks",
                     "challenge_users",
+                    "prestige_choice",
+                    "prestige_events",
                     "challenge_metrics",
                     "challenge_distinct",
                     "challenge_progress",

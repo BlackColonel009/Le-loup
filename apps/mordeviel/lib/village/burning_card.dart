@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
@@ -15,7 +16,7 @@ class BurningCard extends StatelessWidget {
     final amount = math.pow(((p - .1) / .9).clamp(0.0, 1.0), 1.25).toDouble();
     final time = p * 7.2;
     return Semantics(
-      label: 'La carte brûle du centre vers les bords',
+      label: tr('La carte brûle du centre vers les bords'),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final size = constraints.biggest;

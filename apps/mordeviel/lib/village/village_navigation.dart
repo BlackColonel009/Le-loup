@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../design/game_theme.dart';
@@ -93,8 +94,11 @@ class _VillageNavigationState extends State<VillageNavigation> {
 
   bool get _day =>
       ['day', 'mayor_election', 'voting', 'vote_result'].contains(widget.phase);
-  bool get _ballot =>
-      ['mayor_election', 'voting', 'vote_result'].contains(widget.phase);
+  // Keep the discussion reachable, but surface time-sensitive reactions.
+  bool get _ballot => const [
+    'mayor_election', 'voting', 'vote_result', 'hunter',
+    'scapegoat', 'mayor_succession', 'mediation',
+  ].contains(widget.phase);
   Map get _room =>
       widget.room ??
       {'phase': widget.phase, 'players': const [], 'game': const {}};
@@ -269,20 +273,20 @@ class _VillageNavigationState extends State<VillageNavigation> {
                 color: GameTheme.gold,
               ),
               const SizedBox(height: 16),
-              Text(
+              LocalText(
                 'Le conseil se réunit au lever du jour',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: 10),
-              const Text(
+              const LocalText(
                 'Pendant la nuit, suis ton appel dans Actions. Les chats privés s’affichent seulement quand tu peux y accéder.',
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 20),
               FilledButton(
                 onPressed: () => _go(VillageDestination.actions),
-                child: const Text('Voir la phase en cours'),
+                child: const LocalText('Voir la phase en cours'),
               ),
               if (channel.private)
                 TextButton.icon(
@@ -290,8 +294,8 @@ class _VillageNavigationState extends State<VillageNavigation> {
                   icon: const Icon(Icons.lock_open_outlined),
                   label: Text(
                     channel.kind == 'wolves'
-                        ? 'Rejoindre la meute'
-                        : 'Rejoindre mon échange privé',
+                        ? tr('Rejoindre la meute')
+                        : tr('Rejoindre mon échange privé'),
                   ),
                 ),
             ],
@@ -307,7 +311,7 @@ class _VillageNavigationState extends State<VillageNavigation> {
       };
     }
     final menu = PopupMenuButton<VillageDestination>(
-      tooltip: 'Menu du village',
+      tooltip: tr('Menu du village'),
       initialValue: widget.destination,
       onSelected: _go,
       itemBuilder: (context) => [
@@ -327,8 +331,8 @@ class _VillageNavigationState extends State<VillageNavigation> {
                 Expanded(
                   child: Text(
                     item == VillageDestination.actions && widget.isHost
-                        ? 'Table du MDJ'
-                        : VillageNavigation.titles[item]!,
+                        ? tr('Table du MDJ')
+                        : tr(VillageNavigation.titles[item]!),
                   ),
                 ),
                 if (item == widget.destination)
@@ -378,8 +382,8 @@ class _VillageNavigationState extends State<VillageNavigation> {
                         children: [
                           Text(
                             widget.destination == VillageDestination.chat
-                                ? channel.title
-                                : VillageNavigation.titles[widget.destination]!,
+                                ? tr(channel.title)
+                                : tr(VillageNavigation.titles[widget.destination]!),
                             maxLines: compact ? 1 : 2,
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.titleLarge
@@ -387,13 +391,13 @@ class _VillageNavigationState extends State<VillageNavigation> {
                           ),
                           if (!crowded)
                             Text(
-                              'Salon ${widget.code} · ${widget.phase == 'lobby'
-                                  ? 'Préparation'
+                              trf("Salon {0} · {1}", [widget.code, widget.phase == 'lobby'
+                                  ? tr('Préparation')
                                   : _day
-                                  ? 'Jour'
+                                  ? tr('Jour')
                                   : widget.phase == 'ended'
-                                  ? 'Partie terminée'
-                                  : 'Nuit'}',
+                                  ? tr('Partie terminée')
+                                  : tr('Nuit')]),
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                         ],
@@ -401,12 +405,12 @@ class _VillageNavigationState extends State<VillageNavigation> {
                     ),
                     if (widget.onRoleCard != null)
                       IconButton(
-                        tooltip: 'Ma carte secrète',
+                        tooltip: tr('Ma carte secrète'),
                         onPressed: widget.onRoleCard,
                         icon: const Icon(Icons.style_outlined),
                       ),
                     IconButton(
-                      tooltip: 'Codex et règles',
+                      tooltip: tr('Codex et règles'),
                       onPressed: widget.onCodex,
                       icon: const Icon(Icons.menu_book_outlined),
                     ),
@@ -452,7 +456,7 @@ class _VillageNavigationState extends State<VillageNavigation> {
                               ),
                               SizedBox(width: 9),
                               Expanded(
-                                child: Text(
+                                child: LocalText(
                                   'Quelque chose se trame sur la carte… Venez voir !',
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
@@ -515,7 +519,7 @@ class _VillageNavigationState extends State<VillageNavigation> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      guidance.title,
+                                      tr(guidance.title),
                                       maxLines: 2,
                                       style: const TextStyle(
                                         fontSize: 14,
@@ -524,7 +528,7 @@ class _VillageNavigationState extends State<VillageNavigation> {
                                     ),
                                     if (!compact)
                                       Text(
-                                        guidance.detail,
+                                        tr(guidance.detail),
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                         style: Theme.of(context)
@@ -533,7 +537,7 @@ class _VillageNavigationState extends State<VillageNavigation> {
                                             ?.copyWith(fontSize: 12),
                                       ),
                                     Text(
-                                      hintLabel,
+                                      tr(hintLabel),
                                       style: const TextStyle(
                                         fontSize: 12,
                                         color: GameTheme.gold,
@@ -673,9 +677,9 @@ class _VillageNavigationState extends State<VillageNavigation> {
                 button: true,
                 label:
                     '$label${badge > 0
-                        ? ', $badge nouveaux messages'
+                        ? trf(", {0} nouveaux messages", [badge])
                         : pending
-                        ? ', action disponible'
+                        ? tr(', action disponible')
                         : ''}',
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minHeight: compact ? 50 : 62),
@@ -728,7 +732,7 @@ class _VillageNavigationState extends State<VillageNavigation> {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          label,
+                          tr(label),
                           maxLines: 2,
                           textAlign: TextAlign.center,
                           overflow: TextOverflow.ellipsis,
@@ -821,7 +825,7 @@ class _CouncilTabsState extends State<_CouncilTabs>
                 children: [
                   const Icon(Icons.forum_outlined, size: 19),
                   const SizedBox(width: 6),
-                  const Flexible(child: Text('Discussion')),
+                  const Flexible(child: LocalText('Discussion')),
                   if (widget.unread > 0)
                     Padding(
                       padding: const EdgeInsets.only(left: 5),
@@ -843,7 +847,7 @@ class _CouncilTabsState extends State<_CouncilTabs>
                     color: widget.votePending ? GameTheme.gold : null,
                   ),
                   const SizedBox(width: 6),
-                  const Flexible(child: Text('Réunion et vote')),
+                  const Flexible(child: LocalText('Réunion et vote')),
                   if (widget.votePending)
                     const Padding(
                       padding: EdgeInsets.only(left: 5),

@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'pack_store.dart';
@@ -71,7 +72,7 @@ class _ContentImageState extends State<ContentImage> {
             )
           : Center(
               child: IconButton(
-                tooltip: 'Image indisponible · Ouvrir les téléchargements',
+                tooltip: tr('Image indisponible · Ouvrir les téléchargements'),
                 icon: const Icon(
                   Icons.download_for_offline_outlined,
                   color: Color(0xFFD5B47A),
@@ -82,7 +83,7 @@ class _ContentImageState extends State<ContentImage> {
                         context,
                         [downloadablePackForAsset(widget.asset)!],
                         reason:
-                            'Cette image nécessite un pack qui n’est pas installé sur cet appareil.',
+                            tr('Cette image nécessite un pack qui n’est pas installé sur cet appareil.'),
                       ),
               ),
             );

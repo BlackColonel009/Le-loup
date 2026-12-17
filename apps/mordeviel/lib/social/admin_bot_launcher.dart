@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'social_api.dart';
@@ -109,7 +110,7 @@ class _AdminBotLauncherState extends State<AdminBotLauncher>
             key: const ValueKey('admin-bot-launcher'),
             onPressed: _busy ? null : _start,
             icon: const Icon(Icons.smart_toy_outlined),
-            label: const Text(
+            label: const LocalText(
               'Tester avec des bots · Admin',
               textAlign: TextAlign.center,
             ),

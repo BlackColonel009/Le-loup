@@ -1,3 +1,5 @@
+import '../profile/prestige.dart';
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:math' as math;
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -19,7 +21,7 @@ Future<void> showVictory(
 }) => showGeneralDialog<void>(
   context: context,
   barrierDismissible: false,
-  barrierLabel: 'Fin de partie',
+  barrierLabel: tr('Fin de partie'),
   pageBuilder: (_, _, _) => VictoryScene(
     game: game,
     players: players,
@@ -99,6 +101,9 @@ class _VictorySceneState extends State<VictoryScene>
         (reward['amount'] as int) > 0) {
       await showCoinReward(context, reward);
     }
+    if (mounted && reward != null && widget.matchId != null) {
+      await showPrestigeEvent(context, widget.matchId!);
+    }
     if (mounted) Navigator.pop(context);
   }
 
@@ -174,7 +179,7 @@ class _VictorySceneState extends State<VictoryScene>
                       ),
                     ),
                     const SizedBox(height: 14),
-                    const Text(
+                    const LocalText(
                       'PARTIE TERMINÉE',
                       textAlign: TextAlign.center,
                       style: TextStyle(letterSpacing: 4, fontSize: 12),
@@ -208,7 +213,7 @@ class _VictorySceneState extends State<VictoryScene>
                     Semantics(
                       liveRegion: true,
                       child: Text(
-                        ending?.title ?? 'Partie terminée',
+                        tr(ending?.title ?? 'Partie terminée'),
                         textAlign: TextAlign.center,
                         style: Theme.of(
                           context,
@@ -217,14 +222,14 @@ class _VictorySceneState extends State<VictoryScene>
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      ending?.subtitle ?? 'Merci à tous les joueurs.',
+                      tr(ending?.subtitle ?? 'Merci à tous les joueurs.'),
                       textAlign: TextAlign.center,
                     ),
                     if (names.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 18),
                         child: Text(
-                          'À l’honneur : ${names.join(', ')}',
+                          trf("À l’honneur : {0}", [names.join(', ')]),
                           textAlign: TextAlign.center,
                         ),
                       ),
@@ -233,7 +238,7 @@ class _VictorySceneState extends State<VictoryScene>
                       onPressed: () =>
                           showGameHistory(context, widget.game, widget.players),
                       icon: const Icon(Icons.history_edu),
-                      label: const Text('Voir les joueurs et l’historique'),
+                      label: const LocalText('Voir les joueurs et l’historique'),
                     ),
                     FilledButton.icon(
                       onPressed: _loadingCoins || _openingCoins
@@ -246,17 +251,17 @@ class _VictorySceneState extends State<VictoryScene>
                           : const Icon(Icons.cottage_outlined),
                       label: Text(
                         _loadingCoins
-                            ? 'Préparation de ton coffre…'
+                            ? tr('Préparation de ton coffre…')
                             : _coins?['eligible'] == true &&
                                   _coins?['claimed_at'] == null
-                            ? 'Continuer · ouvrir mon coffre'
-                            : widget.continueLabel,
+                            ? tr('Continuer · ouvrir mon coffre')
+                            : tr(widget.continueLabel),
                       ),
                     ),
                     if (_coinError != null)
                       TextButton(
                         onPressed: _loadCoins,
-                        child: Text('$_coinError Réessayer'),
+                        child: Text(trf("{0} Réessayer", [_coinError])),
                       ),
                   ],
                 ),

@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 
@@ -126,8 +127,8 @@ class _PhaseTransitionBannerState extends State<PhaseTransitionBanner> {
               Expanded(
                 child: Text(
                   seconds > 0
-                      ? '${night ? 'Nuit' : 'Jour'} dans : $seconds seconde${seconds > 1 ? 's' : ''}'
-                      : '${night ? 'La nuit tombe' : 'Le jour se lève'}…',
+                      ? trf("{0} dans : {1} seconde{2}", [night ? tr('Nuit') : tr('Jour'), seconds, seconds > 1 ? 's' : ''])
+                      : '${night ? tr('La nuit tombe') : tr('Le jour se lève')}…',
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w600,

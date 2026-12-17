@@ -83,6 +83,7 @@ flutter:
     - assets/store/
     - assets/events/mere_grand_poster.png
     - assets/events/mere_grand_mushrooms.png
+    - assets/events/sage.png
     - assets/audio/classic/mere_grand_opening.wav
     - assets/audio/classic/characters/sulfuron/
     - assets/audio/classic/sulfuron_fire.wav
@@ -99,6 +100,10 @@ flutter:
     - assets/audio/classic/card_flick.wav
     - assets/audio/classic/wolf_fall.wav
     - assets/audio/classic/sentence_electric.wav
+    - assets/audio/classic/whispers/
+    - assets/audio/classic/sage/
+    - assets/audio/classic/prestige_howl.wav
+    - assets/audio/classic/prestige_chime.wav
     - assets/audio/classic/wolf_howl.mp3
     - assets/audio/classic/claw_1.wav
     - assets/audio/classic/claw_2.wav
@@ -199,6 +204,7 @@ flutter:
     - assets/audio/classic/neural/cold_killer/preview.wav
     - assets/branding/
     - assets/branding/opening/intro_gemini.mp4
+    - assets/branding/opening/sorcier.mp4
     - assets/rewards/coin_rain.mp4
     - assets/rewards/coin_impacts.json
     - assets/rewards/gold_moon.webp

@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 import '../social/social_api.dart';
 
@@ -84,7 +85,7 @@ class _ChallengeEventsAdminState extends State<ChallengeEventsAdmin> {
           }
 
           return AlertDialog(
-            title: const Text('Événement officiel'),
+            title: const LocalText('Événement officiel'),
             content: SizedBox(
               width: 440,
               child: SingleChildScrollView(
@@ -94,8 +95,8 @@ class _ChallengeEventsAdminState extends State<ChallengeEventsAdmin> {
                     TextField(
                       controller: id,
                       enabled: event == null && !saving,
-                      decoration: const InputDecoration(
-                        labelText: 'Identifiant unique',
+                      decoration: InputDecoration(
+                        labelText: tr('Identifiant unique'),
                         hintText: 'nuits-de-novembre',
                       ),
                     ),
@@ -103,12 +104,12 @@ class _ChallengeEventsAdminState extends State<ChallengeEventsAdmin> {
                     TextField(
                       controller: title,
                       maxLength: 100,
-                      decoration: const InputDecoration(
-                        labelText: 'Nom de l’événement',
+                      decoration: InputDecoration(
+                        labelText: tr('Nom de l’événement'),
                       ),
                     ),
                     ListTile(
-                      title: const Text('Début'),
+                      title: const LocalText('Début'),
                       subtitle: Text(start.toString().substring(0, 16)),
                       onTap: saving
                           ? null
@@ -120,7 +121,7 @@ class _ChallengeEventsAdminState extends State<ChallengeEventsAdmin> {
                             },
                     ),
                     ListTile(
-                      title: const Text('Fin'),
+                      title: const LocalText('Fin'),
                       subtitle: Text(end.toString().substring(0, 16)),
                       onTap: saving
                           ? null
@@ -132,19 +133,19 @@ class _ChallengeEventsAdminState extends State<ChallengeEventsAdmin> {
                             },
                     ),
                     SwitchListTile(
-                      title: const Text('Événement activé'),
+                      title: const LocalText('Événement activé'),
                       value: enabled,
                       onChanged: saving
                           ? null
                           : (v) => update(() => enabled = v),
                     ),
-                    const Text(
+                    const LocalText(
                       'Les parties humaines commencées pendant cette période comptent. Un même identifiant représente toujours le même événement.',
                     ),
                     if (error != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 12),
-                        child: Text(error!),
+                        child: LocalText(error!),
                       ),
                   ],
                 ),
@@ -153,7 +154,7 @@ class _ChallengeEventsAdminState extends State<ChallengeEventsAdmin> {
             actions: [
               TextButton(
                 onPressed: saving ? null : () => Navigator.pop(dialog),
-                child: const Text('Annuler'),
+                child: const LocalText('Annuler'),
               ),
               FilledButton(
                 onPressed: saving
@@ -193,7 +194,7 @@ class _ChallengeEventsAdminState extends State<ChallengeEventsAdmin> {
                           }
                         }
                       },
-                child: Text(saving ? 'Enregistrement…' : 'Enregistrer'),
+                child: Text(saving ? tr('Enregistrement…') : tr('Enregistrer')),
               ),
             ],
           );
@@ -207,22 +208,22 @@ class _ChallengeEventsAdminState extends State<ChallengeEventsAdmin> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Défis · Événements officiels')),
+    appBar: AppBar(title: const LocalText('Défis · Événements officiels')),
     body: ListView(
       padding: const EdgeInsets.all(22),
       children: [
-        const Text(
+        const LocalText(
           'Les défis « Nuit de fête » et « Mémoire des saisons » suivent ces événements. Les récompenses sont attribuées à la fin des parties éligibles.',
         ),
         const SizedBox(height: 20),
         FilledButton.icon(
           onPressed: _busy ? null : () => _edit(),
           icon: const Icon(Icons.add),
-          label: const Text('Préparer un événement'),
+          label: const LocalText('Préparer un événement'),
         ),
         const SizedBox(height: 20),
         if (_busy) const LinearProgressIndicator(),
-        if (_error != null) Text(_error!),
+        if (_error != null) LocalText(_error!),
         for (final event in _events)
           Card(
             child: ListTile(

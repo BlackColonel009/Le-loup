@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
@@ -20,8 +21,8 @@ class EliminationDamage extends StatelessWidget {
     final p = reduced ? 1.0 : progress.clamp(0.0, 1.0);
     return Semantics(
       label: cause == 'hunter'
-          ? 'Trois impacts du Chasseur'
-          : 'Carte rongée par le poison de la Sorcière',
+          ? tr('Trois impacts du Chasseur')
+          : tr('Carte rongée par le poison de la Sorcière'),
       child: LayoutBuilder(
         builder: (context, box) => Stack(
           fit: StackFit.expand,

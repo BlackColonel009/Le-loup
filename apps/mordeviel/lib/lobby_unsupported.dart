@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 
 class LocalLobbyScreen extends StatelessWidget {
@@ -20,7 +21,7 @@ class LocalLobbyScreen extends StatelessWidget {
   final String roomTitle, initialTheme;
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Salon local')),
+    appBar: AppBar(title: const LocalText('Salon local')),
     body: const Padding(
       padding: EdgeInsets.all(24),
       child: Text(

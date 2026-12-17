@@ -1,5 +1,7 @@
+import 'package:mordeviel/content/game_language.dart';
 String packLabel(String id) =>
     const {
+      'language-en': 'Langue Anglaise',
       'victory-poses': 'Victoires · Poses des personnages',
       'stickers-classic': 'Stickers · Émotions du village',
       'stickers-rewards': 'Stickers · Curiosités à collectionner',
@@ -52,7 +54,7 @@ class MissingPackException implements Exception {
   const MissingPackException(this.packId);
   final String packId;
   String get message =>
-      'Le pack « ${packLabel(packId)} » n’est pas téléchargé sur cet appareil. Ouvre Mes téléchargements pour l’installer.';
+      trf("Le pack « {0} » n’est pas téléchargé sur cet appareil. Ouvre Mes téléchargements pour l’installer.", [packLabel(packId)]);
   @override
   String toString() => message;
 }
@@ -61,5 +63,5 @@ class PackRequestException implements Exception {
   const PackRequestException(this.status);
   final int status;
   @override
-  String toString() => 'Réponse de téléchargement $status';
+  String toString() => trf("Réponse de téléchargement {0}", [status]);
 }

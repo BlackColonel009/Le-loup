@@ -1,3 +1,4 @@
+import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'social_api.dart';
@@ -13,6 +14,8 @@ class SocialService extends ChangeNotifier with WidgetsBindingObserver {
   int _epoch = 0;
   int _rewardRevision = 0;
   int _coinRevision = 0;
+  Map? prestige;
+  List<Map> villageNews = const [];
   int coinBalance = 0;
   Future<void>? _phoneSync;
   Future<void>? _presenceWrite;
@@ -44,7 +47,7 @@ class SocialService extends ChangeNotifier with WidgetsBindingObserver {
     final names = _announcements.take(3).toList();
     final more = _announcements.length - names.length;
     _announcements.clear();
-    return '${names.join(', ')} ${names.length == 1 ? 's’est connecté' : 'se sont connectés'} à Mordeviel.${more > 0 ? ' Et $more autre(s) ami(s).' : ''}';
+    return trf("{0} {1} à Mordeviel.{2}", [names.join(', '), names.length == 1 ? tr('s’est connecté') : tr('se sont connectés'), more > 0 ? trf(" Et {0} autre(s) ami(s).", [more]) : '']);
   }
 
   Future<void> _presence(String state) {
@@ -155,6 +158,8 @@ class SocialService extends ChangeNotifier with WidgetsBindingObserver {
         _presenceAlertIds.clear();
       }
       signedIn = true;
+      prestige = data['prestige'] as Map?;
+      villageNews = (data['village_news'] as List? ?? const []).whereType<Map>().toList();
       userId = data['user_id'] as int;
       nickname = data['nickname'] as String? ?? session?.nickname;
       avatar = data['avatar'] is Map
@@ -198,6 +203,8 @@ class SocialService extends ChangeNotifier with WidgetsBindingObserver {
         _announcements.clear();
         _presenceAlertIds.clear();
         signedIn = false;
+        prestige = null;
+        villageNews = const [];
         userId = null;
         nickname = null;
         avatar = null;
@@ -218,6 +225,8 @@ class SocialService extends ChangeNotifier with WidgetsBindingObserver {
     // Finish pending heartbeats before marking this device offline.
     final offline = _presence('offline');
     signedIn = false;
+    prestige = null;
+    villageNews = const [];
     userId = null;
     nickname = null;
     avatar = null;

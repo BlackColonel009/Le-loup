@@ -1,3 +1,4 @@
+import '../content/game_language.dart';
 import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
@@ -26,6 +27,7 @@ abstract interface class AudioBackend {
 
 class AssetAudioBackend implements AudioBackend {
   static bool available(String asset) =>
+      GameLanguage.instance.path(asset)!=null ||
       !asset.startsWith('neural/') ||
       asset.startsWith('neural/classic_') ||
       asset.endsWith('/preview.wav') ||
@@ -75,7 +77,7 @@ class AssetAudioBackend implements AudioBackend {
   Future<void> cue(String asset, double volume) async {
     await prepareNarrationAudioPlayer(_cue);
     await _cue.stop();
-    final path = PackStore.instance.pathFor('assets/audio/classic/$asset');
+    final path = GameLanguage.instance.path(asset) ?? PackStore.instance.pathFor('assets/audio/classic/$asset');
     if (!available(asset)) {
       throw MissingPackException(downloadablePackForAsset(asset)!);
     }
@@ -188,7 +190,7 @@ class ClassicAudio extends ChangeNotifier with WidgetsBindingObserver {
   AudioScene scene = AudioScene.silent;
   double musicLevel = .35, voiceLevel = .85, effectLevel = .65;
   bool muted = false;
-  bool narrationEnabled = true;
+  bool narrationEnabled = true, whispersEnabled = true;
   bool _foreground = true, _howled = false, _ducked = false, _disposed = false;
   bool _cueIsVoice = false;
   bool _conversation = false;
@@ -252,6 +254,7 @@ class ClassicAudio extends ChangeNotifier with WidgetsBindingObserver {
     voiceLevel = (_preferences!.getDouble('audio.voice') ?? .85).clamp(0, 1);
     effectLevel = (_preferences!.getDouble('audio.effect') ?? .65).clamp(0, 1);
     muted = _preferences!.getBool('audio.muted') ?? false;
+    whispersEnabled = _preferences!.getBool('audio.whispers') ?? true;
     narrationEnabled = _preferences!.getBool('audio.narration') ?? true;
     automaticNarrationPreferred =
         _preferences!.getBool('audio.automaticMDJ') ?? true;
@@ -713,14 +716,55 @@ class ClassicAudio extends ChangeNotifier with WidgetsBindingObserver {
     );
   }
 
+  static const _whisper = VoiceProfile('whisper', 'Village', 'Accueil', '', 'whispers/', isApproved: true);
+  bool get canWhisper => _backend != null && !_disposed && _audible &&
+      scene == AudioScene.welcome && !_opening && !_ducked && _stories == 0 &&
+      whispersEnabled && narrationEnabled && voiceLevel > 0;
+
+  bool whisper(Object owner, int id, bool Function() current) {
+    final asset = '$id.wav';
+    if (!canWhisper || !current() || (GameLanguage.instance.english &&
+        GameLanguage.instance.path('whispers/$asset') == null)) return false;
+    _story([(asset: asset, profile: 'whisper')], privateCue: true, owner: owner,
+      isCurrent: () => scene == AudioScene.welcome && !_opening && whispersEnabled && current());
+    return true;
+  }
+
+  static const _sage = VoiceProfile('sage', 'Sage', 'Prestige', '', 'sage/', isApproved: true);
+  Object? _storyOwner;
+  void welcomeChest(Object owner, bool opened, bool Function() current) {
+    final line = opened ? 'welcome_gold.wav' : 'welcome_intro.wav';
+    _story([
+      if (opened) (asset: 'prestige_chime.wav', profile: null),
+      if (!GameLanguage.instance.english || GameLanguage.instance.path('sage/$line') != null)
+        (asset: line, profile: 'sage'),
+    ], privateCue: true, owner: owner, isCurrent: current);
+  }
+
+  void celebrate(Object owner, String cue, bool Function() current) {
+    _story([
+      if (cue == 'immortal') (asset: 'prestige_howl.wav', profile: null),
+      (asset: 'prestige_chime.wav', profile: null),
+      if (cue != 'xp' && (!GameLanguage.instance.english ||
+          GameLanguage.instance.path('sage/$cue.wav') != null))
+        (asset: '$cue.wav', profile: 'sage'),
+    ], isCurrent: current, privateCue: true, owner: owner);
+  }
+
+  void stopOwnedStory(Object owner) {
+    if (identical(owner, _storyOwner) && _cancelCurrentStory?.isCompleted == false) {
+      _cancelStory();
+    }
+  }
+
   void ending(String? winner) {
     final ending = gameEndings[winner];
     _story([
-      if (ending != null) (asset: ending.cue, profile: ending.profile),
       (
         asset: winner == 'wolves' ? 'ending_dark.wav' : 'ending_bright.wav',
         profile: null,
       ),
+      if (ending != null) (asset: ending.cue, profile: ending.profile),
     ]);
   }
 
@@ -729,6 +773,7 @@ class ClassicAudio extends ChangeNotifier with WidgetsBindingObserver {
     bool Function()? isCurrent,
     bool automatic = false,
     bool privateCue = false,
+    Object? owner,
   }) {
     if (_backend == null ||
         _disposed ||
@@ -741,6 +786,7 @@ class ClassicAudio extends ChangeNotifier with WidgetsBindingObserver {
     _cueTicket++; // Cancel ordinary phase announcements waiting in the queue.
     _queue((backend) async {
       final cancel = Completer<void>();
+      _storyOwner = owner;
       _cancelCurrentStory = cancel;
       _currentStoryAutomatic = automatic;
       try {
@@ -753,7 +799,7 @@ class ClassicAudio extends ChangeNotifier with WidgetsBindingObserver {
             break;
           }
           final voice = cue.profile != null;
-          final profile = cue.profile == 'sulfuron'
+          final profile = cue.profile == 'whisper' ? _whisper : cue.profile == 'sage' ? _sage : cue.profile == 'sulfuron'
               ? sulfuronCharacterVoice
               : voice
               ? _profiles.where((p) => p.id == cue.profile).firstOrNull
@@ -785,7 +831,7 @@ class ClassicAudio extends ChangeNotifier with WidgetsBindingObserver {
           _fade++;
           await backend.musicVolume(_bedVolume);
           await _applyWeather(backend);
-          if (epoch != _epoch || cancel.isCompleted || _disposed) break;
+          if (epoch != _epoch || cancel.isCompleted || _disposed || isCurrent?.call() == false) break;
           final finished = Completer<void>();
           final sub = backend.cueFinished.listen((_) {
             if (!finished.isCompleted) finished.complete();
@@ -799,12 +845,14 @@ class ClassicAudio extends ChangeNotifier with WidgetsBindingObserver {
               finished.future,
               cancel.future,
             ]).timeout(const Duration(seconds: 20));
+            if (owner != null && cancel.isCompleted) await backend.stopCue();
           } finally {
             await sub.cancel();
           }
         }
       } finally {
         if (identical(_cancelCurrentStory, cancel)) {
+          _storyOwner = null;
           _cancelCurrentStory = null;
           _currentStoryAutomatic = false;
         }
@@ -909,7 +957,9 @@ class ClassicAudio extends ChangeNotifier with WidgetsBindingObserver {
     double? effects,
     bool? mute,
     bool? narration,
+    bool? whispers,
   }) {
+    whispersEnabled = whispers ?? whispersEnabled;
     if (mute == true || narration == false || voice == 0 || effects == 0) {
       _cancelStory();
     }
@@ -955,6 +1005,7 @@ class ClassicAudio extends ChangeNotifier with WidgetsBindingObserver {
       await _preferences?.setDouble('audio.voice', voiceLevel);
       await _preferences?.setDouble('audio.effect', effectLevel);
       await _preferences?.setBool('audio.muted', muted);
+      await _preferences?.setBool('audio.whispers', whispersEnabled);
       await _preferences?.setBool('audio.narration', narrationEnabled);
       await _preferences?.setBool(
         'audio.automaticMDJ',
