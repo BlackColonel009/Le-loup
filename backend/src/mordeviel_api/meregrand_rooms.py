@@ -35,25 +35,35 @@ COUNCIL_VERDICT_SECONDS = 42
 class Entrance(BaseModel):
     nickname: str = Field(default="", max_length=24)
     hostPlays: bool = True
+    listed: bool = False
 
 
 class Command(BaseModel):
+    checkpoint: str | None = Field(default=None, max_length=4096)
     command: int = Field(ge=0, le=30)
     value: int = 0
     data: list[float] = Field(default_factory=list, max_length=256)
     text: str | None = Field(default=None, max_length=240)
 
 
+RESUME_SECONDS = 120
+
+
 def _expire():
     now = time.monotonic()
     for code in list(_rooms):
         room = _rooms[code]
-        expired = [token for token, seat in room['seats'].items() if now - seat['seen'] > 20]
-        if any(room['seats'][token]['IsHost'] for token in expired) or now - room['active'] > 3600:
+        playing = 3 <= room['phase'] <= 10
+        expired = [token for token, seat in room['seats'].items()
+                   if now - seat['seen'] >= (RESUME_SECONDS if playing else 20)]
+        if (len(expired) == len(room['seats']) or now - room['active'] > 3600
+                or (not playing and any(room['seats'][t]['IsHost'] for t in expired))):
             del _rooms[code]
             continue
         for token in expired:
             del room['seats'][token]
+            if playing:
+                continue
             if room['phase'] >= 4:
                 continue
             room['phase'] = 0
@@ -63,6 +73,13 @@ def _expire():
             room['notice'] = 'Connexion perdue. Confirmez à nouveau.'
             for seat in room['seats'].values():
                 seat['Ready'], seat['role'], seat['start'], seat['HasStart'] = False, 0, -1, False
+        if playing and expired:
+            if not any(p['IsHost'] for p in room['seats'].values()):
+                max(room['seats'].values(), key=lambda p: p['seen'])['IsHost'] = True
+            if room['phase'] == 3 and all(p['loaded'] or p['Observer'] for p in room['seats'].values()):
+                room['phase'], room['day_ends'] = 4, time.time() + room['day']
+                for p in room['seats'].values():
+                    p['motion_at'] = now
     for key in list(_attempts):
         if not _attempts[key] or now - _attempts[key][-1] > 60:
             del _attempts[key]
@@ -177,6 +194,9 @@ def _strike(room, wolf, kind, name, now):
             continue
         p['hit_total'] = p.get('hit_total', 0) + (4 if jump else 2)
         p['hit_kind'] = kind
+        if time.monotonic() - p['seen'] >= 5 and p['hit_total'] >= p.get('lethal_at', 6):
+            p.update(eliminated=True, speed=0., hidden=False, hide_key=0)
+            _record_event(room, 'Un joueur est éliminé', p['Name'] + ' a été éliminé.', actor=p['Name'], kind='elimination')
 
 
 def _council_seat(room, token):
@@ -369,8 +389,9 @@ def _snapshot(code, room, seat, error='', request=None):
             if room['phase'] == 5 and player['role'] == 2:
                 form = 2 if (room.get('malefic_night') == room.get('night_ends')
                              and room.get('malefic_name') == player['Name']) else 1
-            actor = {'Name': player['Name'], 'Start': player['start'], 'Form': form,
-                     'X': x, 'Y': y, 'Z': z, 'Yaw': player['yaw'], 'Speed': player['speed'],
+            offline = time.monotonic() - player['seen'] >= 5
+            actor = {'Name': player['Name'], 'Start': player['start'], 'Form': form, 'Offline': offline,
+                     'X': x, 'Y': y, 'Z': z, 'Yaw': player['yaw'], 'Speed': 0 if offline else player['speed'],
                      'StepSurface': player.get('step_surface', 0) if time.monotonic() - player['motion_at'] < .8 and player['speed'] > .18 else 0,
                      'Hidden': player.get('hidden', False), 'HitTotal': player.get('hit_total', 0),
                      'HitKind': player.get('hit_kind', 0), 'DeniedHide': player.get('denied_hide', 0)}
@@ -438,7 +459,12 @@ def _resolve(code, authorization):
     _expire()
     room = _rooms.get(code)
     token = (authorization or '').removeprefix('Bearer ')
-    seat = room['seats'].get(token) if room and authorization and authorization.startswith('Bearer ') else None
+    seat = None
+    if room and authorization and authorization.startswith('Bearer '):
+        for key, player in room['seats'].items():
+            if secrets.compare_digest(player.get('credential', key), token):
+                token, seat = key, player
+                break
     if not seat:
         raise HTTPException(403, 'Session de salon indisponible.')
     room['active'] = time.monotonic()
@@ -628,7 +654,7 @@ def create(data: Entrance, request: Request, authorization: str = Header(default
         while code in _rooms:
             code = f'{secrets.randbelow(1000000):06d}'
         token = secrets.token_urlsafe(32)
-        room = {'phase': 0, 'wolves': 1, 'day': 300, 'night': 210, 'council': 120,
+        room = {'phase': 0, 'listed': data.listed, 'wolves': 1, 'day': 300, 'night': 210, 'council': 120,
                     'seats': {token: seat}, 'notice': '', 'active': time.monotonic(),
                     'match_id': uuid.uuid4().hex, 'started_at': time.time(), 'night_number': 0,
                     'event_log': [], 'recorded': False}
@@ -657,6 +683,67 @@ def join(code: str, data: Entrance, request: Request, authorization: str = Heade
         room['seats'][token] = seat
         room['active'] = time.monotonic()
         return {'token': token, 'state': _snapshot(code, room, seat, request=request)}
+
+
+@router.get('/access/open')
+def open_rooms(request: Request, authorization: str = Header(default='')):
+    account = _account(request, authorization)
+    with _lock:
+        _expire()
+        items = []
+        for code, room in _rooms.items():
+            if room['phase'] != 0 or not room.get('listed'):
+                continue
+            seats = room['seats'].values()
+            host = next((p for p in seats if p['IsHost']), None)
+            if not host or time.monotonic() - host['seen'] >= 5:
+                continue
+            if account and any(p['account_id'] == account['id'] for p in seats):
+                continue
+            count = sum(not p['Observer'] for p in seats)
+            if count < 20:
+                items.append({'Code': code, 'Host': host['Name'], 'Players': count, 'Capacity': 20})
+        return {'Rooms': items}
+
+
+@router.get('/access/resume')
+def resume_offer(request: Request, authorization: str = Header(default='')):
+    account = _account(request, authorization)
+    if not account:
+        raise HTTPException(401, 'Compte requis.')
+    with _lock:
+        _expire()
+        matches = [(p['seen'], code, r['match_id']) for code, r in _rooms.items()
+                   if 3 <= r['phase'] <= 10 for p in r['seats'].values()
+                   if p['account_id'] == account['id']]
+        if not matches:
+            return {'Code': ''}
+        seen, code, match = max(matches)
+        return {'Code': code, 'MatchId': match, 'Seconds': max(0, math.ceil(RESUME_SECONDS - (time.monotonic() - seen)))}
+
+
+@router.post('/{code}/resume')
+def resume(code: str, data: dict, request: Request, authorization: str = Header(default='')):
+    account = _account(request, authorization)
+    if not account:
+        raise HTTPException(401, 'Compte requis.')
+    with _lock:
+        _expire()
+        room = _rooms.get(code)
+        if not room or room['match_id'] != data.get('match') or not 3 <= room['phase'] <= 10:
+            raise HTTPException(410, 'Partie terminée ou délai de reprise dépassé.')
+        seat = next((p for p in room['seats'].values() if p['account_id'] == account['id']), None)
+        if not seat:
+            raise HTTPException(403, 'Place indisponible.')
+        # Council votes and duels keep the original seat key. Rotate only the bearer.
+        seat['credential'] = secrets.token_urlsafe(32)
+        seat['seen'] = room['active'] = time.monotonic()
+        seat['speed'] = 0.
+        snapshot = _snapshot(code, room, seat, request=request)
+        snapshot['Checkpoint'] = seat.get('checkpoint', '')
+        snapshot['ResumePosition'] = seat['position']
+        snapshot['ResumeHideKey'] = seat.get('hide_key', 0) if seat.get('hidden') else 0
+        return {'token': seat['credential'], 'state': snapshot}
 
 
 @router.get('/{code}')
@@ -835,6 +922,16 @@ def command(code: str, data: Command, request: Request, authorization: str | Non
                 error = 'Déplacement refusé.'
             else:
                 seat['position'], seat['yaw'], seat['speed'], seat['motion_at'] = payload[:3], payload[3] % 360, payload[4], now
+                # Opaque private inventory, never used to authorize a command or award currency.
+                if data.checkpoint:
+                    try:
+                        saved = json.loads(data.checkpoint)
+                    except (ValueError, RecursionError):
+                        saved = None
+                    if (isinstance(saved, dict) and type(saved.get('hp')) is int and 1 <= saved['hp'] <= 12
+                            and type(saved.get('hits')) is int and 0 <= saved['hits'] <= seat.get('hit_total', 0)):
+                        seat['checkpoint'] = data.checkpoint
+                        seat['lethal_at'] = saved['hits'] + saved['hp']
                 seat['step_surface'] = int(payload[5]) if len(payload) >= 6 else 0
                 key = int(payload[7]) if len(payload) == 8 and payload[6] else 0
                 busy = key and any(p is not seat and _eligible(p) and p.get('hide_key') == key

@@ -702,3 +702,73 @@ def test_quick_messages_cross_camps_only_within_five_metres(client, monkeypatch)
     assert 'QuickAt' not in sender(command(client, code, rubine, 0))
     room.update(phase=4, day_ends=clock[0] + 120)
     assert sender(command(client, code, wolf, 23, 6))['QuickIndex'] == 6
+
+
+def test_restore_account_rotates_session_and_keeps_seat(client, monkeypatch):
+    code, host, guest = enter(client)
+    room = rooms._rooms[code]
+    p = room['seats'][host['token']]
+    room.update(phase=5, night_ends=rooms.time.time() + 80)
+    p.update(account_id=31, role=1, position=[2., 3., 4.], seen=rooms.time.monotonic()-60, speed=3.)
+    base = '/api/meregrand/rooms/'
+    url = base + code
+    state = client.get(url, headers=headers(guest)).json()
+    assert state['Actors'][0]['Offline'] and state['Actors'][0]['Speed'] == 0
+    monkeypatch.setattr(rooms, '_account', lambda *_: {'id': 42})
+    assert client.get(base+'access/resume').json()['Code'] == ''
+    assert client.post(url+'/resume', json={'match': room['match_id']}).status_code == 403
+    monkeypatch.setattr(rooms, '_account', lambda *_: {'id': 31})
+    offer = client.get(base+'access/resume').json()
+    assert offer['Code'] == code and 0 < offer['Seconds'] <= 60
+    assert client.post(url+'/resume', json={'match': 'old'}).status_code == 410
+    resumed = client.post(url+'/resume', json={'match': offer['MatchId']}).json()
+    assert resumed['state']['Actors'][0]['Z'] == 4 and resumed['state']['OwnRole'] == 1
+    assert client.delete(url, headers=headers(host)).status_code == 403
+    assert client.get(url, headers=headers(resumed)).status_code == 200
+    p['seen'] -= 121
+    assert client.get(url, headers=headers(guest)).json()['IsHost']
+    assert client.get(url, headers=headers(resumed)).status_code == 403
+
+
+def test_resume_private_inventory_and_death_while_offline(client, monkeypatch):
+    code, host, guest = enter(client)
+    room = rooms._rooms[code]
+    room.update(phase=5, night_ends=rooms.time.time()+100)
+    wolf, rubine = room['seats'].values()
+    wolf.update(role=2, position=[0., 0., 0.])
+    rubine.update(role=1, account_id=92, position=[0., 0., 1.])
+    url = '/api/meregrand/rooms/' + code
+    save = json.dumps({'hp': 2, 'hits': 0, 'wood': 17})
+    moved = client.post(url+'/command', headers=headers(guest),
+                        json={'command': 11, 'data': [0, 0, 1, 0, 0], 'checkpoint': save})
+    assert moved.status_code == 200 and rubine['checkpoint'] == save
+    assert save not in client.get(url, headers=headers(host)).text
+    rubine['seen'] -= 12
+    rooms._strike(room, wolf, 1, rubine['Name'], rooms.time.time())
+    monkeypatch.setattr(rooms, '_account', lambda *_: {'id': 92})
+    data = client.post(url+'/resume', json={'match': room['match_id']}).json()['state']
+    assert data['Eliminated'] and data['Checkpoint'] == save
+    assert data['ResumePosition'] == [0, 0, 1]
+    assert 'Checkpoint' not in client.get(url, headers=headers(host)).json()
+
+
+def test_open_rooms_only_lists_available_public_rooms(client):
+    base = '/api/meregrand/rooms'
+    enter(client)
+    public = client.post(base, json={'nickname': 'Alice', 'listed': True}).json()
+    code = public['state']['Code']
+    room = rooms._rooms[code]
+    def listing():
+        return client.get(base + '/access/open').json()['Rooms']
+    assert listing() == [{'Host': 'Alice', 'Code': code, 'Players': 1, 'Capacity': 20}]
+    guest = client.post(base+'/'+code+'/join', json={'nickname': 'Marie'})
+    assert guest.status_code == 200 and listing()[0]['Players'] == 2
+    room['phase'] = 4
+    assert listing() == []
+    room['phase'] = 0
+    room['seats'][public['token']]['seen'] -= 6
+    assert listing() == []
+    room['seats'][public['token']]['seen'] = rooms.time.monotonic()
+    for i in range(18):
+        room['seats'][str(i)] = rooms._seat(rooms.Entrance(nickname='Test'+str(i)))
+    assert listing() == []

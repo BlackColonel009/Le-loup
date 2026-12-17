@@ -171,11 +171,11 @@ try {
     Invoke-TestUnity 'MereGrandPackTestTextures.Build' 'pack' 'MEREGRAND_ANDROID_PACK_BATCH_OK'
     $fresh=@(Get-ChildItem $packRoot -Directory |Where-Object {$_.Name -notin $old -and (Test-Path "$($_.FullName)\pack.json")})
     if($fresh.Count -ne 1){throw 'Nouveau pack introuvable ou ambigu'}
-    $pack=$fresh[0]
-    $manifest = Get-Content -LiteralPath (Join-Path $pack.FullName 'pack.json') -Raw | ConvertFrom-Json
-    if ($manifest.version -ne $pack.Name) { throw 'La version du manifeste ne correspond pas au dossier du pack.' }
+    $packDirectory=$fresh[0]
+    $manifest = Get-Content -LiteralPath (Join-Path $packDirectory.FullName 'pack.json') -Raw | ConvertFrom-Json
+    if ($manifest.version -ne $packDirectory.Name) { throw 'La version du manifeste ne correspond pas au dossier du pack.' }
     if($manifest.server -ne $env:MEREGRAND_PACK_SERVER -or $manifest.version -notmatch '^clairiere-\d{8}-\d{6}-\d{3}$'){throw 'Manifeste non publiable'}
-    $env:MEREGRAND_UNITY_PACK_DIR = $pack.FullName
+    $env:MEREGRAND_UNITY_PACK_DIR = $packDirectory.FullName
     Write-Host 'Export Unity de test...'
     Invoke-TestUnity 'MereGrandAndroidLibraryBuild.Export' 'export' 'MEREGRAND_UNITY_LIBRARY_OK'
     }
@@ -258,7 +258,7 @@ try {
     Copy-Item -LiteralPath "$packRoot\$version\pack.json" -Destination "$dest\pack.json"
     $checks=foreach($part in $manifest.parts){
         if($part.name -notmatch '^[\w./ ()-]+$' -or $part.name -match '(^/|\.\.)'){throw $part.name}
-        $local=Join-Path $pack.FullName $part.name
+        $local=Join-Path $packDirectory.FullName $part.name
         if((Get-Item -LiteralPath $local).Length -ne $part.bytes -or (Get-FileHash -LiteralPath $local).Hash -ne $part.sha256){throw "Partie incorrecte $($part.name)"}
         "$($part.sha256.ToLowerInvariant())  $($part.name)"
     }
@@ -268,7 +268,7 @@ try {
     [IO.File]::WriteAllText("$dest\parts.txt",($list -join [char]10)+[char]10)
     $archive="$dest\pack.tar.candidate"
     Remove-Item -LiteralPath $archive -Force -ErrorAction SilentlyContinue
-    & tar.exe -cf $archive -C $pack.FullName -T "$dest\parts.txt"
+    & tar.exe -cf $archive -C $packDirectory.FullName -T "$dest\parts.txt"
     if($LASTEXITCODE){throw 'Archivage des parties incomplet'}
     & tar.exe -rf $archive -C $dest SHA256SUMS
     if($LASTEXITCODE){throw 'Ajout des sommes de contrôle incomplet'}

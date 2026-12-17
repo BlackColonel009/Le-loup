@@ -159,7 +159,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         ClassicAudio.instance.welcome();
-        if (widget.showCollectorOnLaunch) _collectorAfterHowl();
+        _checkInterruptedMatch();
       }
     });
   }
@@ -177,6 +177,48 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  Future<void> _checkInterruptedMatch() async {
+    bool launched = false;
+    bool ownsCheck = false;
+    try {
+      final match = await MereGrandAccess.resumableMatch().timeout(const Duration(seconds: 4));
+      if (match == null || !mounted || _checkingGame || ModalRoute.of(context)?.isCurrent != true) return;
+      _checkingGame = ownsCheck = true;
+      final accepted = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const LocalText('La Soirée de Mère-grand'),
+          content: const LocalText('Reprendre la partie en cours ?'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const LocalText('Plus tard')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const LocalText('Reprendre')),
+          ],
+        ),
+      );
+      if (accepted != true || !mounted) return;
+      final identity = await MereGrandAccess.prepare();
+      if (!mounted || identity.token == null) return;
+      ClassicAudio.instance.silence();
+      launched = await MereGrandAndroidLauncher.launch(MereGrandLaunchIdentity(
+        nickname: identity.nickname, token: identity.token, resumeMatch: match,
+      ));
+      if (launched) {
+        _resumeWelcomeAfterMereGrand = true;
+        if (mounted) setState(() => _started = true);
+      } else {
+        ClassicAudio.instance.welcome();
+      }
+    } catch (_) {
+      // No network or older server. The Unity home can check again.
+    } finally {
+      if (ownsCheck) {
+        MereGrandAccess.clear();
+        _checkingGame = false;
+      }
+      if (mounted && !launched && widget.showCollectorOnLaunch) _collectorAfterHowl();
+    }
   }
 
   Future<void> _collectorAfterHowl() async {
@@ -383,6 +425,11 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                           late MereGrandLaunchIdentity identity;
                           try {
                             identity = await MereGrandAccess.prepare();
+                            if (!context.mounted) {
+                              _checkingGame = false;
+                              MereGrandAccess.clear();
+                              return;
+                            }
                             if (identity.token == null) {
                               final choice = await showDialog<String>(
                                 context: context,
@@ -422,6 +469,11 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                                   return;
                                 }
                                 identity = await MereGrandAccess.prepare();
+                                if (!context.mounted) {
+                                  _checkingGame = false;
+                                  MereGrandAccess.clear();
+                                  return;
+                                }
                                 if (identity.token == null) {
                                   _checkingGame = false;
                                   MereGrandAccess.clear();

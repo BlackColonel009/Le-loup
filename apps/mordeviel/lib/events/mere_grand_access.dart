@@ -9,16 +9,23 @@ const mereGrandAccountRequired = bool.fromEnvironment(
 );
 
 class MereGrandLaunchIdentity {
-  const MereGrandLaunchIdentity({required this.nickname, required this.token});
+  const MereGrandLaunchIdentity({required this.nickname, required this.token, this.resumeMatch = ''});
+  final String resumeMatch;
   final String nickname;
   final String? token;
 
   /// In-memory payload for the future Unity package bridge; never persist or log it.
   String toUnitySession() =>
-      jsonEncode({'token': token ?? '', 'apiBaseUrl': apiBaseUrl});
+      jsonEncode({'token': token ?? '', 'apiBaseUrl': apiBaseUrl, 'resumeMatch': resumeMatch});
 }
 
 class MereGrandAccess {
+  static Future<String?> resumableMatch() async {
+    if (await SocialApi.instance.session() == null) return null;
+    final data = await SocialApi.instance.request('/api/meregrand/rooms/access/resume');
+    final id = data['MatchId'];
+    return id is String && id.isNotEmpty ? id : null;
+  }
   static MereGrandLaunchIdentity? pendingLaunch;
 
   static Future<MereGrandLaunchIdentity> prepare() async {
