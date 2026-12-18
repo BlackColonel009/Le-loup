@@ -36,6 +36,7 @@ if($Version){
 $v=$release.Version
 $d=$release.Directory
 $m=$release.Manifest
+if(!$Verifier -and $m.compatibility -cnotmatch '^[a-f0-9]{64}$'){throw 'Ancienne livraison sans compatibilité. Recompiler avec -Release -Pack.'}
 $pointer=Join-Path $base 'dernier.txt'
 if(!$Verifier -and (!(Test-Path -LiteralPath $pointer) -or [IO.File]::ReadAllText($pointer).Trim() -ne $v)){
     $pointerTemp="$pointer.tmp"
@@ -52,6 +53,10 @@ if($LASTEXITCODE){throw 'Accès serveur impossible ou version existante'}
 if($LASTEXITCODE){throw 'Envoi incomplet'}
 & ssh.exe $remote "set -e; cd '$stage'; echo '$hash  $stage.tar' | sha256sum -c -; tar -xf '$stage.tar' --no-same-owner; sha256sum --quiet -c SHA256SUMS; chmod -R a+rX .; test ! -e '$root/$v'; mv -Tn '$stage' '$root/$v'; test ! -d '$stage'; rm -f -- '$stage.tar'"
 if($LASTEXITCODE){throw 'Contrôle distant ou publication en échec'}
+$latest=Invoke-RestMethod -Uri "$($m.server)/latest?compatibility=$($m.compatibility)" -Headers @{'Cache-Control'='no-cache'} -TimeoutSec 30
+if($latest.version -ne $v -or $latest.compatibility -cne $m.compatibility -or $latest.parts.Count -ne $m.parts.Count){
+    throw "Pack transféré mais catalogue compatible non confirmé. Vérifier le backend avant de diffuser l'APK."
+}
 $part=$m.parts|Sort-Object bytes|Select-Object -First 1
 $uri="$($m.server)/$v/$($part.name)"
 Invoke-WebRequest -Uri $uri -OutFile "$d\controle-https.bin"

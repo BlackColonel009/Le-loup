@@ -1,3 +1,4 @@
+import 'package:mordeviel/profile/prestige.dart' show prestigeGradient;
 import 'english_gameplay_test.dart' show FixtureStore;
 import 'package:mordeviel/content/game_language.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -14,6 +15,17 @@ import 'package:mordeviel/social/social_service.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 void main() {
+  test('XP gradient thresholds', () {
+    for (final (start, end, color) in [
+      (0.0, .25, const Color(0xffae47e9)),
+      (.2501, .4999, const Color(0xff2055c7)),
+      (.50, .7999, const Color(0xff108452)),
+      (.80, 1.0, const Color(0xffda9839)),
+    ]) {
+      expect(prestigeGradient(start).colors.first, color);
+      expect(prestigeGradient(end).colors.first, color);
+    }
+  });
   const root = String.fromEnvironment('HOME_PREVIEW');
   test('Public notices in both languages', () {
     expect(
@@ -108,6 +120,11 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     await tester.pump();
     expect(find.textContaining('32 ·'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('home-store')), matching: find.text('NEW')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-store')).hitTestable(), findsOneWidget);
+    expect(tester.widget<LinearProgressIndicator>(
+      find.byKey(const ValueKey('prestige-xp')),
+    ).value, closeTo(6700 / 6800, .0001));
     expect(
       find
           .text(englishPack.isEmpty ? 'Jouer en ligne' : 'Play online')
@@ -125,6 +142,14 @@ void main() {
       ).writeAsBytes(bytes!.buffer.asUint8List());
       image.dispose();
     });
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final bag = find.byIcon(Icons.shopping_bag_rounded);
+    final rest = tester.getCenter(bag);
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(tester.getCenter(bag), isNot(rest));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(tester.getCenter(bag), rest);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 2));
   });

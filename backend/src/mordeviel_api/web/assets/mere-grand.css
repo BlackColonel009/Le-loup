@@ -1,0 +1,41 @@
+/* La Soirée de Mère-grand */
+.mg-promo{padding:clamp(24px,5vw,80px) 6%;background:#0b1410}
+.mg-promo a{display:grid;grid-template-columns:1fr 1fr;max-width:1280px;margin:auto;text-decoration:none;align-items:stretch;border:1px solid #bb955b77;background:linear-gradient(125deg,#3c2429,#131c18);overflow:hidden;border-radius:18px}
+.mg-promo img{width:100%;height:100%;object-fit:cover}
+.mg-promo div{padding:clamp(22px,4vw,62px)}
+.mg-promo strong,.mg-link a,.mg-more{color:#edca8c}
+.mg-promo a:hover strong{text-decoration:underline}
+.mg-link{text-align:center;margin:0 auto 30px}
+.mg-hero{display:grid;grid-template-columns:4fr 6fr;gap:4vw;align-items:center;padding:clamp(54px,8vw,135px) 6%;isolation:isolate;position:relative;background:#151c17;border-bottom:1px solid #d7b36f42}
+.mg-hero:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#100e13f5,#17141bdd 38%,#0817139c),linear-gradient(transparent 50%,#101916),url(mg-02-yeux.jpg) center/cover}
+.mg-hero h1{font-size:clamp(46px,6vw,106px)}
+.mg-hero p:not(.eyebrow){max-width:430px;color:#ede2d0;font-size:clamp(17px,1.4vw,23px);margin-bottom:32px}
+.mg-more{margin-left:22px}
+.mg figure{margin:0;position:relative;text-align:center;min-width:0}
+.mg figure input{position:absolute;opacity:0;width:1px;height:1px}
+.mg-phone{padding:clamp(6px,.85vw,15px);border-radius:9% / 19%;background:#08090b;box-shadow:0 0 0 2px #997a54,0 0 0 5px #211d1a,0 22px 64px #000a;position:relative}
+.mg-phone:after{content:"";position:absolute;background:#131318;left:3%;top:48%;width:1.8%;aspect-ratio:1;border-radius:50%;box-shadow:inset 0 0 0 2px #09090b}
+.mg-phone img{width:100%;aspect-ratio:20/9;object-fit:contain;border-radius:7% / 16%;display:none}
+#v1:checked~div img:nth-child(1),#v2:checked~div img:nth-child(2),#v3:checked~div img:nth-child(3){display:block}
+.mg figcaption{display:flex;justify-content:center;gap:6px;margin:30px 0 10px}
+.mg figcaption label{font-size:14px;cursor:pointer;border-radius:30px;padding:10px 15px;color:#eee3cf;background:#101411bf;border:1px solid #cfac6f59}
+#v1:checked~figcaption [for=v1],#v2:checked~figcaption [for=v2],#v3:checked~figcaption [for=v3]{background:#e5c58b;color:#181915}
+.mg input:focus-visible~figcaption{outline:2px solid #e5c58b}
+.mg figure small{font-size:12px;color:#c8c3b8}
+.mg-wrap{width:min(1180px,88%);margin:auto;padding:clamp(42px,6vw,90px) 0;border-bottom:1px solid #d9b57838}
+.mg-cycle,.mg-cast{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.mg-cycle div{border-left:1px solid #b4955a88;padding:10px 0 0 22px}
+.mg-wrap h3{font-size:32px;color:#f0d4a5;margin:10px 0 14px}
+.mg-cycle p,.mg-cast p{color:#c9cfc5;margin:0;font-size:16px}
+.mg-cast article{background:radial-gradient(ellipse at 50% 28%,var(--glow,#6b302b),transparent 60%),#111b18;border:1px solid #d9b57844;border-radius:160px 160px 12px 12px;overflow:hidden}
+.mg-cast article:nth-child(2){--glow:#445757}
+.mg-cast article:nth-child(3),.mg-cast article:nth-child(5){--glow:#795630}
+.mg-cast article:nth-child(4),.mg-cast article:nth-child(6){--glow:#513958}
+.mg-cast img{width:100%;height:clamp(255px,24vw,355px);object-fit:contain;padding:20px 12px 0}
+.mg-cast article div{padding:22px}
+.mg-cast small{color:#efc580;letter-spacing:1.6px;font-size:11px;text-transform:uppercase}
+.mg #faq{max-width:900px}
+.mg-end{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:32px;padding:55px 6%;background:#0b1410}
+@media(max-width:1100px){.header nav{gap:14px}.mg-cast{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){.mg-hero,.mg-promo a,.mg-cycle{grid-template-columns:1fr}.mg-hero{gap:42px}.mg-promo img{height:auto}.mg-hero h1{font-size:clamp(50px,11vw,80px)}.mg-hero p:not(.eyebrow){max-width:640px}}
+@media(max-width:580px){.mg-cast{grid-template-columns:1fr}.mg figcaption label{font-size:13px;padding:10px}.mg-end{flex-direction:column}.mg .button{padding:14px 16px}.mg-hero .eyebrow{letter-spacing:1.5px}}

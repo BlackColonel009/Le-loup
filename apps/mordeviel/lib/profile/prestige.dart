@@ -73,6 +73,16 @@ class _Trophy extends StatelessWidget {
   }
 }
 
+LinearGradient prestigeGradient(double progress) {
+  final colors = switch (progress) {
+    <= .25 => const [Color(0xffae47e9), Color(0xffff8bd7)],
+    < .50 => const [Color(0xff2055c7), Color(0xff84e5ff)],
+    < .80 => const [Color(0xff108452), Color(0xffa2fa98)],
+    _ => const [Color(0xffda9839), _gold, Color(0xffffe6a6)],
+  };
+  return LinearGradient(colors: colors);
+}
+
 class PrestigeCard extends StatelessWidget {
   const PrestigeCard(this.data, {super.key, this.refresh, this.compact=false});
   final bool compact;
@@ -169,9 +179,9 @@ class PrestigeCard extends StatelessWidget {
     if (i < 0) return const SizedBox.shrink();
     final t = _tiers[i];
     final xp = data['xp'] as int,
-        floor = data['floor'] as int,
         next = data['next_xp'] as int?;
-    final progress = next == null ? 1.0 : (xp - floor) / (next - floor);
+    // Match the cumulative XP counter even at exact level boundaries.
+    final progress = next == null ? 1.0 : (xp / next).clamp(0.0, 1.0);
     return Card(
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
@@ -213,12 +223,37 @@ class PrestigeCard extends StatelessWidget {
                         duration: const Duration(milliseconds: 850),
                         curve: Curves.easeOutCubic,
                         tween: Tween(begin: 0, end: progress),
-                        builder: (_, value, child) => LinearProgressIndicator(
-                          value: value,
-                          color: _gold,
-                          backgroundColor: Colors.black38,
-                          minHeight: 6,
-                          borderRadius: BorderRadius.circular(5),
+                        builder: (_, value, child) => DecoratedBox(
+                          decoration: BoxDecoration(
+                            border: Border.all(color: const Color(0xffbd9058)),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(2),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(5),
+                              child: ColoredBox(
+                                color: const Color(0xff514339),
+                                child: ShaderMask(
+                                  blendMode: BlendMode.srcIn,
+                                  shaderCallback: (bounds) =>
+                                      prestigeGradient(value).createShader(
+                                        Rect.fromLTWH(0, 0,
+                                            math.max(1.0, bounds.width * value),
+                                            bounds.height),
+                                      ),
+                                  child: LinearProgressIndicator(
+                                    key: const ValueKey('prestige-xp'),
+                                    value: value,
+                                    color: Colors.white,
+                                    backgroundColor: Colors.transparent,
+                                    minHeight: 8,
+                                    borderRadius: BorderRadius.circular(5),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                       const SizedBox(height: 5),

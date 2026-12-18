@@ -17,8 +17,8 @@ Future<void> openWelcome(WidgetTester tester) async {
   await tester.tap(find.text('Passer'));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 450));
-  // Let the optional welcome discovery finish before testing navigation.
-  await tester.pump(const Duration(seconds: 3));
+  // Let the welcome discovery and interrupted-match timeout finish before testing navigation.
+  await tester.pump(const Duration(seconds: 5));
 }
 
 void main() {

@@ -9,6 +9,7 @@ audio=root/'apps/mordeviel/assets/audio/classic'
 files={p.relative_to(audio).as_posix():work/p.relative_to(audio)
        for folder in ('neural','characters/sulfuron','sage','whispers') for p in (audio/folder).glob('**/*.wav')}
 files['ui.json']=work/'ui.json'
+files['opening.mp4']=work/'opening.mp4'
 files['sorcier.mp4']=root/'output/intro-mordeviel-sorcier/en/sorcier.mp4'
 assert len(files)<=512 and len(files)>400
 entries=[]

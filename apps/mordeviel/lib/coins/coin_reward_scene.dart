@@ -418,6 +418,14 @@ class _CoinRewardSceneState extends State<CoinRewardScene>
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 24),
+                      if ((widget.receipt['spirit_bonus'] as int? ?? 0) > 0)
+                        Text(
+                          GameLanguage.instance.english
+                              ? "👻 Predictions · +${widget.receipt['spirit_bonus']} Bronze Moons"
+                              : "👻 Pronostics · +${widget.receipt['spirit_bonus']} Lunes de bronze",
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: coinGold),
+                        ),
                       if (widget.receipt['participant_role'] == 'mdj') ...[
                         Text(
                           trf("{0} nuit(s) guidée(s) · indépendant du camp gagnant", [widget.receipt['nights']]),

@@ -44,8 +44,10 @@ def _safe_meregrand_part(name, media=False):
 
 
 @router.get('/meregrand/latest')
-def meregrand_latest():
+def meregrand_latest(compatibility: str = ""):
     """Return the newest complete, immutable Mère-grand pack manifest."""
+    if compatibility and not re.fullmatch(r'[0-9a-f]{64}', compatibility):
+        raise HTTPException(400, 'Compatibilité invalide.')
     root_path = meregrand_root()
     versions = sorted(
         (path for path in root_path.iterdir() if path.is_dir() and re.fullmatch(r'clairiere-\d{8}-\d{6}-\d{3}', path.name)),
@@ -57,9 +59,27 @@ def meregrand_latest():
             pack = json.loads((directory / 'pack.json').read_text(encoding='utf-8'))
         except (OSError, json.JSONDecodeError):
             continue
+        if not isinstance(pack, dict) or (compatibility and pack.get('compatibility') != compatibility):
+            continue
         parts = pack.get('parts')
         if pack.get('version') != directory.name or not isinstance(parts, list) or not parts:
             continue
+        if not all(isinstance(p, dict) and isinstance(p.get('name'), str)
+                   and isinstance(p.get('sha256'), str) for p in parts):
+            continue
+        names = {p['name'] for p in parts}
+        if len(names) != len(parts):
+            continue
+        if compatibility:
+            def references(values):
+                return isinstance(values, list) and all(isinstance(n, str) and n in names for n in values)
+            chars = pack.get('characters')
+            if (not pack.get('visitParts') or not references(pack.get('visitParts'))
+                    or not references(pack.get('baseParts')) or not isinstance(chars, list)
+                    or not chars or not all(isinstance(c, dict) and isinstance(c.get('bundle'), str)
+                        and c['bundle'] in names and c.get('parts') and references(c['parts'])
+                        for c in chars)):
+                continue
         valid = True
         for part in parts:
             name = part.get('name', '') if isinstance(part, dict) else ''

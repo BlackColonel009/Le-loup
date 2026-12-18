@@ -18,6 +18,7 @@ import 'social/social_api.dart';
 import 'social/online_hub.dart';
 import 'night_panel.dart';
 import 'village/village_map.dart';
+import 'village/spirit_world.dart';
 import 'village/village_navigation.dart';
 import 'village/village_chat.dart';
 import 'village/ceremonies.dart';
@@ -1974,6 +1975,15 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
         rawReactions = _nightPrivate?['reactions'];
       }
     }
+    final spirits = _client != null && _nightPrivate?['alive']==false &&
+        _nightPrivate?['id']==_client?.id && game!=null &&
+        game['phase']!='ended' && _room?['spirit_mode']==true &&
+        _nightPrivate?['phase_revision']==game['phase_revision']
+        ? (_nightPrivate?['spirits'] as Map?) : null;
+    void sendSpirit(String action,String value){
+      _client?.gameAction('spirit.$action',game!['phase_revision'] as int,
+        target:action=='chat'?null:value,text:action=='chat'?value:null);
+    }
     final mapReactions = (rawReactions as List? ?? const [])
         .whereType<Map>()
         .toList();
@@ -2051,9 +2061,14 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
         const SizedBox(height: 16),
       ],
       if (section == VillageDestination.village) ...[
+        if (!started && _room?['spirit_mode']==true) Text('👻 $spiritTitle · $spiritRules'),
+        if (spirits!=null) IgnorePointer(ignoring:game?['paused']==true||!_connected,
+          child:SpiritPanel(data:spirits,game:game!,players:players,online:widget.online,send:sendSpirit)),
         ValueListenableBuilder<Set<String>>(
           valueListenable: _voiceSpeakers,
           builder: (context, speakers, _) => VillageMap(
+            spirits:spirits,
+            onFloat:spirits==null||game?['paused']==true?null:(point)=>sendSpirit('move','${point.dx.toStringAsFixed(4)},${point.dy.toStringAsFixed(4)}'),
             speakers: speakers,
             reactions: mapReactions,
             onPointerActivity: _mapPointerActivity,
@@ -2478,6 +2493,11 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
                 campOnly: _room!['seer_camp_only'] == true,
                 revealRescuer: value,
               ),
+            ),
+            SwitchListTile(
+              title:Text('👻 $spiritTitle'),subtitle:Text(spiritRules),
+              value:_room!['spirit_mode']==true,
+              onChanged:(value)=>_host!.configure(deck,campOnly:_room!['seer_camp_only']==true,spiritMode:value),
             ),
             if (_room!['launch_error'] != null)
               LocalText(_room!['launch_error'] as String),

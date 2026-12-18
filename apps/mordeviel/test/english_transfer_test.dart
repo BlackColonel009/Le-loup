@@ -65,6 +65,7 @@ void main() {
           );
         }
         expect(offline.pathFor('assets/language/en/sorcier.mp4'), isNotNull);
+        expect(offline.pathFor('assets/language/en/opening.mp4'), isNotNull);
         expect(
           offline.pathFor('assets/language/en/neural/ghost/mdj_wolves.wav'),
           isNotNull,

@@ -140,6 +140,7 @@ void main() {
   testWidgets('Un Villageois ne voit pas les messages de meute', (
     tester,
   ) async {
+    final sent = <String>[];
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -154,13 +155,16 @@ void main() {
                 {'author': 'p1', 'text': 'Secret meute'},
               ],
             },
-            onSend: (action, revision, text, {replyTo}) {},
+            onSend: (action, revision, text, {replyTo}) => sent.add(action),
           ),
         ),
       ),
     );
     expect(find.text('Secret meute'), findsNothing);
-    expect(find.text('Envoyer'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'Bonsoir');
+    await tester.pump();
+    await tester.tap(find.text('Envoyer'));
+    expect(sent, ['day.chat']);
   });
 
   testWidgets('La roue reçoit le résultat serveur sans nouveau tirage', (

@@ -30,6 +30,11 @@ def home():
     return FileResponse(WEB / "index.html", headers=HEADERS)
 
 
+@router.get("/soiree-de-mere-grand")
+def meregrand_page():
+    return FileResponse(WEB / "mere-grand.html", headers=HEADERS)
+
+
 @router.get("/confidentialite")
 def privacy():
     return FileResponse(WEB / "confidentialite.html", headers=HEADERS)

@@ -5,7 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'game_theme.dart';
 
-/// La vidéo de Logan reste locale ; aucune connexion ni pack n'est nécessaire.
+import '../content/language_io.dart'
+    if (dart.library.html) '../content/language_web.dart';
+
+/// Older English packs fall back to the bundled French opening.
 class OpeningScreen extends StatefulWidget {
   const OpeningScreen({
     super.key,
@@ -76,10 +79,13 @@ class _OpeningScreenState extends State<OpeningScreen>
   }
 
   Future<void> _prepareVideo() async {
-    final controller = VideoPlayerController.asset(
-      OpeningScreen.videoAsset,
-      videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
-    );
+    final english = GameLanguage.instance.path('opening.mp4');
+    final controller = english != null
+        ? localIntro(english, mixWithOthers: true)
+        : VideoPlayerController.asset(
+            OpeningScreen.videoAsset,
+            videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+          );
     _video = controller;
     controller.addListener(_onVideo);
     try {

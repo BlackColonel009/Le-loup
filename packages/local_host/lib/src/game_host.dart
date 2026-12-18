@@ -14,6 +14,7 @@ abstract interface class GameHost {
     required bool campOnly,
     bool? revealOnDeath,
     bool? revealRescuer,
+    bool? spiritMode,
     String? pack,
     List<String>? sentences,
     Map<String, String>? cardStyles,

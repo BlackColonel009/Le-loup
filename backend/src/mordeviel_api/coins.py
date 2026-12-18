@@ -17,6 +17,16 @@ RANGES = {'classic': (20, 40), 'intense': (50, 75), 'horror': (55, 100)}
 def initialize(db):
     with db.db() as c:
         c.executescript('''
+        CREATE TABLE IF NOT EXISTS meregrand_settlements (
+            match_id TEXT NOT NULL,user_id INTEGER NOT NULL,summary TEXT NOT NULL,created REAL NOT NULL,
+            PRIMARY KEY(match_id,user_id));
+        CREATE TABLE IF NOT EXISTS meregrand_item_changes (
+            match_id TEXT NOT NULL,user_id INTEGER NOT NULL,product TEXT NOT NULL,delta INTEGER NOT NULL,
+            PRIMARY KEY(match_id,user_id,product));
+        CREATE TABLE IF NOT EXISTS meregrand_purchases (
+            user_id INTEGER NOT NULL, receipt TEXT NOT NULL, product TEXT NOT NULL,
+            currency TEXT NOT NULL, price INTEGER NOT NULL CHECK(price>0), created REAL NOT NULL,
+            PRIMARY KEY(user_id,receipt));
         CREATE TABLE IF NOT EXISTS coin_wallets (
             user_id INTEGER PRIMARY KEY, balance INTEGER NOT NULL DEFAULT 0 CHECK(balance>=0));
         CREATE TABLE IF NOT EXISTS bronze_wallets (
@@ -36,6 +46,8 @@ def initialize(db):
         ''')
         if 'participant_role' not in {row['name'] for row in c.execute('PRAGMA table_info(coin_match_rewards)')}:
             c.execute("ALTER TABLE coin_match_rewards ADD COLUMN participant_role TEXT NOT NULL DEFAULT 'player'")
+        if 'spirit_bonus' not in {row['name'] for row in c.execute('PRAGMA table_info(coin_match_rewards)')}:
+            c.execute("ALTER TABLE coin_match_rewards ADD COLUMN spirit_bonus INTEGER NOT NULL DEFAULT 0")
         c.execute('INSERT OR IGNORE INTO bronze_wallets(user_id) SELECT id FROM users')
 
 
@@ -84,6 +96,13 @@ def record_match(c, engine, accounts, practice, *, host_id=None):
             (match_id,user_id,amount,won,theme,nights,eligible,reason,created)
             VALUES(?,?,?,?,?,?,?,?,?)''',
             (engine.social_id, uid, amount, int(won), theme, nights, int(eligible), reason, time.time())).rowcount
+        if created and eligible and player not in game.get('alive_ids', []):
+            bonus = (engine.snapshot.get('game_host') or {}).get('spirit_bonus', {}).get(player)
+            if type(bonus) is int and bonus in (5, 10):
+                c.execute('UPDATE coin_match_rewards SET spirit_bonus=? WHERE match_id=? AND user_id=?',
+                          (bonus, engine.social_id, uid))
+                c.execute('''INSERT INTO bronze_wallets(user_id,balance) VALUES(?,?)
+                    ON CONFLICT(user_id) DO UPDATE SET balance=balance+excluded.balance''', (uid, bonus))
         if created and amount:
             c.execute('''INSERT INTO coin_wallets VALUES(?,?)
                 ON CONFLICT(user_id) DO UPDATE SET balance=balance+excluded.balance''', (uid, amount))

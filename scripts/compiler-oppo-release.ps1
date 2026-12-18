@@ -89,9 +89,11 @@ $free=([IO.DriveInfo]::new('D')).AvailableFreeSpace
 if($free -lt 45GB -and $Pack){throw '45 Gio libres requis sur D:'}
 if($free -lt 10GB){throw 'Espace libre insuffisant sur D:'}
 if($Pack){
+if((Get-FileHash "$stage\Assets\Resources\MereGrandChestLayout.json").Hash -ne (Get-FileHash "$workspace\backend\src\mordeviel_api\meregrand_chests.json").Hash){throw 'Catalogue des coffres différent entre Unity et le serveur'}
 $loaderText=[IO.File]::ReadAllText($loader)
 $loaderText=Replace-Once $loaderText 'manifest.server = "http://127.0.0.1:9";' 'manifest.server = ContentCatalog;'
-$loaderText=$loaderText.Replace('MEREGRAND_TEST_LOCAL_ONLY','RELEASE_PINNED_MANIFEST')
+$loaderText=Replace-Once $loaderText 'MEREGRAND_TEST_LOCAL_ONLY' 'RELEASE_COMPATIBLE_MANIFEST'
+if(!$loaderText.Contains('latest?compatibility=')){throw 'Détection de mise à jour absente'}
 if(!$loaderText.Contains($env:MEREGRAND_PACK_SERVER)){throw 'Adresse du catalogue incorrecte'}
 $buildText=Replace-Once ([IO.File]::ReadAllText($builder)) 'BatchSourceBytes = 80L' 'BatchSourceBytes = 32L'
 if(!$buildText.Contains('CheckOppoMedia();') -or !$buildText.Contains('HouseColours')){throw 'Contrôles médias et maison manquants'}
@@ -174,6 +176,7 @@ try {
     $packDirectory=$fresh[0]
     $manifest = Get-Content -LiteralPath (Join-Path $packDirectory.FullName 'pack.json') -Raw | ConvertFrom-Json
     if ($manifest.version -ne $packDirectory.Name) { throw 'La version du manifeste ne correspond pas au dossier du pack.' }
+    if($manifest.compatibility -cnotmatch '^[a-f0-9]{64}$'){throw 'Empreinte de compatibilité absente'}
     if($manifest.server -ne $env:MEREGRAND_PACK_SERVER -or $manifest.version -notmatch '^clairiere-\d{8}-\d{6}-\d{3}$'){throw 'Manifeste non publiable'}
     $env:MEREGRAND_UNITY_PACK_DIR = $packDirectory.FullName
     Write-Host 'Export Unity de test...'

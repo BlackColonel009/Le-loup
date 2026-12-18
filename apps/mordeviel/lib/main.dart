@@ -1,3 +1,5 @@
+import 'dart:async' show Timer;
+import 'dart:math' show sin, pi;
 import 'design/home_village.dart';
 import 'audio/village_whispers.dart';
 import 'package:flutter/material.dart';
@@ -17,6 +19,8 @@ import 'village/horror_ambience.dart';
 import 'social/online_hub.dart';
 import 'social/admin_bot_launcher.dart';
 import 'store/collector_welcome.dart';
+import 'store/store_screen.dart';
+import 'social/social_service.dart';
 import 'events/mere_grand_access.dart';
 import 'events/mere_grand_android_launcher.dart';
 import 'events/mere_grand_teaser_button.dart';
@@ -568,7 +572,28 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                   padding: const EdgeInsets.fromLTRB(24, 12, 24, 4),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 480),
-                    child: ChallengesHomeShortcut(onTap: _openChallenges),
+                    child: Row(
+                      children: [
+                        Expanded(child: ChallengesHomeShortcut(onTap: _openChallenges)),
+                        const SizedBox(width: 10),
+                        FloatingActionButton(
+                          key: const ValueKey('home-store'),
+                          heroTag: 'home-store',
+                          backgroundColor: GameTheme.gold,
+                          foregroundColor: GameTheme.ink,
+                          tooltip: GameLanguage.instance.english ? 'Shop' : 'Boutique',
+                          onPressed: () async {
+                            await Navigator.of(context).push<void>(
+                              MaterialPageRoute(builder: (_) => const StoreScreen()),
+                            );
+                            if (!mounted) return;
+                            setState(() => _accountRevision++);
+                            await SocialService.instance.refresh(afterCurrent: true);
+                          },
+                          child: const _HomeStoreIcon(),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 Expanded(
@@ -606,4 +631,88 @@ class _WelcomeScreenState extends State<WelcomeScreen>
       ),
     ),
   ));
+}
+
+class _HomeStoreIcon extends StatefulWidget {
+  const _HomeStoreIcon();
+
+  @override
+  State<_HomeStoreIcon> createState() => _HomeStoreIconState();
+}
+
+class _HomeStoreIconState extends State<_HomeStoreIcon>
+    with SingleTickerProviderStateMixin {
+  late final _shake = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 620),
+  );
+  Timer? _timer;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context) || !TickerMode.of(context)) {
+      _timer?.cancel();
+      _timer = null;
+      _shake.reset();
+      return;
+    }
+    _timer ??= Timer.periodic(const Duration(seconds: 12), (_) {
+      if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        _shake.forward(from: 0);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _shake.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    alignment: Alignment.center,
+    clipBehavior: Clip.none,
+    children: [
+      AnimatedBuilder(
+        animation: _shake,
+        child: const Icon(Icons.shopping_bag_rounded, size: 30),
+        builder: (_, child) {
+          final t = _shake.value;
+          return Transform.rotate(
+            angle: .23 * sin(6 * pi * t) * sin(pi * t),
+            alignment: Alignment.bottomCenter,
+            child: child,
+          );
+        },
+      ),
+      Positioned(
+        top: -18,
+        right: -17,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: const Color(0xffc61730),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: const Color(0xffffe4a6)),
+          ),
+          child: const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+            child: Text(
+              'NEW',
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(
+                fontSize: 10,
+                height: 1.1,
+                fontWeight: FontWeight.w900,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
 }

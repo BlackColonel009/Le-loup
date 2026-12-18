@@ -117,7 +117,9 @@ def test_admin_download_link_permissions_validation_and_persistence(
             == 422
         )
         assert api.put(endpoint, json=body, headers=auth).status_code == 200
-        assert api.get(endpoint, headers=auth).json() == body
+        settings = api.get(endpoint, headers=auth).json()
+        assert isinstance(settings.pop("apks"), list)
+        assert settings == {**body, "download_mode": "external", "download_apk": ""}
         public = api.get("/site-config").json()
         assert public["download_url"] == url
         assert public["download_version"] == "0.1.0"
@@ -321,3 +323,18 @@ def test_gallery_admin_upload_edit_hide_delete_and_reject_invalid_images(
             == 200
         )
         assert list((tmp_path / "site-uploads").iterdir()) == []
+
+
+def test_meregrand_public_page(tmp_path, monkeypatch):
+    import re
+    monkeypatch.setenv("MORDEVIEL_COMMUNITY_DB", str(tmp_path / "site.sqlite3"))
+    with TestClient(app) as api:
+        assert 'href="/soiree-de-mere-grand"' in api.get('/').text
+        page = api.get('/soiree-de-mere-grand')
+        assert page.status_code == 200
+        assert 'id="faq"' in page.text and page.text.count('<details') >= 10
+        assert page.text.count('<article>') == 6
+        assets = re.findall(r'(?:href|src)="(/site-assets/mg-[^"]+)"', page.text)
+        assert len(assets) == 9
+        for path in assets + ['/site-assets/mere-grand.css']:
+            assert api.get(path).status_code == 200

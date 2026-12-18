@@ -1,5 +1,7 @@
 """Preparation rooms for the Unity game, separate from classic-game roles."""
 import hashlib
+from . import meregrand_economy as economy
+from collections import Counter
 import os
 import math
 import secrets
@@ -36,17 +38,24 @@ class Entrance(BaseModel):
     nickname: str = Field(default="", max_length=24)
     hostPlays: bool = True
     listed: bool = False
+    roomName: str = Field(default='', max_length=20, pattern=r'^[^<>|\x00-\x1f\x7f]*$')
 
 
 class Command(BaseModel):
     checkpoint: str | None = Field(default=None, max_length=4096)
-    command: int = Field(ge=0, le=30)
+    command: int = Field(ge=0, le=34)
     value: int = 0
     data: list[float] = Field(default_factory=list, max_length=256)
     text: str | None = Field(default=None, max_length=240)
 
 
 RESUME_SECONDS = 120
+
+
+def _depart(room, seat):
+    if seat.get('bag') is not None and not seat['Observer']:
+        seat['eliminated'] = True
+        room.setdefault('departed', []).append(seat)
 
 
 def _expire():
@@ -61,6 +70,8 @@ def _expire():
             del _rooms[code]
             continue
         for token in expired:
+            if playing:
+                _depart(room, room['seats'][token])
             del room['seats'][token]
             if playing:
                 continue
@@ -231,6 +242,7 @@ def _advance_phase(room):
             room['lantern_fault_at'] = room['day_ends'] + 22 + secrets.randbelow(24)
         elif room['phase'] == 5 and now >= room['night_ends']:
             room['traps'] = [t for t in room.get('traps', ()) if not t['Victim']]
+            room.pop('drops', None)
             room.update(phase=6, council_ends=room['night_ends']+5, condemned='', condemned_wolf=False,
                         council_number=room.get('council_number', 0)+1,
                         candidates=[token for token, seat in room['seats'].items() if _eligible(seat)])
@@ -269,6 +281,7 @@ def _advance_phase(room):
             target = room['seats'].get(token)
             if _eligible(target) and sum(p.get('vote', -2) == index for p in present) >= needed:
                 target['eliminated'] = True
+                target['drop_created'] = True  # A council verdict must not spawn a new body after dawn.
                 room.update(phase=10, council_ends=now+COUNCIL_VERDICT_SECONDS,
                             condemned=target['Name'], condemned_wolf=target['role'] == 2)
                 _record_event(room, 'Verdict du conseil', f"{target['Name']} a été condamné. " +
@@ -329,10 +342,12 @@ def _persist_finished_match(request, room):
                                (room['match_id'], room['started_at'], time.time(), room['winner'],
                                 json.dumps(room.get('event_log', []), ensure_ascii=False),
                                 json.dumps(roster, ensure_ascii=False)))
-            for player in room['seats'].values():
+            for player in list(room['seats'].values()) + room.get('departed', []):
                 uid = player.get('account_id')
                 if uid is None or player['Observer']:
                     continue
+                if player.get("bag") is not None:
+                    economy.settle(connection, room["match_id"], uid, player["bag"], not player.get("eliminated"))
                 won = int((room['winner'] == 1 and player['role'] == 1) or
                           (room['winner'] == 2 and player['role'] == 2))
                 connection.execute('INSERT OR IGNORE INTO meregrand_match_players VALUES(?,?,?,?,?,?)',
@@ -372,12 +387,156 @@ def _trap_command(room, seat, cmd, value, data):
     return ''
 
 
+def _ready_bag(request, room, seat, counts):
+    uid = seat.get('account_id')
+    if uid is None:
+        if any(counts):
+            return 'Connecte ton compte pour importer des objets.'
+        seat['bag'] = economy.Bag()
+        return ''
+    if _lan_reserved(uid):
+        return "Sacoche réservée en Wi-Fi."
+    for other in _rooms.values():
+        if other is room or other.get('recorded'):
+            continue
+        for member in list(other['seats'].values()) + other.get('departed', []):
+            if member.get('account_id') == uid and (member.get('Ready') or other['phase'] >= 2):
+                return 'Une autre partie réserve déjà ta sacoche.'
+    try:
+        with request.app.state.community.db() as connection:
+            seat['bag'] = economy.prepare(connection, uid, counts or [0]*10)
+    except ValueError as exc:
+        return str(exc)
+    return ''
+
+
+def _capture_drops(room):
+    if room['phase'] not in (4, 5):
+        return
+    for victim in room['seats'].values():
+        if not victim.get('eliminated') or victim['Observer'] or victim.get('drop_created'):
+            continue
+        victim['drop_created'] = True
+        room['drop_seq'] = room.get('drop_seq', 0) + 1
+        room.setdefault('drops', {})[room['drop_seq']] = dict(
+            victim=victim, position=list(victim['position']), at=time.time(), yaw=victim['yaw'],
+            level=victim.get('death_level', -1), rewards={})
+
+
+def _private_loot(room, seat):
+    bag = seat.get('bag')
+    if bag is None or seat['Observer']:
+        return {}
+    drops = []
+    for number, d in room.get('drops', {}).items():
+        v = d['victim']
+        reward = d['rewards'].get(seat['Name'])
+        x, y, z = d['position']
+        drops.append(dict(Id=number, Name=v['Name'], X=x, Y=y, Z=z, Yaw=d['yaw'], Level=d['level'],
+                          Wolf=v['role']==2, DiedAt=d['at'], Claimed=reward is not None, Reward=reward or ''))
+    counts = Counter(k for k, _ in bag.items)
+    return dict(DropsEnabled=True, Drops=drops, ChestGrants=seat.get('opened_chests', []), BagCounts=[counts[k] for k in economy.PRODUCTS],
+                BagBronze=bag.own+bag.stolen+bag.temporary, BagRevision=seat.get('bag_revision', 0))
+
+
+_layouts = json.loads(Path(__file__).with_name('meregrand_chests.json').read_text(encoding='utf-8'))['points']
+
+
+def _chest(match, slot, phase):
+    if not (0 <= slot < 16 or 16+4*phase <= slot < 20+4*phase):
+        return None
+    index = slot if slot < 16 else 16+slot%4
+    options = [p for p in _layouts if p['slot']==index]
+    if not options:
+        return None
+    seed = int(match[-4:],16)
+    return options[(seed+(phase if slot>=16 else 0))%len(options)]
+
+
+def _reward(rare, wolf, roll, phase):
+    # Day 1 = 0. 4000 outcomes preserve the 7:3 and 4:3:1 splits exactly.
+    if not rare:
+        return 0
+    chance = (40 if wolf else 50) + 5 * min(7, max(0, phase - 8))
+    item = roll - (100 - chance) * 40
+    if item < 0:
+        return 0
+    if wolf:
+        return 3 if item < chance * 20 else 6 if item < chance * 35 else 5
+    return 1 if item < chance * 28 else 2
+
+
+def _award_chest(bag, slot, reward):
+    event = ('chest',slot)
+    if event in bag.events:
+        return False
+    if reward==0:
+        return bag.earn(event,10)
+    bag.events.add(event)
+    if reward in (1,2,3,6):
+        bag.items.append((economy.PRODUCTS[{1:0,2:1,3:2,6:3}[reward]], 'found'))
+    return True
+
+
+def _loot_command(room, seat, cmd, value, payload, nonce):
+    bag = seat.get('bag')
+    if room['phase'] not in (4, 5) or seat['Observer'] or seat.get('eliminated') or bag is None:
+        return 'Action de sacoche indisponible.'
+    now = time.time()
+    if cmd == 27:
+        d = room.get('drops', {}).get(value)
+        if not d or payload != [d['level']] or math.dist(d['position'], seat['position']) > 1.8:
+            return 'Dépouille inaccessible.'
+        victim = d['victim']
+        if bool(victim.get('account_id')) != bool(seat.get('account_id')):
+            return 'Pillage entre comptes et invités indisponible.'
+        if victim is seat or not victim.get('bag') or (seat['role']==2 and
+                (victim['role']==2 or not 0 <= now-d['at'] < 60)):
+            return 'Pillage interdit.'
+        result = victim['bag'].claim(victim['Name'], bag, seat['Name'])
+        if result is None:
+            return 'Déjà examinée.'
+        amount, product = result
+        d['rewards'][seat['Name']] = json.dumps(dict(bronze=amount, gold=0, fruit=[], product=product or ''))
+        victim['bag_revision'] = victim.get('bag_revision', 0)+1
+    elif cmd == 31:
+        return 'Les positions des coffres sont fixées par le serveur.'
+    elif cmd == 32:
+        phase = 2*room.get('night_number', 0) - int(room['phase']==5)
+        chest = _chest(room['match_id'],value,phase)
+        if (payload or not chest or seat.get('hidden') or now<seat.get('next_chest',0)
+                or math.dist([chest[k] for k in 'xyz'],seat['position'])>2.5):
+            return 'Coffre inaccessible.'
+        kind = _reward(chest['rare'],seat['role']==2 and room['phase']==5,secrets.randbelow(4000),phase)
+        if not _award_chest(bag,value,kind):
+            return 'Coffre déjà ouvert.'
+        seat.setdefault('opened_chests',[]).append(value*10+kind)
+        seat['next_chest']=now+1
+    else:
+        if not nonce or len(nonce)!=32 or not all(c in '0123456789abcdef' for c in nonce):
+            return 'Action invalide.'
+        if nonce in bag.events:
+            return ''
+        if cmd == 33:
+            if not 0 <= value < len(economy.PRODUCTS) or not bag.consume(economy.PRODUCTS[value]):
+                return 'Objet indisponible.'
+        elif cmd == 34:
+            if not 0 <= value <= 10 or not bag.spend(economy.PRICES[value]):
+                return 'Solde insuffisant.'
+            if value < 10:
+                bag.items.append((economy.PRODUCTS[value], 'found'))
+        bag.events.add(nonce)
+    seat['bag_revision'] = seat.get('bag_revision', 0)+1
+    return ''
+
+
 def _snapshot(code, room, seat, error='', request=None):
     _advance_phase(room)
     if request is not None:
         _persist_finished_match(request, room)
     now = time.time()
     _advance_grab_duel(room, now)
+    _capture_drops(room)
     duel = room.get('grab_duel')
     actors = []
     if room['phase'] >= 3:
@@ -404,7 +563,7 @@ def _snapshot(code, room, seat, error='', request=None):
                 actor.update(AlertAt=alert_at, AlertX=ax, AlertY=ay, AlertZ=az)
             actors.append(actor)
     # A public seat is intentionally constructed without the secret role field.
-    return {'Code': code, 'Phase': room['phase'], 'WolfCount': room['wolves'],
+    return {**_private_loot(room, seat), 'Code': code, 'RoomName': room.get('name', ''), 'Phase': room['phase'], 'WolfCount': room['wolves'],
                 'GrabDuel': ({k: duel[k] for k in ('Id', 'Wolf', 'Rubine', 'StartAt', 'EndAt', 'WolfPresses', 'RubinePresses', 'Result')} if duel else None),
                 'Traps': room.get('traps', []),
                 'Seats': [{'Name': p['Name'], 'IsHost': p['IsHost'], 'Observer': p['Observer'],
@@ -489,6 +648,140 @@ def _account(request, authorization):
     return None
 
 
+# LAN transport is local. Account settlement requires independent acknowledgements
+# from every authenticated participant. Replay operations, never accept balances.
+_lan_rounds = {}
+
+
+class LanProof(BaseModel):
+    match: str = Field(pattern=r'^wifi-[a-f0-9]{32}$')
+    users: list[int] = Field(min_length=2, max_length=20)
+    role: int = Field(ge=1, le=2)
+    counts: list[int] = Field(min_length=10, max_length=10)
+    winner: int = Field(default=0, ge=0, le=2)
+    log: list[int] = Field(default_factory=list, max_length=10240)
+
+
+def _lan_reserved(uid, exclude=None):
+    now = time.time()
+    for match, record in list(_lan_rounds.items()):
+        if now-record['start'] > 43200 or now-record.get('last',record['start']) > 150:
+            del _lan_rounds[match]
+        elif match != exclude and uid in record['members']:
+            return True
+    return False
+
+
+def _replay_wifi(request, proof, record):
+    players = {}
+    with request.app.state.community.db() as c:
+        for uid, (name, role, stock) in record['members'].items():
+            players[uid] = dict(Name=name, role=role, account_id=uid, Observer=False,
+                                bag=economy.prepare(c, uid, stock), eliminated=False)
+    if len({p['role'] for p in players.values()}) != 2 or len(proof.log)%5:
+        raise ValueError()
+    last = 0
+    for i in range(0,len(proof.log),5):
+        cmd, uid, value, extra, tick = proof.log[i:i+5]
+        p = players.get(uid)
+        if not p or p['eliminated'] or not last <= tick <= time.time()-record['start']+120:
+            raise ValueError()
+        last = tick
+        bag = p['bag']
+        if cmd == 18:
+            p.update(eliminated=True, death=tick, council=bool(extra))
+        elif cmd == 32:
+            if extra < p.get('phase',0) or extra>tick//10 or tick<=p.get('last_chest',-1):
+                raise ValueError()
+            chest=_chest(proof.match,value,extra)
+            if not chest:
+                raise ValueError()
+            roll=int.from_bytes(hashlib.sha256(f'{proof.match}:{value}'.encode()).digest()[:4],'big')%4000
+            kind=_reward(chest['rare'],p['role']==2 and extra%2==1,roll,extra)
+            if not _award_chest(bag,value,kind):
+                raise ValueError()
+            p.update(phase=extra,last_chest=tick)
+        elif cmd == 33 and 0 <= value < 10:
+            if not bag.consume(economy.PRODUCTS[value]):
+                raise ValueError()
+        elif cmd == 34 and 0 <= value <= 10:
+            if not bag.spend(economy.PRICES[value]):
+                raise ValueError()
+            if value < 10:
+                bag.items.append((economy.PRODUCTS[value], 'found'))
+        elif cmd == 27:
+            victim = players.get(value)
+            if (not victim or not victim['eliminated'] or victim['council'] or
+                    p['role']==2 and (victim['role']==2 or tick-victim['death']>=60)):
+                raise ValueError()
+            if not -1 <= extra < 10:
+                raise ValueError()
+            key = economy.PRODUCTS[extra] if extra>=0 else None
+            if not victim['bag'].claim(victim['Name'],bag,p['Name'],selected=key):
+                raise ValueError()
+        else:
+            raise ValueError()
+    if {p['role'] for p in players.values() if not p['eliminated']} != {proof.winner}:
+        raise ValueError()
+    room = dict(match_id=proof.match, phase=11, winner=proof.winner, started_at=record['start'], seats=players)
+    _persist_finished_match(request, room)
+    if not room.get('recorded'):
+        raise HTTPException(503, 'Règlement Wi-Fi en attente.')
+
+
+@router.post('/access/wifi-bag')
+def wifi_bag(proof: LanProof, request: Request, authorization: str = Header(default='')):
+    user = _account(request, authorization)
+    if not user:
+        raise HTTPException(401, 'Compte requis.')
+    uid = user['id']
+    users = sorted(set(proof.users))
+    if uid not in users or len(users)!=len(proof.users) or users[0]<=0:
+        raise HTTPException(400, 'Participants invalides.')
+    with _lock:
+        _expire()
+        with request.app.state.community.db() as c:
+            _ensure_record_tables(c)
+            if c.execute('SELECT 1 FROM meregrand_settlements WHERE match_id=? AND user_id=?',
+                         (proof.match,uid)).fetchone():
+                return {'confirmed': True}
+            if c.execute('SELECT 1 FROM meregrand_matches WHERE match_id=?',(proof.match,)).fetchone():
+                raise HTTPException(409, 'Partie terminée.')
+            try:
+                economy.prepare(c,uid,proof.counts)
+            except ValueError as exc:
+                raise HTTPException(409,str(exc)) from exc
+        if _lan_reserved(uid,proof.match) or any(not r.get('recorded') and any(
+                p.get('account_id')==uid and (p['Ready'] or r['phase']>=2)
+                for p in list(r['seats'].values())+r.get('departed',[])) for r in _rooms.values()):
+            raise HTTPException(409,'Sacoche réservée.')
+        if proof.match not in _lan_rounds and (proof.winner or len(_lan_rounds)>=512):
+            raise HTTPException(409,'Partie non enregistrée.')
+        record = _lan_rounds.setdefault(proof.match,dict(users=users,start=time.time(),members={},votes={}))
+        member = (user['nickname'],proof.role,proof.counts)
+        if record['users']!=users or record['members'].get(uid,member)!=member:
+            raise HTTPException(409,'Réservation différente.')
+        if not proof.winner:
+            record['members'][uid]=member
+            record['last']=time.time()
+            return {'confirmed': False}
+        if uid not in record['members']:
+            raise HTTPException(409,'Réservation absente.')
+        digest=hashlib.sha256(json.dumps([proof.winner,proof.log]).encode()).digest()
+        record['votes'][uid]=digest
+        record['last']=time.time()
+        if len(record['votes'])<len(users):
+            return {'confirmed': False}
+        if len(set(record['votes'].values()))!=1:
+            raise HTTPException(409,'Journaux différents.')
+        try:
+            _replay_wifi(request,proof,record)
+        except ValueError as exc:
+            raise HTTPException(400,'Journal invalide.') from exc
+        del _lan_rounds[proof.match]
+        return {'confirmed': True}
+
+
 class AccessTicketRequest(BaseModel):
     code: str = Field(pattern=r'^\d{6}$')
     ticket: str = Field(default='', max_length=128)
@@ -499,6 +792,53 @@ def game_access(request: Request, authorization: str = Header(default='')):
     account = _account(request, authorization)
     return {'AccountRequired': account_required(), 'Authenticated': account is not None,
             'Nickname': account['nickname'] if account else ''}
+
+
+_SHOP_PRICES = {
+    'cape_invisibilite': (800, 50), 'canne': (2000, 200),
+    'coeur_noir': (1000, 100), 'pierre_alpha': (1200, 120),
+    **{name: (2, None) for name in ('pomme_rouge', 'pomme_verte', 'avocat',
+                                     'demi_avocat', 'pasteque', 'tranche_pasteque')},
+}
+
+
+def _shop_items(c, uid):
+    return economy.owned(c, uid)
+
+
+class ShopOrder(BaseModel):
+    product: str = Field(min_length=1, max_length=40)
+    currency: str = Field(pattern='^(bronze|gold)$')
+    receipt: str = Field(pattern='^[a-f0-9]{32}$')
+    price: int = Field(gt=0)
+
+
+@router.post('/shop')
+def shop_purchase(order: ShopOrder, request: Request, authorization: str = Header(default='')):
+    from .coins import balance_in, bronze_balance_in
+    if not authorization:
+        raise HTTPException(401, 'Compte requis.')
+    uid = _account(request, authorization)['id']
+    gold = order.currency == 'gold'
+    price = _SHOP_PRICES.get(order.product, (None, None))[int(gold)]
+    if not price or price != order.price:
+        raise HTTPException(400, 'Article, devise ou tarif invalide.')
+    with request.app.state.community.db() as c:
+        c.execute('BEGIN IMMEDIATE')
+        prior = c.execute('SELECT product,currency FROM meregrand_purchases WHERE user_id=? AND receipt=?',
+                          (uid, order.receipt)).fetchone()
+        if prior:
+            if prior['product'] != order.product or prior['currency'] != order.currency:
+                raise HTTPException(409, 'Référence déjà utilisée.')
+        else:
+            table = 'coin_wallets' if gold else 'bronze_wallets'
+            if not c.execute(f'UPDATE {table} SET balance=balance-? WHERE user_id=? AND balance>=?',
+                             (price, uid, price)).rowcount:
+                raise HTTPException(402, 'Solde insuffisant.')
+            c.execute('INSERT INTO meregrand_purchases VALUES(?,?,?,?,?,?)',
+                      (uid, order.receipt, order.product, order.currency, price, time.time()))
+        return {'id': uid, 'gold': balance_in(c, uid), 'bronze': bronze_balance_in(c, uid),
+                'purchases': _shop_items(c, uid)}
 
 
 @router.get('/profile')
@@ -512,11 +852,13 @@ def game_profile(request: Request, authorization: str = Header(default='')):
     from .coins import balance_in, bronze_balance_in
     with db.db() as connection:
         avatar = avatar_in(connection, account['id'])
+        purchases = _shop_items(connection, account["id"])
         gold, bronze = balance_in(connection, account['id']), bronze_balance_in(connection, account['id'])
         _ensure_record_tables(connection)
         totals = connection.execute('SELECT COUNT(*) games,COALESCE(SUM(won),0) wins FROM meregrand_match_players WHERE user_id=?', (account['id'],)).fetchone()
-        rows = connection.execute('''SELECT m.match_id,m.started,m.ended,m.winner,p.role,p.won,m.event_log,m.roster
+        rows = connection.execute('''SELECT m.match_id,m.started,m.ended,m.winner,p.role,p.won,m.event_log,m.roster,s.summary
           FROM meregrand_match_players p JOIN meregrand_matches m ON m.match_id=p.match_id
+          LEFT JOIN meregrand_settlements s ON s.match_id=p.match_id AND s.user_id=p.user_id
           WHERE p.user_id=? ORDER BY m.ended DESC LIMIT 10''', (account['id'],)).fetchall()
     recent = []
     wins = 0
@@ -524,11 +866,12 @@ def game_profile(request: Request, authorization: str = Header(default='')):
         won = bool(row['won'])
         recent.append({'id': row['match_id'], 'startedAt': row['started'], 'endedAt': row['ended'],
                        'winner': row['winner'], 'role': row['role'], 'won': won,
+                       'settlement': json.loads(row['summary']) if row['summary'] else None,
                        'events': json.loads(row['event_log']), 'roster': json.loads(row['roster'])})
     return {'id': account['id'], 'nickname': account['nickname'],
             'avatar': {**avatar, **_border_definition(avatar.get('border_id'))},
             'borders': _border_catalog()['borders'],
-            'portraitUrl': '/api/meregrand/rooms/profile/portrait', 'gold': gold, 'bronze': bronze,
+            'purchases': purchases, 'portraitUrl': '/api/meregrand/rooms/profile/portrait', 'gold': gold, 'bronze': bronze,
             'games': totals['games'], 'wins': totals['wins'], 'losses': totals['games']-totals['wins'], 'recent': recent,
             'combatStatsAvailable': False}
 
@@ -654,7 +997,7 @@ def create(data: Entrance, request: Request, authorization: str = Header(default
         while code in _rooms:
             code = f'{secrets.randbelow(1000000):06d}'
         token = secrets.token_urlsafe(32)
-        room = {'phase': 0, 'listed': data.listed, 'wolves': 1, 'day': 300, 'night': 210, 'council': 120,
+        room = {'phase': 0, 'listed': data.listed, 'name': ' '.join(data.roomName.split()) or 'Salon de ' + seat['Name'], 'wolves': 1, 'day': 300, 'night': 210, 'council': 120,
                     'seats': {token: seat}, 'notice': '', 'active': time.monotonic(),
                     'match_id': uuid.uuid4().hex, 'started_at': time.time(), 'night_number': 0,
                     'event_log': [], 'recorded': False}
@@ -702,7 +1045,7 @@ def open_rooms(request: Request, authorization: str = Header(default='')):
                 continue
             count = sum(not p['Observer'] for p in seats)
             if count < 20:
-                items.append({'Code': code, 'Host': host['Name'], 'Players': count, 'Capacity': 20})
+                items.append({'Code': code, 'RoomName': room.get('name', ''), 'Host': host['Name'], 'Players': count, 'Capacity': 20})
         return {'Rooms': items}
 
 
@@ -779,13 +1122,16 @@ def command(code: str, data: Command, request: Request, authorization: str | Non
         if cmd == 0:
             pass
         elif cmd == 18:
-            if room['phase'] < 4 or seat['Observer']:
+            if room['phase'] not in (4, 5) or seat['Observer'] or seat.get('eliminated'):
                 error = 'Élimination indisponible.'
             else:
+                seat['death_level'] = value if -1 <= value <= 3 else -1
                 seat['eliminated'], seat['speed'] = True, 0.
                 _record_event(room, 'Un joueur est éliminé', f"{seat['Name']} a été éliminé.", actor=seat['Name'], kind='elimination')
         elif seat.get('eliminated') and cmd != 17:
             error = 'Action indisponible pour un fantôme.'
+        elif cmd in (27, 31, 32, 33, 34):
+            error = _loot_command(room, seat, cmd, value, payload, data.text)
         elif cmd in (29, 30):
             error = _trap_command(room, seat, cmd, value, payload)
         elif cmd == 28:
@@ -864,7 +1210,13 @@ def command(code: str, data: Command, request: Request, authorization: str | Non
                 room.setdefault('chats', {}).setdefault(channel, deque(maxlen=24)).append(
                     {'Id': sequence, 'Author': seat['Name'], 'Text': message})
         elif cmd == 1 and waiting and not seat['Observer'] and value in (0, 1):
-            seat['Ready'] = bool(value)
+            if value:
+                if not seat['Ready']:
+                    error = _ready_bag(request, room, seat, payload)
+                    seat['Ready'] = not error
+            else:
+                seat['Ready'] = False
+                seat.pop('bag', None)
         elif cmd == 21:
             if not waiting or not seat['IsHost'] or not 1 <= value <= 3:
                 error = 'Résistance du mobilier indisponible.'
@@ -1018,6 +1370,20 @@ def command(code: str, data: Command, request: Request, authorization: str | Non
 def leave(code: str, authorization: str | None = Header(default=None)):
     with _lock:
         room, seat, token = _resolve(code, authorization)
+        if room['phase'] == 11 and room.get('recorded'):
+            # Let the other clients receive the verdict even if the host exits first.
+            del room['seats'][token]
+            if not room['seats']:
+                del _rooms[code]
+            elif seat['IsHost']:
+                next(iter(room['seats'].values()))['IsHost'] = True
+            return {'ok': True}
+        if 3 <= room['phase'] <= 10 and len(room['seats']) > 1:
+            _depart(room, seat)
+            del room['seats'][token]
+            if seat['IsHost']:
+                max(room['seats'].values(), key=lambda p: p['seen'])['IsHost'] = True
+            return {'ok': True}
         if seat['IsHost']:
             del _rooms[code]
         else:

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'dart:math' as math;
 import 'package:local_host/local_host.dart';
 import 'weather_overlay.dart';
+import 'spirit_world.dart';
 import 'house_sprite_geometry.dart';
 import 'house_contour_light.dart';
 import 'guardian_aura.dart';
@@ -185,6 +186,8 @@ class VillageMap extends StatefulWidget {
     required this.onHouse,
     required this.onChat,
     this.displayHeight,
+    this.spirits,
+    this.onFloat,
     this.animateGhosts = true,
     this.protectedPlayerId,
     this.onPointerActivity,
@@ -198,6 +201,8 @@ class VillageMap extends StatefulWidget {
   final ValueChanged<Map<String, dynamic>> onHouse;
   final VoidCallback onChat;
   final double? displayHeight;
+  final Map? spirits;
+  final ValueChanged<Offset>? onFloat;
   final bool animateGhosts;
   final String? protectedPlayerId;
 
@@ -319,6 +324,12 @@ class _VillageMapState extends State<VillageMap> with WidgetsBindingObserver {
           : game?['weather'] as Map?,
     );
     final alive = (game?['alive_ids'] as List?)?.cast<String>().toSet();
+    Offset ghostPosition(String id, int slot) {
+      final xy = widget.spirits?['positions']?[id] as List?;
+      return xy == null ? Offset(plots[slot].dx*_world.width,
+          plots[slot].dy*_world.height-_spriteExtent*.78+(intense?50:35))
+          : Offset(xy[0]*_world.width,xy[1]*_world.height);
+    }
     final placed = [
       for (var i = 0; i < players.length && i < 20; i++)
         (
@@ -436,6 +447,13 @@ class _VillageMapState extends State<VillageMap> with WidgetsBindingObserver {
                                       ),
                                     ),
                                   ),
+                                  if(widget.onFloat!=null)
+                                    Positioned.fill(child:GestureDetector(
+                                      behavior:HitTestBehavior.opaque,
+                                      onTapUp:(e)=>widget.onFloat!(Offset(
+                                        (e.localPosition.dx/_world.width).clamp(.05,.95),
+                                        (e.localPosition.dy/_world.height).clamp(.08,.92))),
+                                    )),
                                   for (final placement in placed)
                                     Positioned(
                                       key: ValueKey<String>(
@@ -507,6 +525,9 @@ class _VillageMapState extends State<VillageMap> with WidgetsBindingObserver {
                                           4,
                                       width: _labelWidth,
                                       child: _HouseLabel(
+                                        spiritRole:widget.spirits?['roles']?[placement.player['id']],
+                                        spiritEdition:widget.spirits?['editions']?[placement.player['id']],
+                                        campOnly:widget.room['seer_camp_only']==true,
                                         intense: intense,
                                         player: placement.player,
                                         own:
@@ -538,15 +559,12 @@ class _VillageMapState extends State<VillageMap> with WidgetsBindingObserver {
                                       if (!alive.contains(
                                         placement.player['id'],
                                       ))
-                                        Positioned(
-                                          left:
-                                              plots[placement.slot].dx *
-                                                  _world.width -
-                                              (intense ? 40 : 28),
-                                          top:
-                                              plots[placement.slot].dy *
-                                                  _world.height -
-                                              _spriteExtent * .78,
+                                        AnimatedPositioned(
+                                          key:ValueKey('spirit-position-${placement.player["id"]}'),
+                                          duration:widget.spirits==null||MediaQuery.disableAnimationsOf(context)?Duration.zero:const Duration(milliseconds:850),
+                                          curve:Curves.easeInOut,
+                                          left:ghostPosition(placement.player['id'],placement.slot).dx-(intense?40:28),
+                                          top:ghostPosition(placement.player['id'],placement.slot).dy-(intense?50:35),
                                           width: intense ? 80 : 56,
                                           height: intense ? 100 : 70,
                                           child: SpectatorGhost(
@@ -1009,7 +1027,10 @@ class _HouseGroundGlow extends CustomPainter {
 }
 
 class _HouseLabel extends StatelessWidget {
+  final String? spiritRole,spiritEdition;
+  final bool campOnly;
   const _HouseLabel({
+    required this.spiritRole,required this.spiritEdition,required this.campOnly,
     required this.player,
     required this.own,
     required this.eliminated,
@@ -1036,6 +1057,7 @@ class _HouseLabel extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (spiritRole!=null) SpiritBadge(spiritRole!,spiritEdition??'classic',campOnly),
           if (player['mayor'] == true)
             const Icon(
               Icons.workspace_premium,

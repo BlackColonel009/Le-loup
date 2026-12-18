@@ -210,7 +210,7 @@ class DailyRooms:
             engine.title = f'Quotidien · {LABELS[theme]}'
             try:
                 await engine.command({'action': 'capacity', 'value': engine.daily_target})
-                await engine.command({'action': 'configure', 'pack': theme, 'camp_only': False,
+                await engine.command({'action': 'configure', 'pack': theme, 'spirit_mode': True, 'camp_only': False,
                                       'deck': random_deck(engine.daily_target, self.rng)})
                 await engine.command({'action': 'narration.configure',
                                       'profile': {'classic': 'classic_male', 'intense': 'intense_male', 'horror': 'old_wizard'}[theme],

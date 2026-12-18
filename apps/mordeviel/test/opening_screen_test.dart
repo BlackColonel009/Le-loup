@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mordeviel/content/game_language.dart';
+import 'english_gameplay_test.dart' show FixtureStore;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -71,6 +74,25 @@ void main() {
     VideoPlayerPlatform.instance = platform;
   });
   tearDown(() => platform.events.close());
+
+  const pack = String.fromEnvironment('EN_PACK_TEST');
+  if (pack.isNotEmpty) {
+    testWidgets('English loading uses the downloaded hunter video', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final language = GameLanguage.instance;
+      addTearDown(() => language.select(false));
+      await tester.runAsync(() => language.select(true, installedStore: FixtureStore(pack)));
+      await tester.pumpWidget(MaterialApp(
+        home: OpeningScreen(onStart: () {}, onComplete: () {}),
+      ));
+      await tester.pump();
+      await tester.pump();
+      expect(platform.sources.single.uri, Uri.file(language.path('opening.mp4')!).toString());
+      expect(platform.calls, contains('play'));
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    });
+  }
 
   testWidgets(
     'La vidéo locale finit une seule fois et coupe son son avant l’accueil',

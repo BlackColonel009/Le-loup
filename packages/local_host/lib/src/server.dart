@@ -208,6 +208,7 @@ class LocalHost implements GameHost {
   bool started = false;
   bool seerCampOnly = false;
   bool revealRolesOnDeath = true;
+  bool spiritMode = false;
   bool revealRescuer = false;
   String narrationProfile = 'classic_male';
   bool automaticNarration = true;
@@ -326,6 +327,7 @@ class LocalHost implements GameHost {
     required bool campOnly,
     bool? revealOnDeath,
     bool? revealRescuer,
+    bool? spiritMode,
     String? pack,
     List<String>? sentences,
     Map<String, String>? cardStyles,
@@ -388,6 +390,7 @@ class LocalHost implements GameHost {
     if (sentences != null)
       _sentenceOptions = sentences.map((s) => s.trim()).toList();
     if (revealOnDeath != null) revealRolesOnDeath = revealOnDeath;
+    if (spiritMode != null) this.spiritMode = spiritMode;
     if (revealRescuer != null) this.revealRescuer = revealRescuer;
     // Une modification nécessite une nouvelle confirmation des joueurs.
     for (final player in _players.values) {
@@ -483,6 +486,8 @@ class LocalHost implements GameHost {
       editions: editions,
       campOnly: seerCampOnly,
       revealOnDeath: revealRolesOnDeath,
+      spiritMode: spiritMode,
+      spiritBots: {for (final p in _players.values) if (p['is_bot']==true) p['id'] as String},
       revealRescuer: revealRescuer,
       sentenceOptions: sentenceOptions,
     );
@@ -609,6 +614,7 @@ class LocalHost implements GameHost {
     'deck': Map.of(_deck),
     'seer_camp_only': seerCampOnly,
     'reveal_roles_on_death': revealRolesOnDeath,
+    'spirit_mode': spiritMode,
     'reveal_rescuer': revealRescuer,
     'players': [for (final p in _players.values) Map<String, dynamic>.of(p)],
   };
@@ -872,6 +878,17 @@ class LocalHost implements GameHost {
           if (_game == null) {
             _lobbyChat(author, data);
           } else {
+            if ((data['action'] as String).startsWith('spirit.')) {
+              _game!.act(author, data);
+              for (final peer in _peers.entries.toList()) {
+                final id = peer.value['id'] as String;
+                if (_game!.isSpirit(id) &&
+                    (!['spirit.winner', 'spirit.night'].contains(data['action']) || id == author)) {
+                  _sendGameState(peer.key, id);
+                }
+              }
+              return;
+            }
             _game!.act(author, data);
           }
           _publish();

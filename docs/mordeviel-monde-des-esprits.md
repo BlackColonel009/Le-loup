@@ -1,0 +1,30 @@
+# Mordeviel · Monde des esprits / Spirit World
+
+## 0.4.7 — Vérifications locales du 17 décembre 2026
+
+Le scénario Dart a contrôlé les accès de spectateur, la confidentialité, les déplacements, le verrouillage des choix, le Chasseur et le calcul du bonus. Les 21 tests Flutter ciblés ont réussi. Côté backend, 25 tests ont réussi et 2 ont été ignorés. Le reçu de fin de partie indique le bonus de bronze.
+
+Aperçus Flutter avec dix joueurs simulés dans D:/Mordeviel_Unity/Mordeviel/esprits-carte.png et esprits-chat.png. Les fichiers sont locaux. Vérification Android et essai multijoueur réel encore nécessaires. Le mode spectateur Unity de Mère-grand est distinct.
+
+
+Huit idées validées. Première étape intégrée dans les sources en français et anglais. Le MDJ choisit avant le départ entre spectateur classique (par défaut) et Monde des esprits. Prévenir les joueurs du risque de divulgation hors jeu. Les vivants ne reçoivent aucune donnée des esprits. Attendre les dernières actions du Chasseur, du maire et du Bouc émissaire. Sulfuron qui échappe à la mort reste vivant.
+
+## Première étape
+
+1. **Vision des morts / Spirit sight**. Icône près de chaque pseudo sur la carte. Toucher une icône pour consulter le rôle et les pouvoirs. Les rôles suivent les transformations.
+2. **Chat de l’au-delà / Afterlife chat**. Jour et nuit entre morts uniquement, y compris des réactions des bots éliminés. À enrichir avec leurs tempéraments et des conversations plus longues.
+3. **Déplacements / Roaming**. Toucher la carte pour traverser le village, les maisons, le puits et le feu, et rejoindre d’autres esprits. Les vivants gardent les animations d’origine. Suivi automatique d’un autre esprit envisagé.
+4. **Pronostics / Predictions**. Camp vainqueur et nombre de nuits restantes, choix verrouillés. Proposition de barème en ligne de 5 Lunes de bronze par réussite, maximum 10 par compte et partie, versées au résultat. Pas de gain en local. À étendre à la prochaine victime nocturne, au condamné du conseil et à la protection du Salvateur.
+
+## Suites proposées, non activées
+
+5. **Maisons hantées / Haunted houses**. Secousses, chauves-souris, crâne sur le toit, fumée violette, tomates spectrales et « BOOO ! » entre esprits seulement.
+6. **Spectacle nocturne / Night watch**. Rejouer les actions après résolution. Montrer les loups, la Voyante, la Sorcière, le Salvateur, la Petite Fille et le Loup Blanc. Fermer les pronostics correspondants avant la révélation.
+7. **Défis / Spirit challenges**. Observer 10 fins après élimination pour un sticker fantôme, réussir 5 pronostics pour 200 Lunes de bronze, prédire 10 victoires pour un avatar médium, rencontrer 20 fantômes pour une bordure spectrale et réussir 3 pronostics consécutifs pour un sticker légendaire.
+8. **Ambiance / Spirit realm**. Brume violette et bleue, village désaturé, lucioles, musique, murmures et Sage spirituel. Voix française « Ton souffle s’est éteint… mais ton histoire ne s’achève pas ici. Bienvenue parmi les esprits de Mordeviel. » Voix anglaise “Your breath has faded… but your story doesn’t end here. Welcome among the spirits of Mordeviel.”
+
+Les trois salons quotidiens activent ce mode. Dans un salon manuel, le MDJ l’active avant la distribution. Les pronostics sont disponibles le jour et pendant le sommeil du village. Pour la nuit finale, choisir la nuit courante ou l’une des cinq suivantes. Le serveur ajoute le champ spirit_bonus aux reçus à son initialisation. Les répliques des bots sont des variantes locales, sans appel à Ollama.
+
+## Vérification avant publication
+
+Avec deux morts et deux vivants, comparer les vues, tester les langues, la reconnexion, le changement de phase et la fin. Vérifier le solde après synchronisation répétée. Mettre à jour le moteur Dart et le backend avant le client. Aucun déploiement automatique.

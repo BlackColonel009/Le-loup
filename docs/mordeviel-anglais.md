@@ -63,3 +63,9 @@ Le pack `1c18304c819b96d1` ajoute les trois répliques anglaises dans `sage/` (l
 La version `aa445a781ed34013` contient aussi 24 pistes `whispers/0.wav` à `whispers/23.wav`. Une ancienne version sans ces pistes reste silencieuse lors des pauses en anglais. Tester le volume sur téléphone avant diffusion.
 
 Le pack 79ee01008fb981e3 ajoute les deux annonces du coffre de bienvenue du Sage.
+
+## 17 décembre 2026 — Ouverture anglaise du chasseur
+
+Le chargement utilise opening.mp4 dans language-en. Le français embarqué reste disponible avec un ancien pack ou en français. La cinématique narrative sorcier.mp4 reste distincte. Conserver D:/Mordeviel_Unity/Mordeviel/English/opening.mp4 à côté de ui.json pour les prochaines générations via tools/content/build_english.py. La piste anglaise reprend le chasseur de référence et les images originales sans réencodage.
+
+Version locale 73be5e2335216728, 439 entrées. Archive language-en-73be5e2335216728.tar.gz dans ce même dossier English, SHA-256 57a9ccf8bb3a9ec922ab3906360dd0219eb3d1dd2d9479a16d75bdd70461f726. Les 14 tests Flutter d’ouverture et transfert ont réussi. Prévoir le nouvel APK et la mise à jour du pack sur Contabo, puis un essai Android hors ligne. Aucun déploiement effectué.

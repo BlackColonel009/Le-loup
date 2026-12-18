@@ -14,11 +14,14 @@ part 'night_village_variants.dart';
 part 'night_voting_variants.dart';
 part 'night_bond_variants.dart';
 part 'night_sulfuron.dart';
+part 'night_spirits.dart';
 
 /// Moteur autoritaire, indépendant du transport et de Flutter.
 class NightGame {
   NightGame(
     Map<String, String> roles, {
+    this.spiritMode = false,
+    this.spiritBots = const {},
     this.campOnly = false,
     this.revealOnDeath = true,
     this.revealRescuer = false,
@@ -70,6 +73,12 @@ class NightGame {
   final _SulfuronState _sulfuron = _SulfuronState();
   final int Function(int) _chanceDraw;
   final Set<String> alive;
+  final bool spiritMode;
+  final Set<String> spiritBots;
+  final _spirits = _Spirits();
+  bool isSpirit(String id) => spiritMode && roles.containsKey(id) &&
+      !alive.contains(id) && phase != 'ended' && id != _hunter &&
+      !_extra.hunters.contains(id) && id != _pendingMayor && id != _extra.scapegoat;
   final bool campOnly;
   final bool revealOnDeath;
   final bool revealRescuer;
@@ -489,6 +498,7 @@ class NightGame {
         alive.contains(id) && !closed && !paused && remainingMilliseconds > 0;
     return {
       ..._sulfuronPrivate(id),
+      if (isSpirit(id)) 'spirits': _spiritView(id),
       if (_latestSelection(id) != null)
         'confirmed_selection': _latestSelection(id),
       'id': id,
@@ -557,6 +567,7 @@ class NightGame {
   }
 
   Map<String, dynamic> get hostState => {
+    if (spiritMode && phase == 'ended') 'spirit_bonus': _spiritBonus(),
     // Host-only scheduling information; never includes secret choices in public state.
     'pending_action_ids': [
       for (final id in roles.keys)
@@ -857,6 +868,10 @@ class NightGame {
   }
 
   void act(String id, Map<String, dynamic> action) {
+    if (action['action'] is String && (action['action'] as String).startsWith('spirit.')) {
+      _spiritAction(id,action);
+      return;
+    }
     final event = <String, dynamic>{
       'kind': 'action',
       'night': night,

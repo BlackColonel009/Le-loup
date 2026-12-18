@@ -755,14 +755,18 @@ def test_resume_private_inventory_and_death_while_offline(client, monkeypatch):
 def test_open_rooms_only_lists_available_public_rooms(client):
     base = '/api/meregrand/rooms'
     enter(client)
-    public = client.post(base, json={'nickname': 'Alice', 'listed': True}).json()
+    empty = client.post(base, json={"nickname": "Logan", "roomName": "   "}).json()
+    assert empty["state"]["RoomName"] == "Salon de Logan"
+    public = client.post(base, json={'nickname': 'Alice', 'listed': True, 'roomName': '  La Clairière  '}).json()
     code = public['state']['Code']
     room = rooms._rooms[code]
     def listing():
         return client.get(base + '/access/open').json()['Rooms']
-    assert listing() == [{'Host': 'Alice', 'Code': code, 'Players': 1, 'Capacity': 20}]
+    assert public['state']['RoomName'] == 'La Clairière'
+    assert listing() == [{'RoomName': 'La Clairière', 'Host': 'Alice', 'Code': code, 'Players': 1, 'Capacity': 20}]
     guest = client.post(base+'/'+code+'/join', json={'nickname': 'Marie'})
     assert guest.status_code == 200 and listing()[0]['Players'] == 2
+    assert guest.json()['state']['RoomName'] == 'La Clairière'
     room['phase'] = 4
     assert listing() == []
     room['phase'] = 0

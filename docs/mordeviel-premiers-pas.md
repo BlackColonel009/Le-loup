@@ -1,5 +1,12 @@
 # Les premiers pas dans Mordeviel
 
+## 0.4.7 — Accueil et ouverture à vérifier sur Android
+
+La jauge suit le compteur XP cumulé affiché. Violet et rose jusqu’à 25 %, bleu au-delà et sous 50 %, vert dès 50 %, or dès 80 %. Le bouton Boutique reste fixe sur l’accueil uniquement. Son badge NEW est rouge et le sac oscille pendant 620 ms toutes les 12 secondes au premier plan, sauf réduction des animations.
+
+Vérifier Défis, Boutique, Jouer et Découvrir les cartes sur petit écran. L’ouverture courte du chasseur utilise le [pack anglais](mordeviel-anglais.md) si opening.mp4 est disponible en anglais. La vidéo du sorcier reste distincte. Le [Monde des esprits](mordeviel-monde-des-esprits.md) est accessible depuis la carte après élimination définitive dans les salons compatibles.
+
+
 ## 16 décembre 2026 — La légende du sorcier
 
 La vidéo locale `assets/branding/opening/sorcier.mp4` précède la visite du Sage. Le montage conserve le flux vidéo d'origine. Les quatre nouvelles prises proviennent de `tools/audio/create_intro_sorcier.py --take 1`. Relancer `tools/audio/score_intro.py` avec le chemin de FFmpeg pour refaire la bande-son.

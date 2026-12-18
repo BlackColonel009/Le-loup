@@ -360,28 +360,38 @@ class _ChallengesHomeShortcutState extends State<ChallengesHomeShortcut>
                     ),
                     const SizedBox(width: 14),
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          LocalText(
-                            'Défis & récompenses',
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(
-                                  color: const Color(0xFFFFE8B2),
-                                  fontWeight: FontWeight.w800,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final compact = constraints.maxWidth <
+                              MediaQuery.textScalerOf(context).scale(165);
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              LocalText(
+                                compact
+                                  ? (GameLanguage.instance.english ? 'Challenges' : 'Défis')
+                                  : 'Défis & récompenses',
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(
+                                      color: const Color(0xFFFFE8B2),
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                              ),
+                              if (!compact) ...[
+                              const SizedBox(height: 3),
+                                Text(
+                                  gifts > 0
+                                      ? tr('Des cadeaux vous attendent !')
+                                      : tr('Jouez · progressez · gagnez des cadeaux'),
+                                  style: const TextStyle(
+                                    color: Color(0xFFD6C6A6),
+                                    fontSize: 12,
+                                  ),
                                 ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            gifts > 0
-                                ? tr('Des cadeaux vous attendent !')
-                                : tr('Jouez · progressez · gagnez des cadeaux'),
-                            style: const TextStyle(
-                              color: Color(0xFFD6C6A6),
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
+                              ],
+                            ],
+                          );
+                        },
                       ),
                     ),
                     const SizedBox(width: 6),
