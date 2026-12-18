@@ -336,5 +336,5 @@ def test_meregrand_public_page(tmp_path, monkeypatch):
         assert page.text.count('<article>') == 6
         assets = re.findall(r'(?:href|src)="(/site-assets/mg-[^"]+)"', page.text)
         assert len(assets) == 9
-        for path in assets + ['/site-assets/mere-grand.css']:
+        for path in assets + ['/site-assets/mere-grand.css', '/site-assets/mg-cover.jpg']:
             assert api.get(path).status_code == 200

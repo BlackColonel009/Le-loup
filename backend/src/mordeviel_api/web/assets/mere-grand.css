@@ -12,15 +12,13 @@
 .mg-hero p:not(.eyebrow){max-width:430px;color:#ede2d0;font-size:clamp(17px,1.4vw,23px);margin-bottom:32px}
 .mg-more{margin-left:22px}
 .mg figure{margin:0;position:relative;text-align:center;min-width:0}
-.mg figure input{position:absolute;opacity:0;width:1px;height:1px}
 .mg-phone{padding:clamp(6px,.85vw,15px);border-radius:9% / 19%;background:#08090b;box-shadow:0 0 0 2px #997a54,0 0 0 5px #211d1a,0 22px 64px #000a;position:relative}
-.mg-phone:after{content:"";position:absolute;background:#131318;left:3%;top:48%;width:1.8%;aspect-ratio:1;border-radius:50%;box-shadow:inset 0 0 0 2px #09090b}
-.mg-phone img{width:100%;aspect-ratio:20/9;object-fit:contain;border-radius:7% / 16%;display:none}
-#v1:checked~div img:nth-child(1),#v2:checked~div img:nth-child(2),#v3:checked~div img:nth-child(3){display:block}
+.mg-slides{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;border-radius:6% / 13%}
+.mg-slides img{flex:0 0 100%;width:100%;min-width:0;aspect-ratio:2.12;object-fit:contain;scroll-snap-align:start}
+.mg-promo img{object-fit:contain;background:#080f11}
 .mg figcaption{display:flex;justify-content:center;gap:6px;margin:30px 0 10px}
-.mg figcaption label{font-size:14px;cursor:pointer;border-radius:30px;padding:10px 15px;color:#eee3cf;background:#101411bf;border:1px solid #cfac6f59}
-#v1:checked~figcaption [for=v1],#v2:checked~figcaption [for=v2],#v3:checked~figcaption [for=v3]{background:#e5c58b;color:#181915}
-.mg input:focus-visible~figcaption{outline:2px solid #e5c58b}
+.mg figcaption button{font-size:14px;cursor:pointer;border-radius:30px;padding:10px 15px;color:#eee3cf;background:#101411bf;border:1px solid #cfac6f59}
+.mg figcaption button[aria-pressed=true]{background:#e5c58b;color:#181915}
 .mg figure small{font-size:12px;color:#c8c3b8}
 .mg-wrap{width:min(1180px,88%);margin:auto;padding:clamp(42px,6vw,90px) 0;border-bottom:1px solid #d9b57838}
 .mg-cycle,.mg-cast{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
@@ -38,4 +36,10 @@
 .mg-end{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:32px;padding:55px 6%;background:#0b1410}
 @media(max-width:1100px){.header nav{gap:14px}.mg-cast{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:900px){.mg-hero,.mg-promo a,.mg-cycle{grid-template-columns:1fr}.mg-hero{gap:42px}.mg-promo img{height:auto}.mg-hero h1{font-size:clamp(50px,11vw,80px)}.mg-hero p:not(.eyebrow){max-width:640px}}
-@media(max-width:580px){.mg-cast{grid-template-columns:1fr}.mg figcaption label{font-size:13px;padding:10px}.mg-end{flex-direction:column}.mg .button{padding:14px 16px}.mg-hero .eyebrow{letter-spacing:1.5px}}
+@media(max-width:580px){.mg-cast{grid-template-columns:1fr}.mg figcaption button{font-size:13px;padding:10px}.mg-end{flex-direction:column}.mg .button{padding:14px 16px}.mg-hero .eyebrow{letter-spacing:1.5px}}
+ 
+.mg-slides #jour{clip-path:inset(3% 0 2%)}
+.mg-promo h2 em{white-space:nowrap}
+.mg-promo div{padding:clamp(18px,2.5vw,38px)}
+.mg-promo h2{font-size:clamp(32px,3.3vw,52px);margin-bottom:14px}
+.mg-promo .eyebrow{margin-bottom:12px}

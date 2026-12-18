@@ -7,11 +7,11 @@
 <link rel="canonical" href="https://mordeviel.newtechnologiestg.com/soiree-de-mere-grand">
 <meta property="og:title" content="La Soirée de Mère-grand · Mordeviel">
 <meta property="og:description" content="Le jour, tout le monde ressemble à Rubine. Qui aura des crocs ce soir ?">
-<meta property="og:image" content="https://mordeviel.newtechnologiestg.com/site-assets/mg-01-recentrage.jpg">
+<meta property="og:image" content="https://mordeviel.newtechnologiestg.com/site-assets/mg-cover.jpg">
 <meta property="og:url" content="https://mordeviel.newtechnologiestg.com/soiree-de-mere-grand">
 <link rel="icon" href="/site-assets/logo.png">
 <link rel="stylesheet" href="/site-assets/site.css">
-<link rel="stylesheet" href="/site-assets/mere-grand.css">
+<link rel="stylesheet" href="/site-assets/mere-grand.css?v=2">
 </head><body class="mg">
 <a class="skip" href="#contenu">Aller au contenu</a>
 <header class="header">
@@ -25,16 +25,14 @@
 <a class="button" href="#regles">Découvrir la partie ↓</a>
 <a class="mg-more" href="#faq">FAQ</a></div>
 <figure>
-<input type="radio" name="view" id="v1" aria-label="Derrière Rubine" checked>
-<input type="radio" name="view" id="v2" aria-label="À travers ses yeux">
-<input type="radio" name="view" id="v3" aria-label="Vue du dessus">
-<div class="mg-phone">
-<img src="/site-assets/mg-01-recentrage.jpg" alt="Rubine sur le sentier fleuri de la clairière">
-<img src="/site-assets/mg-02-yeux.jpg" alt="La porte de la maison vue par Rubine">
-<img src="/site-assets/mg-03-haut.jpg" alt="La clairière vue du dessus">
-</div>
-<figcaption><label for="v1">Rubine</label><label for="v2">Ses yeux</label><label for="v3">Vue haute</label></figcaption>
-<small>Captures de jeu dans Unity · Version en développement</small></figure>
+<div class="mg-phone"><div class="mg-slides" tabindex="0" aria-label="Captures du jeu">
+<img id="jour" src="/site-assets/mg-day.png" alt="Rubine de jour, ses cœurs, son joystick et ses actions">
+<img id="nuit" src="/site-assets/mg-night.png" alt="Loup gris de nuit, vision, griffes et chat de la meute">
+</div></div>
+<figcaption><button type="button" aria-pressed="true">Rubine · Jour</button><button type="button" id="wolf" aria-pressed="false">Loup · Nuit</button></figcaption>
+<small>Captures de développement · Android et Unity</small></figure>
+<script src="/site-assets/mg-slide.js" defer></script>
+
 </section>
 <section class="mg-wrap" id="regles"><p class="eyebrow">WI-FI LOCAL · INTERNET</p>
 <h2>Un jour pour préparer <em>ta nuit.</em></h2>
