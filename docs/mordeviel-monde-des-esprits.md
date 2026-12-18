@@ -28,3 +28,9 @@ Les trois salons quotidiens activent ce mode. Dans un salon manuel, le MDJ l’a
 ## Vérification avant publication
 
 Avec deux morts et deux vivants, comparer les vues, tester les langues, la reconnexion, le changement de phase et la fin. Vérifier le solde après synchronisation répétée. Mettre à jour le moteur Dart et le backend avant le client. Aucun déploiement automatique.
+
+## Règle obligatoire pour chaque nouvelle carte
+
+Avant validation, créer une icône originale distincte avec ImageGen, conserver les positions existantes dans la planche et associer son identifiant à une case unique dans SpiritSeal.symbols. Vérifier son camp, sa bordure et son nom français et anglais dans Découvrir les cartes → Icônes Mordeviel. Contrôler la lisibilité sur la carte et dans le chat privé, sans transmettre le rôle aux vivants. Exécuter spirit_world_test.dart avant livraison.
+
+La planche assets/cards/spirit-seals.png contient les 19 rôles et la clé publique du maire. Or pour le village, rouge pour la meute, violet pour les solitaires et argent pour la fonction de maire. Le rose des Amoureux prime sur le camp lorsque le moteur signale ce lien aux esprits.

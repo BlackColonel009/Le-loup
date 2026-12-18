@@ -1,3 +1,4 @@
+import 'package:mordeviel/cards/classic_role.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mordeviel/village/village_map.dart';
@@ -8,6 +9,11 @@ import 'english_gameplay_test.dart' show FixtureStore;
 import 'village_test.dart' as fixtures;
 
 void main() {
+  test('Distinct seals for all roles and the mayor', () {
+    final ids = collectionCards.map((card) => card.id).toSet();
+    expect(SpiritSeal.symbols.keys.toSet(), ids);
+    expect(SpiritSeal.symbols.values.toSet().length, ids.length);
+  });
   const pack = String.fromEnvironment('EN_PACK_TEST');
   for (final en in [false, if (pack.isNotEmpty) true]) {
     testWidgets('Spirit chat, prediction and role · $en', (tester) async {
@@ -77,7 +83,10 @@ void main() {
       );
       await tester.pump();
       expect(find.byType(SpiritBadge), findsOneWidget);
-      expect(find.text('🐺'), findsOneWidget);
+      expect(
+        tester.widget<SpiritSeal>(find.byType(SpiritSeal)).role,
+        'werewolf',
+      );
       await tester.pumpWidget(const SizedBox());
     });
   }

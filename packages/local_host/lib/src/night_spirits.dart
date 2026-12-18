@@ -11,6 +11,8 @@ class _Spirits {
 extension _SpiritGame on NightGame {
   Map<String, dynamic> _spiritView(String id) => {
     'roles': Map.of(roles),
+    'camps': {for (final player in roles.keys)
+      player: _extra.lovers.containsKey(player) ? 'lovers' : _camp(player)},
     'editions': Map.of(_editions),
     'positions': Map.of(_spirits.positions),
     'messages': List.of(_spirits.messages),

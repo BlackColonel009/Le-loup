@@ -2063,7 +2063,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
       if (section == VillageDestination.village) ...[
         if (!started && _room?['spirit_mode']==true) Text('👻 $spiritTitle · $spiritRules'),
         if (spirits!=null) IgnorePointer(ignoring:game?['paused']==true||!_connected,
-          child:SpiritPanel(data:spirits,game:game!,players:players,online:widget.online,send:sendSpirit)),
+          child:SpiritPanel(selfId:_client?.id,data:spirits,game:game!,players:players,online:widget.online,send:sendSpirit)),
         ValueListenableBuilder<Set<String>>(
           valueListenable: _voiceSpeakers,
           builder: (context, speakers, _) => VillageMap(

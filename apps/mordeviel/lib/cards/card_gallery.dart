@@ -2,6 +2,7 @@ import 'package:mordeviel/content/game_language.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'classic_role.dart';
+import '../village/spirit_world.dart';
 import '../design/living_village.dart';
 import '../content/content_image.dart';
 import 'package:flutter/physics.dart';
@@ -90,6 +91,14 @@ class _CardGalleryScreenState extends State<CardGalleryScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Card(child: ListTile(
+                    leading: const SpiritSeal('seer', size: 40),
+                    title: Text(GameLanguage.instance.english ? 'Mordeviel icons' : 'Icônes Mordeviel'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.push(context, MaterialPageRoute<void>(
+                      builder: (_) => const SealLegend(),
+                    )),
+                  )),
                   Card(
                     child: ListTile(
                       leading: const Icon(Icons.face_retouching_natural),

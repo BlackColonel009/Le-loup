@@ -72,27 +72,27 @@ const intenseVillagePlots = <Offset>[
 
 /// Coordonnées des parcelles du décor fourni, en proportions de 1376 × 768.
 const villagePlots = <Offset>[
-  // Remplir d'abord autour de la place pour les petites parties.
-  Offset(.310, .445),
-  Offset(.700, .445),
-  Offset(.290, .635),
-  Offset(.707, .625),
-  Offset(.414, .340),
-  Offset(.579, .340),
-  Offset(.405, .770),
-  Offset(.580, .770),
-  Offset(.425, .205),
-  Offset(.568, .205),
-  Offset(.337, .245),
-  Offset(.665, .245),
-  Offset(.228, .335),
-  Offset(.775, .335),
-  Offset(.150, .615),
-  Offset(.858, .615),
-  Offset(.210, .740),
-  Offset(.800, .740),
-  Offset(.313, .856),
-  Offset(.695, .850),
+  // Point bas de chaque façade, mesuré sur le plan classique.
+  Offset(423 / 1376, 323 / 768),
+  Offset(960 / 1376, 323 / 768),
+  Offset(403 / 1376, 470 / 768),
+  Offset(974 / 1376, 470 / 768),
+  Offset(580 / 1376, 239 / 768),
+  Offset(802 / 1376, 238 / 768),
+  Offset(562 / 1376, 563 / 768),
+  Offset(816 / 1376, 564 / 768),
+  Offset(593 / 1376, 142 / 768),
+  Offset(788 / 1376, 141 / 768),
+  Offset(470 / 1376, 175 / 768),
+  Offset(923 / 1376, 174 / 768),
+  Offset(321 / 1376, 246 / 768),
+  Offset(1071 / 1376, 246 / 768),
+  Offset(208 / 1376, 461 / 768),
+  Offset(1173 / 1376, 461 / 768),
+  Offset(281 / 1376, 546 / 768),
+  Offset(1102 / 1376, 546 / 768),
+  Offset(429 / 1376, 638 / 768),
+  Offset(959 / 1376, 638 / 768),
 ];
 
 /// Recadrage d'affichage seulement : les PNG originaux restent intacts.
@@ -220,18 +220,28 @@ class _VillageMapState extends State<VillageMap> with WidgetsBindingObserver {
       ? 190
       : intense
       ? 238
-      : 112;
+      : 88;
   double get _houseWidth => _spriteExtent + 6;
   double get _labelWidth => horror
       ? 196
       : intense
       ? 260
-      : 136;
+      : 124;
   bool get horror => widget.room['visual_pack'] == 'horror';
   bool get intense =>
       ['intense', 'horror'].contains(widget.room['visual_pack']);
   Size get _world =>
       intense ? intenseVillageCanvasSize : classicVillageCanvasSize;
+  // Écarter les étiquettes des toits voisins dans les rangées serrées.
+  Offset _labelShift(int slot) => intense ? Offset.zero : switch (slot) {
+    8 || 9 => const Offset(0, -9),
+    14 => const Offset(-46, 0),
+    15 => const Offset(46, 0),
+    12 => const Offset(-8, 0),
+    13 => const Offset(8, 0),
+    _ => Offset.zero,
+  };
+
   List<Offset> get plots => horror
       ? horrorVillagePlots
       : intense
@@ -333,7 +343,7 @@ class _VillageMapState extends State<VillageMap> with WidgetsBindingObserver {
     final placed = [
       for (var i = 0; i < players.length && i < 20; i++)
         (
-          player: {...players[i], 'mayor': game?['mayor'] == players[i]['id']},
+          player: {...players[i], 'mayor': game?['mayor'] == players[i]['id'], 'spiritCamp':widget.spirits?['camps']?[players[i]['id']]},
           slot: (players[i]['house_slot'] as int? ?? i).clamp(0, 19),
         ),
     ]..sort((a, b) => plots[a.slot].dy.compareTo(plots[b.slot].dy));
@@ -470,6 +480,7 @@ class _VillageMapState extends State<VillageMap> with WidgetsBindingObserver {
                                       width: _houseWidth,
                                       height: _spriteExtent + 28,
                                       child: _House(
+                                        mirror: !intense && plots[placement.slot].dx < .5,
                                         spying:
                                             game?['phase'] == 'wolves' &&
                                             widget.spyingHouses.contains(
@@ -518,11 +529,11 @@ class _VillageMapState extends State<VillageMap> with WidgetsBindingObserver {
                                       left:
                                           plots[placement.slot].dx *
                                               _world.width -
-                                          _labelWidth / 2,
+                                          _labelWidth / 2 + _labelShift(placement.slot).dx,
                                       top:
                                           plots[placement.slot].dy *
                                               _world.height +
-                                          4,
+                                          4 + _labelShift(placement.slot).dy,
                                       width: _labelWidth,
                                       child: _HouseLabel(
                                         spiritRole:widget.spirits?['roles']?[placement.player['id']],
@@ -783,7 +794,9 @@ class _SpectatorGhostState extends State<SpectatorGhost>
 }
 
 class _House extends StatelessWidget {
+  final bool mirror;
   const _House({
+    required this.mirror,
     required this.spriteExtent,
     required this.player,
     required this.state,
@@ -850,7 +863,9 @@ class _House extends StatelessWidget {
                 SizedBox(
                   width: spriteExtent,
                   height: spriteExtent,
-                  child: AnimatedSwitcher(
+                  child: Transform.flip(
+                    flipX: mirror,
+                    child: AnimatedSwitcher(
                     duration: MediaQuery.disableAnimationsOf(context)
                         ? Duration.zero
                         : const Duration(milliseconds: 800),
@@ -874,6 +889,7 @@ class _House extends StatelessWidget {
                             intense: intense,
                             horror: horror,
                           ),
+                    ),
                   ),
                 ),
               ],
@@ -1057,13 +1073,9 @@ class _HouseLabel extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (spiritRole!=null) SpiritBadge(spiritRole!,spiritEdition??'classic',campOnly),
+          if (spiritRole!=null) SpiritBadge(spiritRole!,spiritEdition??'classic',campOnly,camp:player['spiritCamp']),
           if (player['mayor'] == true)
-            const Icon(
-              Icons.workspace_premium,
-              size: 18,
-              color: Color(0xFFEAC27C),
-            ),
+            const SpiritSeal('mayor',size:21),
           if (player['connected'] != true)
             const Icon(Icons.wifi_off, size: 13, color: Colors.orange),
           if (eliminated)
