@@ -92,6 +92,39 @@ def test_oppo_remote_hits(client, monkeypatch):
     assert hit(1) == 8
 
 
+@pytest.mark.parametrize('victim, winner', [(0, 2), (1, 1)])
+def test_combat_verdict_is_immediate_and_unique(client, monkeypatch, victim, winner):
+    code, rubine, wolf = enter(client)
+    room = rooms._rooms[code]
+    clock = [rooms.time.time()]
+    monkeypatch.setattr(rooms.time, 'time', lambda: clock[0])
+    room.update(phase=5, night_ends=clock[0]+90)
+    r, w = room['seats'].values()
+    r.update(role=1, position=[0., 0., 1.])
+    w.update(role=2, position=[0., 0., 0.])
+    if victim == 0:
+        for i in range(3):
+            clock[0] += 1
+            for _ in range(2):
+                client.post(
+                    f'/api/meregrand/rooms/{code}/command', headers=headers(wolf),
+                    json={'command': 28, 'value': 1, 'text': r['Name']}).raise_for_status()
+            seen = command(client, code, rubine, 0)
+            assert seen['Actors'][0]['HitTotal'] == 2*(i+1)
+            assert seen['Impacts'][-1]['Total'] == 2*(i+1)
+    dead = (rubine, wolf)[victim]
+    ended = command(client, code, dead, 18, -1)
+    assert ended['Phase'] == 11 and ended['Winner'] == winner and ended['Eliminated']
+    assert command(client, code, dead, 18, -1)['Error']
+    for client_seat in (wolf, rubine):
+        state = command(client, code, client_seat, 0)
+        assert state['Winner'] == winner and len(state['Actors']) == 1
+        assert [s['Role'] for s in state['Seats']] == [1, 2]
+        if victim == 0:
+            assert state['Impacts'][-1]['Total'] == 6
+    assert sum(e['title']=='Fin de partie' for e in room['event_log']) == 1
+
+
 def test_oppo_reservations(client):
     code, first, second = enter(client)
     room = rooms._rooms[code]
@@ -239,6 +272,8 @@ def test_lobby_chat_uses_authenticated_author_and_stays_in_waiting_room(client):
 
 def test_match_chat_filters_night_rooms_and_allows_read_only_ghosts(client, monkeypatch):
     code, rubine, wolf = enter(client)
+    survivor = client.post(f'/api/meregrand/rooms/{code}/join', json={'nickname': 'Survivante'}).json()
+    rooms._rooms[code]['seats'][survivor['token']]['role'] = 1
     endpoint = f'/api/meregrand/rooms/{code}'
     room = rooms._rooms[code]
     room['seats'][rubine['token']]['role'] = 1
@@ -301,17 +336,33 @@ def test_council_gathers_at_well_and_resolves_strict_majority(client, monkeypatc
     assert len(set(coords)) == 3 and all(260 < z < 286 for _, _, z in coords)
     assert poll(ghost)['ChatReadOnly']
     assert command(client, code, rubine, 20, 1)['Error']
-    clock[0] += 90
+    assert command(client, code, ghost, 35, 1)['Error']
+    assert command(client, code, wolf, 35, 0)['Error']
+    first = command(client, code, rubine, 35, 1)
+    assert first['Continued'] and first['CouncilDone'] == 1 and first['CouncilTotal'] == 3
+    assert command(client, code, rubine, 35, 1)['Error']
+    assert command(client, code, wolf, 35, 1)['Phase'] == 8
+    if verdict == 'none':
+        clock[0] += 90
+    elif verdict == 'wolf':
+        assert command(client, code, extra, 35, 1)['Phase'] == 9
+    else:
+        room['seats'][extra['token']]['seen'] -= 6
     ballot = poll()
     assert ballot['Phase'] == 9 and len(ballot['Candidates']) == 3
     assert command(client, code, ghost, 20, 1)['Error']
     target = 1 if verdict == 'wolf' else 0
     assert command(client, code, ghost, 17, 2)['Error']
     assert command(client, code, rubine, 20, target)['OwnVote'] == target
-    assert command(client, code, wolf, 20, -1)['OwnVote'] == -1
+    assert command(client, code, rubine, 20, -1)['Error']
+    assert poll(extra)['OwnVote'] == -2
+    blank = command(client, code, wolf, 20, -1)
+    assert blank['OwnVote'] == -1 and blank['CouncilDone'] == 2
     if verdict != 'none':
         assert command(client, code, extra, 20, target)['OwnVote'] == target
-    clock[0] += room['council']
+        assert poll()['Phase'] == 10
+    else:
+        clock[0] += room['council']
     result = poll()
     if verdict == 'none':
         assert result['Phase'] == 4 and len(result['Actors']) == 3
@@ -464,6 +515,37 @@ def test_observer_cannot_choose_departure(client):
     assert command(client, code, host, 4, 0)['Error']
 
 
+def test_motion_crosses_both_ways_under_irregular_delivery(client, monkeypatch):
+    from types import SimpleNamespace
+
+    code, rubine, wolf = enter(client)
+    room = rooms._rooms[code]
+    room.update(phase=5, night_ends=rooms.time.time() + 90)
+    tm = rooms.time
+    clock = [tm.monotonic()]
+    monkeypatch.setattr(rooms, 'time', SimpleNamespace(monotonic=lambda: clock[0], time=tm.time))
+    start = clock[0]
+    for who, role in ((rubine, 1), (wolf, 2)):
+        room['seats'][who['token']].update(role=role, motion_at=start, position=[0., 0., 0.])
+    last = [start, start]
+    for i, delay in enumerate([.067, .055, .092, .155, .24, .071] * 5):
+        clock[0] += delay
+        t = clock[0] - start
+        for index, (who, other) in enumerate(((rubine, wolf), (wolf, rubine))):
+            if index == 1 and i in (7, 8):
+                continue
+            x = t * (5 if index == 0 else -6)
+            move = command(client, code, who, 11, data=[x, 0., 0., 359 if i % 2 else 1, 5+index])
+            assert not move['Error']
+            remote = client.get(f'/api/meregrand/rooms/{code}', headers=headers(other)).json()['Actors'][index]
+            assert remote['X'] == x and remote['Form'] == index
+            assert remote['MotionAt'] == move['Actors'][index]['MotionAt'] > last[index]
+            last[index] = remote['MotionAt']
+    assert command(client, code, wolf, 11, data=[900., 0., 0., 0., 6.])['Error']
+    final = client.get(f'/api/meregrand/rooms/{code}', headers=headers(rubine)).json()['Actors'][1]
+    assert final['MotionAt'] == last[1] and final['X'] == -6*t
+
+
 def test_first_day_waits_for_every_loaded_player_and_shares_clock(client):
     code, host, guest = enter(client)
     command(client, code, host, 6, 60)
@@ -493,6 +575,11 @@ def test_first_day_waits_for_every_loaded_player_and_shares_clock(client):
     assert not moved['Error'] and moved['Actors'][0]['X'] == 10.1
     observed = client.get(f'/api/meregrand/rooms/{code}', headers=headers(guest)).json()
     assert observed['Actors'][0]['X'] == 10.1 and observed['Actors'][1]['X'] == 50
+    stamp = observed['Actors'][0]['MotionAt']
+    assert stamp == moved['Actors'][0]['MotionAt'] > own['Actors'][0]['MotionAt']
+    rejected = command(client, code, host, 11, data=[999., 0., 888., 0., 1.])
+    assert rejected['Error'] and rejected['Actors'][0]['MotionAt'] == stamp
+    assert rejected['Actors'][0]['X'] == 10.1
     assert command(client, code, host, 10)['Error']
     assert command(client, code, host, 9, data=starts)['Error']
 
@@ -732,9 +819,11 @@ def test_restore_account_rotates_session_and_keeps_seat(client, monkeypatch):
 
 def test_resume_private_inventory_and_death_while_offline(client, monkeypatch):
     code, host, guest = enter(client)
+    third = client.post(f'/api/meregrand/rooms/{code}/join', json={'nickname': 'Survivante'}).json()
+    rooms._rooms[code]['seats'][third['token']]['role'] = 1
     room = rooms._rooms[code]
     room.update(phase=5, night_ends=rooms.time.time()+100)
-    wolf, rubine = room['seats'].values()
+    wolf, rubine = room['seats'][host['token']], room['seats'][guest['token']]
     wolf.update(role=2, position=[0., 0., 0.])
     rubine.update(role=1, account_id=92, position=[0., 0., 1.])
     url = '/api/meregrand/rooms/' + code
@@ -776,3 +865,118 @@ def test_open_rooms_only_lists_available_public_rooms(client):
     for i in range(18):
         room['seats'][str(i)] = rooms._seat(rooms.Entrance(nickname='Test'+str(i)))
     assert listing() == []
+
+
+def test_oppo3_mist_cycle_and_return(monkeypatch):
+    monkeypatch.setattr(rooms.time,'time',lambda:1000)
+    for index,centre in enumerate(((205,135.53),(5,134.53),(203.43,247.5),(9,231.39))):
+        room=dict(council_number=0, day_ends=1225, day=300, match_id=str(index))
+        assert rooms._mist(room) is None
+        for cycle,radius in enumerate((110,80,55,35,22,15,15),1):
+            room['council_number']=cycle
+            assert rooms._mist(room)==(centre,radius)
+        room.update(day_ends=1290, council_number=1)
+        assert rooms._mist(room)==(centre,430)
+
+
+def test_oppo3_spirit_private_at_night(client):
+    code, live, wolf = enter(client)
+    room=rooms._rooms[code]
+    spirits=[client.post(f'/api/meregrand/rooms/{code}/join',json={'nickname':name}).json() for name in ('Aurore','Nocturne')]
+    for member,role in zip(room['seats'].values(),(1,2,1,2)):
+        member.update(role=role,position=[0.,0.,0.])
+    for item in spirits:
+        room['seats'][item['token']]['eliminated']=True
+    room.update(phase=5,night_ends=rooms.time.time()+80)
+    assert not command(client,code,spirits[1],11,data=[12,0,34,90,0])['Error']
+    assert len(command(client,code,live,0)['Actors'])==2
+    assert command(client,code,spirits[0],0)['Actors'][-1]['Form']==4
+    assert room['seats'][spirits[1]['token']]['position']==[0,0,0]
+    room.update(phase=4,day_ends=rooms.time.time()+50)
+    assert len(command(client,code,spirits[0],0)['Actors'])==2
+
+
+def test_oppo3_all_house_routes_and_mist_exit(client):
+    import json
+    from pathlib import Path
+    routes=json.loads(Path(rooms.__file__).with_name('meregrand_house_routes.json').read_text())['routes']
+    code, host, guest=enter(client)
+    room=rooms._rooms[code]
+    room.update(phase=4, day_ends=rooms.time.time()+240,day=300,match_id='0',council_number=0)
+    player, other=room['seats'].values()
+    player.update(role=1)
+    other.update(role=2,position=[0.,0.,0.])
+    assert len(routes)==13
+    for route in routes:
+        player.update(position=route['source'][:])
+        assert not command(client,code,host,12,route['id'])['Error']
+        assert player['position']==pytest.approx(route['target'])
+    room['council_number']=6
+    player.update(position=[794.,0.,494.])
+    exit_route=next(r for r in routes if r['level']==-1)
+    assert not command(client,code,host,12,exit_route['id'])['Error']
+    assert player['position']==pytest.approx(exit_route['target'])
+    entrance=next(r for r in routes if r['level']==0 and r['source'][0]<300)
+    player.update(position=entrance['source'][:])
+    assert command(client,code,host,12,entrance['id'])['Error']
+
+
+@pytest.mark.parametrize('appearance,role,phase,seconds', [
+    ('rubine',1,4,60), ('pelerine',1,5,60), ('arisa',1,4,60),
+    ('rubine_camouflee',1,5,60), ('loup_jour',2,4,60),
+    ('loup',2,5,75), ('alpha',2,5,75), ('malefique',2,5,75)])
+def test_mist_authority(client,monkeypatch,appearance,role,phase,seconds):
+    code, victim, survivor=enter(client)
+    room=rooms._rooms[code]
+    t=[1000.]
+    monkeypatch.setattr(rooms.time,'time',lambda:t[0])
+    room.update(phase=phase,match_id='0',council_number=7,day=300,night=300,
+                day_ends=1300 if phase==4 else 1000,night_ends=1300)
+    p,q=room['seats'].values()
+    p.update(position=[240,0,135],role=role,hidden=True,appearance=appearance,
+             mist_cycle=7,mist_at=1000.,mist_delay=0.,mist_charge=1.,lethal_at=10000)
+    q.update(position=[205,0,135],role=3-role)
+    t[0]+=seconds+9.95
+    first=command(client,code,victim,0)
+    assert first['MistCharge']==0 and first['MistHits']==0
+    t[0]+=.05
+    for _ in range(2):
+        assert command(client,code,victim,0)['MistHits']==1
+    assert command(client,code,survivor,0)['MistHits']==0
+    t[0]+=50
+    # Only the other client polls. A forged health checkpoint must not avert death.
+    state=command(client,code,survivor,0)
+    assert p['eliminated'] and state['Winner']==3-role and state['Phase']==11
+    assert sum(e['title']=='Fin de partie' for e in room['event_log'])==1
+
+
+def test_mist_reentry_council_and_observer():
+    p=dict(position=[240,0,135],role=1,Observer=False)
+    watcher=dict(position=[240,0,135],role=1,Observer=True)
+    room=dict(phase=4,match_id='0',council_number=7,day=300,night=300,
+              day_ends=1300,seats=dict(p=p,s=watcher))
+    rooms._advance_mist(room,1069)
+    assert p['mist_delay']==9 and 'mist_charge' not in watcher
+    p['position'][0]=205
+    rooms._advance_mist(room,1074)
+    assert p['mist_delay']==0 and p['mist_charge']==1
+    room['phase']=8
+    p['position'][0]=240
+    rooms._advance_mist(room,1200)
+    assert p.get('mist_hits',0)==0
+
+
+def test_sprint_cannot_refill_mist(client,monkeypatch):
+    code, victim, _=enter(client)
+    room=rooms._rooms[code]
+    t=[1000.]
+    monkeypatch.setattr(rooms.time,'time',lambda:t[0])
+    room.update(phase=4,match_id='0',council_number=7,day=300,night=300,day_ends=1300)
+    p,q=room['seats'].values()
+    p.update(position=[240,0,135],role=1,mist_cycle=7,mist_at=1000.,mist_delay=0.,mist_charge=1.)
+    q.update(position=[205,0,135],role=2)
+    for budget in (.25,1.):
+        state=command(client,code,victim,11,data=[240,0,135,0,0,0,0,0,budget])
+        assert state['MistCharge']==.25
+    t[0]+=25
+    assert command(client,code,victim,0)['MistHits']==1

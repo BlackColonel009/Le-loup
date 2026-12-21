@@ -190,17 +190,10 @@ def test_account_match_via_lobby_until_verdict(api, monkeypatch):
     host=api.post(base+'/'+code+'/resume',headers=first[1],json={'match':game['MatchId']}).json()
     assert host['state']['BagBronze']==10 and not any(host['state']['BagCounts'])
     assert command(api,code,host,32,2)['Error']
-    send(other,18,-1)
-    clock=[game['DayEndsAt']+1]
-    monkeypatch.setattr(rooms.time,'time',lambda:clock[0])
-    assert send(host,0)['Phase']==5
-    clock[0]+=220
-    for _ in range(7):
-        state=send(host,0)
-        if state['Phase']==11:
-            break
-        clock[0]=state['CouncilEndsAt']+1
-    assert state['Phase']==11
+    assert send(other,18,-1)['Phase']==11
+    state=send(host,0)
+    assert state['Phase']==11 and state['Winner']==state['OwnRole']
+    assert send(host,0)['Winner']==state['Winner']
     with api.app.state.community.db() as c:
         assert bronze_balance_in(c,first[0])==before+10
         assert not eco.owned(c,first[0])

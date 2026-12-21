@@ -43,7 +43,7 @@ class Entrance(BaseModel):
 
 class Command(BaseModel):
     checkpoint: str | None = Field(default=None, max_length=4096)
-    command: int = Field(ge=0, le=34)
+    command: int = Field(ge=0, le=35)
     value: int = 0
     data: list[float] = Field(default_factory=list, max_length=256)
     text: str | None = Field(default=None, max_length=240)
@@ -177,6 +177,38 @@ def _arrival(room, seat, target, *, placed=None):
     return None
 
 
+def _finish_combat(room):
+    if room['phase'] not in (4, 5):
+        return
+    roster = [p for p in room['seats'].values() if not p['Observer']]
+    if not {1, 2}.issubset({p['role'] for p in roster}):
+        return
+    alive = {p['role'] for p in roster if _eligible(p)}
+    if alive not in ({1}, {2}):
+        return
+    _capture_drops(room)
+    room.update(phase=11, winner=next(iter(alive)), grab_duel=None)
+    _record_event(room, 'Fin de partie', 'Les Rubines ont gagné.' if room['winner']==1 else 'Les Loups ont gagné.')
+
+
+def _combat_death(room, player, level):
+    if not _eligible(player):
+        return
+    player.update(eliminated=True, speed=0., hidden=False, hide_key=0, death_level=level)
+    _record_event(room, 'Un joueur est éliminé', player['Name'] + ' a été éliminé.',
+                  actor=player['Name'], kind='elimination')
+
+
+def _impact(room, source, kind, now, victim=None):
+    room['impact_id'] = room.get('impact_id', 0) + 1
+    x, y, z = (victim or source)['position']
+    entries = room.setdefault('impacts', [])
+    entries.append(dict(Id=room['impact_id'], At=now, Source=source['Name'], Kind=kind,
+                        Victim=victim['Name'] if victim else '', Total=victim['hit_total'] if victim else 0,
+                        X=x, Y=y, Z=z))
+    del entries[:-64]
+
+
 def _strike(room, wolf, kind, name, now):
     if (room['phase'] != 5 or not _eligible(wolf) or wolf['role'] != 2
             or kind not in (1, 2, 3) or now < wolf.get('next_hit', 0)
@@ -193,6 +225,7 @@ def _strike(room, wolf, kind, name, now):
         wolf['next_jump'] = now + 30
     yaw = math.radians(wolf.get('yaw', 0))
     wolf['next_hit'] = now + (.6 if kind == 1 else 1.1)
+    _impact(room, wolf, kind, now)
     for p in room['seats'].values():
         if (not _eligible(p) or p['role'] != 1 or p.get('hidden') or duel.get('Rubine') == p['Name']
                 or (not jump and p['Name'] != name)):
@@ -205,9 +238,10 @@ def _strike(room, wolf, kind, name, now):
             continue
         p['hit_total'] = p.get('hit_total', 0) + (4 if jump else 2)
         p['hit_kind'] = kind
+        _impact(room, wolf, kind, now, p)
         if time.monotonic() - p['seen'] >= 5 and p['hit_total'] >= p.get('lethal_at', 6):
-            p.update(eliminated=True, speed=0., hidden=False, hide_key=0)
-            _record_event(room, 'Un joueur est éliminé', p['Name'] + ' a été éliminé.', actor=p['Name'], kind='elimination')
+            _combat_death(room, p, p.get('level', -1))
+    _finish_combat(room)
 
 
 def _council_seat(room, token):
@@ -231,8 +265,36 @@ def _resume_day(room, now):
         seat['motion_at'] = time.monotonic()
 
 
+def _council_progress(room):
+    if room['phase'] not in (8, 9):
+        return 0, 0
+    now = time.monotonic()
+    done = total = 0
+    for token in room.get('candidates', ()):
+        seat = room['seats'].get(token)
+        if not _eligible(seat) or seat.get('council_seat', -1) < 0:
+            continue
+        answered = seat.get('continued', False) if room['phase'] == 8 else seat.get('vote', -2) >= -1
+        if answered or now - seat['seen'] < 5:
+            total += 1
+            done += int(answered)
+    return done, total
+
+
+def _council_complete(room):
+    done, total = _council_progress(room)
+    return total > 0 and done == total
+
+
 def _advance_phase(room):
     now = time.time()
+    _advance_mist(room,now)
+    if room['phase'] == 5:
+        for player in room['seats'].values():
+            if (_eligible(player) and player['role'] == 1 and time.monotonic()-player['seen'] >= 5
+                    and player.get('hit_total', 0) >= player.get('lethal_at', 6)):
+                _combat_death(room, player, player.get('level', -1))
+                _finish_combat(room)
     while room['phase'] in (4, 5):
         if room['phase'] == 4 and now >= room['day_ends']:
             room['phase'] = 5
@@ -249,7 +311,7 @@ def _advance_phase(room):
             _record_event(room, f"Jour {room['night_number'] + 1}", 'L’aube arrive. Les joueurs rejoignent le conseil.')
             _record_event(room, 'Conseil de la clairière', f"Le conseil du jour {room['night_number'] + 1} commence.", kind='council_start')
             for seat in room['seats'].values():
-                seat.update(council_seat=-1, vote=-2, speed=0.)
+                seat.update(council_seat=-1, vote=-2, continued=False, speed=0.)
         else:
             break
     if room['phase'] == 5 and now >= room.get('lantern_fault_at', float('inf')):
@@ -271,10 +333,10 @@ def _advance_phase(room):
                     _council_seat(room, token)
                 room.update(phase=8, council_ends=now+90)
                 _record_event(room, 'Délibérations', 'Les joueurs discutent avant le vote.', kind='council_debate')
-    elif phase == 8 and now >= room['council_ends']:
+    elif phase == 8 and (now >= room['council_ends'] or _council_complete(room)):
         room.update(phase=9, council_ends=now+room['council'])
         _record_event(room, 'Vote du conseil', 'Les joueurs choisissent un suspect.', kind='council_vote')
-    elif phase == 9 and now >= room['council_ends']:
+    elif phase == 9 and (now >= room['council_ends'] or _council_complete(room)):
         present = [p for p in room['seats'].values() if _eligible(p)]
         needed = len(present)//2+1
         for index, token in enumerate(room['candidates']):
@@ -520,6 +582,9 @@ def _loot_command(room, seat, cmd, value, payload, nonce):
         if cmd == 33:
             if not 0 <= value < len(economy.PRODUCTS) or not bag.consume(economy.PRODUCTS[value]):
                 return 'Objet indisponible.'
+            if 4<=value<10:
+                received=seat.get('mist_hits',0)+seat.get('hit_total',0)
+                seat['mist_food']=min(received+6,seat.get('mist_food',0)+1)
         elif cmd == 34:
             if not 0 <= value <= 10 or not bag.spend(economy.PRICES[value]):
                 return 'Solde insuffisant.'
@@ -530,8 +595,72 @@ def _loot_command(room, seat, cmd, value, payload, nonce):
     return ''
 
 
+def _mist(room):
+    cycle = room.get('council_number', 0)
+    match = room.get('match_id', '')
+    if not cycle or not match or 'day_ends' not in room:
+        return None
+    centres = ((205,135.53), (5,134.53), (203.43,247.5), (9,231.39))
+    radii = (430,110,80,55,35,22,15)
+    age = time.time() - room['day_ends'] + room['day'] - 15
+    t = min(1, max(0, age / 60))
+    radius = radii[min(cycle-1,6)]*(1-t) + radii[min(cycle,6)]*t
+    return centres[max(0,'0123456789abcdef'.find(match[-1])) % 4], radius
+
+
+def _advance_mist(room, now):
+    """Integrate the last accepted position before handling the next command."""
+    zone = _mist(room)
+    if not zone or room['phase'] not in (4, 5):
+        return
+    cycle = room['council_number']
+    start = room['day_ends'] - room['day']
+    end = min(now, room.get('night_ends', now)) if room['phase'] == 5 else min(now,room['day_ends']+room['night'])
+    cx,cz = zone[0]
+    limits=(430,110,80,55,35,22,15)
+    before,after=limits[min(6,cycle-1)],limits[min(6,cycle)]
+    for p in room['seats'].values():
+        if not _eligible(p) or p.get('role') not in (1,2) or 'position' not in p:
+            continue
+        if p.get('mist_cycle') != cycle:
+            p.update(mist_cycle=cycle,mist_at=start,mist_delay=0.,mist_charge=1.)
+        last=p['mist_at']
+        if end<=last:
+            continue
+        p['mist_at']=end
+        x,_,z=p['position']
+        distance=math.hypot(x-cx,z-cz)
+        inside_house=p.get('level',-1)>=0 and x>400
+        if inside_house:
+            distance=math.hypot(203.43-cx,247.5-cz)-12
+        crossing=end
+        if distance>before:
+            crossing=last
+        elif distance>after and before>after:
+            crossing=max(last,min(end,start+15+60*(before-distance)/(before-after)))
+        if crossing>last:
+            p['mist_delay']=0.
+            p['mist_charge']=min(1.,p['mist_charge']+(crossing-last)/5)
+        duration=75 if p['role']==2 and room['phase']==5 else 60
+        seconds=p['mist_charge']*duration
+        dt=end-crossing
+        p['mist_charge']=max(0.,seconds-dt)/duration
+        p['mist_delay']+=max(0.,dt-seconds)
+        ticks=int((p['mist_delay']+1e-7)/10)
+        if not ticks:
+            continue
+        p['mist_delay']=max(0.,p['mist_delay']-ticks*10)
+        p['mist_hits']=p.get('mist_hits',0)+ticks
+        if p['mist_hits']+p.get('hit_total',0)>=6+p.get('mist_food',0):
+            _combat_death(room,p,p.get('level',-1))
+            _finish_combat(room)
+            if room['phase']==11:
+                return
+
+
 def _snapshot(code, room, seat, error='', request=None):
     _advance_phase(room)
+    done, total = _council_progress(room)
     if request is not None:
         _persist_finished_match(request, room)
     now = time.time()
@@ -550,7 +679,7 @@ def _snapshot(code, room, seat, error='', request=None):
                              and room.get('malefic_name') == player['Name']) else 1
             offline = time.monotonic() - player['seen'] >= 5
             actor = {'Name': player['Name'], 'Start': player['start'], 'Form': form, 'Offline': offline,
-                     'X': x, 'Y': y, 'Z': z, 'Yaw': player['yaw'], 'Speed': 0 if offline else player['speed'],
+                     'X': x, 'Y': y, 'Z': z, 'Yaw': player['yaw'], 'MotionAt': player['motion_at'], 'Speed': 0 if offline else player['speed'],
                      'StepSurface': player.get('step_surface', 0) if time.monotonic() - player['motion_at'] < .8 and player['speed'] > .18 else 0,
                      'Hidden': player.get('hidden', False), 'HitTotal': player.get('hit_total', 0),
                      'HitKind': player.get('hit_kind', 0), 'DeniedHide': player.get('denied_hide', 0)}
@@ -562,6 +691,14 @@ def _snapshot(code, room, seat, error='', request=None):
                 ax, ay, az = player['alert_position']
                 actor.update(AlertAt=alert_at, AlertX=ax, AlertY=ay, AlertZ=az)
             actors.append(actor)
+        if seat.get('eliminated') and room['phase']==5:
+            for other in room['seats'].values():
+                if other is seat or not other.get('eliminated') or not other.get('spirit'):
+                    continue
+                at, (x,y,z,yaw) = other['spirit']
+                if time.monotonic()-at < 2:
+                    actors.append(dict(Name=other['Name'], Form=4 if other['role']==2 else 3, Hidden=True,
+                                       X=x,Y=y,Z=z,Yaw=yaw,MotionAt=at,Speed=0))
     # A public seat is intentionally constructed without the secret role field.
     return {**_private_loot(room, seat), 'Code': code, 'RoomName': room.get('name', ''), 'Phase': room['phase'], 'WolfCount': room['wolves'],
                 'GrabDuel': ({k: duel[k] for k in ('Id', 'Wolf', 'Rubine', 'StartAt', 'EndAt', 'WolfPresses', 'RubinePresses', 'Result')} if duel else None),
@@ -576,6 +713,7 @@ def _snapshot(code, room, seat, error='', request=None):
                 'RoomNotice': room['notice'], 'DaySeconds': room['day'],
                 'NightSeconds': room['night'], 'CouncilSeconds': room['council'],
                 'FurnitureResistance': room.get('furniture_resistance', 2),
+                'MistHits': seat.get('mist_hits',0), 'MistCharge': seat.get('mist_charge',1.),
                 'ServerTime': now, 'DayEndsAt': room.get('day_ends', 0), 'NightEndsAt': room.get('night_ends', 0),
                 'RedMoonAuthor': room.get('malefic_name', '') if room['phase'] == 5 and room.get('malefic_night') == room.get('night_ends') else '',
                 'PackHowlAuthor': room.get('howl_author', '') if room['phase'] == 5 and room.get('howl_night') == room.get('night_ends') else '',
@@ -583,12 +721,14 @@ def _snapshot(code, room, seat, error='', request=None):
                 'PackHowlX': room.get('howl_position', [0, 0, 0])[0],
                 'PackHowlY': room.get('howl_position', [0, 0, 0])[1],
                 'PackHowlZ': room.get('howl_position', [0, 0, 0])[2],
+                'Impacts': [e for e in room.get('impacts', ()) if now-e['At'] <= 1.5 and room['phase'] in (5,11)],
                 'Actors': actors, 'BrokenLanterns': room.get('broken_lanterns', 0),
                 'ChatChannel': _chat_channel(room, seat),
                 'Chat': list(room.get('chats', {}).get(_chat_channel(room, seat), ())),
                 'ChatAlternate': list(room.get('chats', {}).get(4, ())) if room['phase'] == 5 and seat.get('eliminated') else [],
                 'ChatReadOnly': bool(seat.get('eliminated') or seat['Observer'] and room['phase'] != 0),
                 'Eliminated': bool(seat.get('eliminated')), 'CouncilEndsAt': room.get('council_ends', 0),
+                'CouncilDone': done, 'CouncilTotal': total, 'Continued': seat.get('continued', False),
                 'CouncilSeat': seat.get('council_seat', -1), 'OwnVote': seat.get('vote', -2),
                 'CouncilNumber': room.get('council_number', 0), 'Winner': room.get('winner', 0),
                 'MatchId': room.get('match_id', ''), 'MatchHistory': room.get('event_log', []),
@@ -1110,6 +1250,7 @@ def _try_load(room):
             p['yaw'], p['speed'] = 0., 0.
     room['phase'] = 3
     _record_event(room, 'La partie commence', 'Les joueurs arrivent dans la clairière.', kind='match_start')
+    _record_event(room, 'La Brume rose', 'Lorsque le mal approche de sa demeure, le sort de Pèlerine éveille la Brume rose. À chaque aube, elle resserre son cercle pour attirer l’ennemi dans le piège où Pèlerine l’attend. Mais la brume épuise quiconque s’y attarde, ami comme ennemi.', kind='mist')
 
 @router.post('/{code}/command')
 def command(code: str, data: Command, request: Request, authorization: str | None = Header(default=None)):
@@ -1125,9 +1266,11 @@ def command(code: str, data: Command, request: Request, authorization: str | Non
             if room['phase'] not in (4, 5) or seat['Observer'] or seat.get('eliminated'):
                 error = 'Élimination indisponible.'
             else:
-                seat['death_level'] = value if -1 <= value <= 3 else -1
-                seat['eliminated'], seat['speed'] = True, 0.
-                _record_event(room, 'Un joueur est éliminé', f"{seat['Name']} a été éliminé.", actor=seat['Name'], kind='elimination')
+                _combat_death(room, seat, value if -1 <= value <= 3 else -1)
+                _finish_combat(room)
+        elif (seat.get('eliminated') and cmd == 11 and room['phase'] == 5 and len(payload)==5
+              and all(math.isfinite(x) and abs(x)<=10000 for x in payload)):
+            seat['spirit'] = (time.monotonic(), payload[:4])
         elif seat.get('eliminated') and cmd != 17:
             error = 'Action indisponible pour un fantôme.'
         elif cmd in (27, 31, 32, 33, 34):
@@ -1183,9 +1326,15 @@ def command(code: str, data: Command, request: Request, authorization: str | Non
         elif cmd == 19:
             if room['phase'] != 7 or not _council_seat(room, token):
                 error = 'Le conseil est indisponible.'
+        elif cmd == 35:
+            if (room['phase'] != 8 or not _eligible(seat) or seat.get('council_seat', -1) < 0
+                    or seat.get('continued') or value != room.get('council_number')):
+                error = 'Confirmation indisponible.'
+            else:
+                seat['continued'] = True
         elif cmd == 20:
             candidates = room.get('candidates', ())
-            if (room['phase'] != 9 or seat['Observer'] or seat.get('council_seat', -1) < 0
+            if (room['phase'] != 9 or seat.get('vote', -2) != -2 or seat['Observer'] or seat.get('council_seat', -1) < 0
                     or value < -1 or value >= len(candidates)
                     or value >= 0 and not _eligible(room['seats'].get(candidates[value]))):
                 error = 'Ce vote est indisponible.'
@@ -1266,14 +1415,20 @@ def command(code: str, data: Command, request: Request, authorization: str | Non
         elif cmd == 11 and room['phase'] in (4, 5) and not seat['Observer']:
             now = time.monotonic()
             elapsed = min(2, max(0, now - seat['motion_at']))
-            if (len(payload) not in (5, 6, 7, 8) or (len(payload) >= 6 and payload[5] not in (0, 1, 2)) or (len(payload) >= 7 and payload[6] not in (0, 1)) or any(not math.isfinite(n) for n in payload)
-                    or (len(payload) == 8 and (not payload[7].is_integer() or abs(payload[7]) > 16777215))
+            if (len(payload) not in (5, 6, 7, 8, 9) or (len(payload)==9 and not 0 <= payload[8] <= 1) or (len(payload) >= 6 and payload[5] not in (0, 1, 2)) or (len(payload) >= 7 and payload[6] not in (0, 1)) or any(not math.isfinite(n) for n in payload)
+                    or (len(payload) >= 8 and (not payload[7].is_integer() or abs(payload[7]) > 16777215))
                     or any(abs(n) > 10000 for n in payload[:3]) or not 0 <= payload[4] <= 7
                     or sum((payload[i] - seat['position'][i]) ** 2 for i in (0, 2)) > (7 * elapsed + .35) ** 2
                     or abs(payload[1] - seat['position'][1]) > 8 * elapsed + 1):
                 error = 'Déplacement refusé.'
             else:
-                seat['position'], seat['yaw'], seat['speed'], seat['motion_at'] = payload[:3], payload[3] % 360, payload[4], now
+                # A sprint may lower the budget. Only server time in safety can refill it.
+                if len(payload)==9 and 'mist_charge' in seat:
+                    seat['mist_charge']=min(seat['mist_charge'],payload[8])
+                # Two accepted inputs can share a coarse monotonic clock tick.
+                # Keep their playback order without granting extra movement time.
+                stamp = max(now, seat['motion_at'] + 0.0001)
+                seat['position'], seat['yaw'], seat['speed'], seat['motion_at'] = payload[:3], payload[3] % 360, payload[4], stamp
                 # Opaque private inventory, never used to authorize a command or award currency.
                 if data.checkpoint:
                     try:
@@ -1285,7 +1440,7 @@ def command(code: str, data: Command, request: Request, authorization: str | Non
                         seat['checkpoint'] = data.checkpoint
                         seat['lethal_at'] = saved['hits'] + saved['hp']
                 seat['step_surface'] = int(payload[5]) if len(payload) >= 6 else 0
-                key = int(payload[7]) if len(payload) == 8 and payload[6] else 0
+                key = int(payload[7]) if len(payload) >= 8 and payload[6] else 0
                 busy = key and any(p is not seat and _eligible(p) and p.get('hide_key') == key
                                    for p in room['seats'].values())
                 seat['denied_hide'], seat['hide_key'] = (key, 0) if busy else (0, key)
@@ -1351,16 +1506,19 @@ def command(code: str, data: Command, request: Request, authorization: str | Non
             routes_file = Path(__file__).with_name('meregrand_house_routes.json')
             routes = json.loads(routes_file.read_text(encoding='utf-8'))['routes'] if routes_file.exists() else []
             route = next((r for r in routes if r['id'] == value), None)
-            if (payload or route is None
-                    or sum((seat['position'][i] - route['source'][i]) ** 2 for i in (0, 2)) > 16
-                    or abs(seat['position'][1] - route['source'][1]) >= 5):
+            zone = _mist(room)
+            outside = zone and math.dist(zone[0], (203.43,247.5)) > zone[1]+12
+            evacuate = outside and seat['position'][0] > 400 and route and route['level'] < 0
+            if (payload or route is None or (outside and seat['position'][0] < 400 and route['level'] >= 0)
+                    or (not evacuate and (sum((seat['position'][i] - route['source'][i]) ** 2 for i in (0, 2)) > 16
+                    or abs(seat['position'][1] - route['source'][1]) >= 5))):
                 error = 'Passage refusé.'
             else:
                 point = _arrival(room, seat, route['target'])
                 if point is None:
                     error = 'Passage occupé.'
                 else:
-                    seat.update(position=point, speed=0., motion_at=time.monotonic(), hide_key=0)
+                    seat.update(position=point, speed=0., motion_at=time.monotonic(), hide_key=0, level=route['level'])
         else:
             error = 'Commande indisponible.'
         return _snapshot(code, room, seat, error, request=request)
