@@ -100,6 +100,7 @@ class TestPlayer extends LobbyClient {
     String appearance = 'male',
     String? communityToken,
     String? communityNickname,
+    String? botAdmission,
   }) async {
     id = 'player';
     changes.add({
@@ -186,6 +187,17 @@ void main() {
         tester,
         () => find.byType(VillageNavigation).evaluate().isNotEmpty,
       );
+      final nav = tester.widget<VillageNavigation>(find.byType(VillageNavigation));
+      nav.onSelect(VillageDestination.preparation);
+      await tester.pump();
+      for (final label in ['Éditions', 'Composition', 'Règles', 'Salon']) {
+        await tester.tap(find.text(label).first);
+        await tester.pump();
+        expect(find.text('Lancer la partie'), findsOneWidget);
+        if (label == 'Éditions') expect(find.text('Mixte'), findsOneWidget);
+      }
+      nav.onSelect(VillageDestination.village);
+      await tester.pump();
       final add = find.byKey(const ValueKey('add-room-bots'));
       expect(add, findsOneWidget);
       expect(tester.getRect(add).bottom, lessThan(740));

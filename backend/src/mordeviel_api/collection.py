@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from .administration import audit
 from .coin_shop import border_products, daily_ids, grant, minimum_price, owned_ids
-from .coins import balance_in
+from .coins import balance_in, blessing
 from .community import Store, administrator, authenticated, store
 
 router = APIRouter(tags=["collection"])
@@ -109,7 +109,7 @@ def initialize(db):
                         name,
                         int(theme != "classic"),
                         int(theme != "classic"),
-                        1800 if theme == 'intense' else None,
+                        {'intense': 1800, 'horror': 5000}.get(theme),
                     ),
                 )
         for voice in VOICES:
@@ -122,6 +122,10 @@ def initialize(db):
                     f"Voix · {VOICE_LABELS[voice]}",
                 ),
             )
+        # Existing catalogues predate Horror payments. Preserve later admin changes.
+        if not c.execute("SELECT 1 FROM settings WHERE key='horror_moons_v1'").fetchone():
+            c.execute("UPDATE collection_products SET coin_price=5000 WHERE kind='card' AND theme='horror'")
+            c.execute("INSERT INTO settings VALUES('horror_moons_v1','1')")
         for theme in ["intense", "horror"]:
             c.execute(
                 "INSERT OR IGNORE INTO collection_products(id,kind,theme,role_id,title) VALUES(?,'theme',?,'',?)",
@@ -174,7 +178,7 @@ def day_offers(c, day):
         "SELECT products FROM collection_days WHERE day=?", (day,)
     ).fetchone()
     if saved:
-        return json.loads(saved[0])
+        return [pid for pid in json.loads(saved[0]) if not pid.startswith("card-classic-")]
     eligible = [
         p
         for p in products(c)
@@ -213,6 +217,7 @@ def trial_ids(c, day):
 def view(c, uid=None):
     day = datetime.now(UTC).date().isoformat()
     free = free_access(c)
+    gift = blessing(c, uid)
     trials = trial_ids(c, day)
     owned = owned_ids(c, uid)
     offers = day_offers(c, day)
@@ -242,7 +247,9 @@ def view(c, uid=None):
         baseline = p["theme"] == "classic" and p["kind"] == "card"
         possessed = baseline or p["id"] in owned
         preview = free and p["kind"] not in {"sticker", "border"}
-        access = possessed or preview or p["id"] in trials
+        blessed = bool(gift and gift["active"] and p["theme"] in {"intense", "horror"}
+                       and p["kind"] in {"theme", "card", "voice"})
+        access = possessed or preview or blessed or p["id"] in trials
         ends = [end for ids, end in active_trials if not ids or p["id"] in ids]
         if preview:
             ends.append(until)
@@ -260,9 +267,11 @@ def view(c, uid=None):
                 "owned": possessed,
                 "accessible": access,
                 "locked": not access,
-                "free_days_remaining": days if not possessed else None,
+                "free_days_remaining": max(days, gift["days"] if blessed else 0) if not possessed else None,
                 "access_reason": "owned"
                 if possessed
+                else "blessing"
+                if blessed
                 else "free_preview"
                 if preview
                 else "trial"
@@ -283,6 +292,7 @@ def view(c, uid=None):
             }
         )
     return {
+        "blessing": gift,
         "free_access": free,
         "free_until": until,
         "free_days_remaining": remaining,
@@ -313,6 +323,41 @@ def mine(*, user: User, db: Database):
         data["user_id"] = user["id"]
         data["products"] = [p for p in data["products"] if p["visible"] or p["owned"]]
         return data
+
+
+class MixedCards(BaseModel):
+    styles: dict[str, Literal["classic", "intense", "horror"]] = Field(max_length=20)
+
+
+def mixed_cards(c, uid, updates=None):
+    roles = ROLES.keys() - {"villager_female"}
+    allowed = {p["id"] for p in view(c, uid)["products"] if p["accessible"]}
+    options = {role: ["classic"] + [style for style in ("intense", "horror")
+               if f"card-{style}-{role}" in allowed] for role in sorted(roles)}
+    if updates is not None:
+        if updates.keys() - roles:
+            raise HTTPException(422, "Rôle inconnu.")
+        if any(style not in options[role] for role, style in updates.items()):
+            raise HTTPException(403, "Édition indisponible.")
+        c.execute("INSERT OR REPLACE INTO mixed_cards(user_id, styles) VALUES (?, ?)",
+                  (uid, json.dumps(updates)))
+    row = c.execute("SELECT styles FROM mixed_cards WHERE user_id=?", (uid,)).fetchone()
+    saved = json.loads(row[0]) if row else {}
+    expired = [role for role in options if saved.get(role, "classic") not in options[role]]
+    return {"styles": {role: saved.get(role, "classic") if role not in expired else "classic"
+                       for role in options}, "options": options, "expired": expired}
+
+
+@router.get("/community/mixed-cards")
+def get_mixed_cards(*, user: User, db: Database):
+    with db.db() as c:
+        return mixed_cards(c, user["id"])
+
+
+@router.put("/community/mixed-cards")
+def save_mixed_cards(data: MixedCards, *, user: User, db: Database):
+    with db.db() as c:
+        return mixed_cards(c, user["id"], data.styles)
 
 
 class Claim(BaseModel):
@@ -554,7 +599,7 @@ def edit_daily(data: Daily, *, admin: Admin, db: Database):
 
 
 def require_room_access(db, uid, pack, card_styles=None, deck=None, voice=None):
-    """The host's collection grants the room's cosmetics, not different powers."""
+    """Validate the effective editions of the active cards and mayor."""
     with db.db() as c:
         if free_access(c):
             return
@@ -563,6 +608,9 @@ def require_room_access(db, uid, pack, card_styles=None, deck=None, voice=None):
         required = []
         if pack in ["intense", "horror"]:
             required.append(f"theme-{pack}")
+        mayor = (card_styles or {}).get("mayor", pack)
+        if mayor in ("intense", "horror"):
+            required.append(f"card-{mayor}-mayor")
         for role, count in (deck or {}).items():
             for index in range(count):
                 style = (card_styles or {}).get(

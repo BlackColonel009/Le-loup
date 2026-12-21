@@ -8,12 +8,24 @@ Future<bool> prepareRoomContent(
   required bool playsAudio,
 }) async {
   final profile = room['narration_profile'] as String? ?? 'classic_male';
+  final styles = room['card_styles'] as Map? ?? {};
+  final deck = room['deck'] as Map?;
+  bool uses(String edition) {
+    if (deck == null) return styles.values.contains(edition);
+    if (styles['mayor'] == edition) return true;
+    for (final role in deck.keys) {
+      for (var i = 0; i < (deck[role] as int); i++) {
+        if ((styles['$role#$i'] ?? styles[role]) == edition) return true;
+      }
+    }
+    return false;
+  }
   final required = <String>[
     if (room['visual_pack'] == 'intense' ||
-        ((room['card_styles'] as Map?)?.values.contains('intense') ?? false))
+        uses('intense'))
       'intense-cards',
     if (room['visual_pack'] != 'horror' &&
-        ((room['card_styles'] as Map?)?.values.contains('horror') ?? false))
+        uses('horror'))
       'horror-cards',
     if (room['visual_pack'] == 'horror') ...[
       'horror-cards',

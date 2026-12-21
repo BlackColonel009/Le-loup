@@ -32,7 +32,7 @@ def test_daily_shop_is_shared_changes_daily_and_never_sells_creator(collection_a
         offers = [p for p in first['products'] if p['kind'] == kind]
         assert len(offers) == 3 and all(p['coin_price'] >= minimum for p in offers)
         if kind == 'card':
-            assert all(p['theme'] == 'intense' for p in offers)
+            assert all(p['coin_price'] == {'intense':1800, 'horror':5000}[p['theme']] for p in offers)
     assert api.get('/shop/me', headers=headers).json() == first
     tomorrow = str(date.fromisoformat(first['day']) + timedelta(days=1))
     monkeypatch.setattr(shop, 'today', lambda: tomorrow)
@@ -51,12 +51,12 @@ def test_purchase_debits_once_and_grants_usable_permanent_entitlement(collection
     catalog = api.get('/shop/me', headers=headers).json()
     uid = catalog['user_id']
     p = next(p for p in catalog['products'] if p['kind'] == kind)
-    fund(api, uid, 3000)
+    fund(api, uid, 6000)
     body = payload(catalog,p)
     response = api.post('/shop/purchase', headers=headers, json=body)
     assert response.status_code == 200, response.text
     result = response.json()
-    assert result['amount_charged'] == p['coin_price'] and result['balance'] == 3000-p['coin_price']
+    assert result['amount_charged'] == p['coin_price'] and result['balance'] == 6000-p['coin_price']
     assert p['id'] in result['granted']
     again = api.post('/shop/purchase', headers=headers, json=body).json()
     assert again['already_owned'] and again['amount_charged'] == 0 and again['balance'] == result['balance']
@@ -221,5 +221,70 @@ def test_welcome_chest_new_account_concurrency_and_legacy(collection_api):
     old, token, _ = account(api, 'BeforeChest')
     with api.app.state.community.db() as c:
         c.execute('UPDATE users SET welcome_chest=0 WHERE id=?',(old,))
-    assert api.get('/coins/me',headers=token).json()['welcome_chest'] is None
-    assert api.post(url,headers=token).status_code==403
+    assert sum(r['blessing_granted'] for r in replies) == 1
+    assert api.get('/coins/me',headers=token).json()['welcome_chest']['loyalty']
+    legacy = api.post(url, headers=token).json()
+    assert legacy['amount_credited'] == 1800 and legacy['bronze_credited'] == 2500
+    assert len(legacy['stickers']) == 3 and legacy['blessing']['active']
+    assert api.post(url,headers=token).json()['amount_credited'] == 0
+
+
+def test_blessing_existing_chest_and_expiry(collection_api):
+    api, headers, _ = collection_api
+    db = api.app.state.community
+    uid = api.get('/coins/me', headers=headers).json()['user_id']
+    with db.db() as c:
+        c.execute("UPDATE settings SET value='0' WHERE key='collection_free_access'")
+        c.execute("INSERT INTO coin_gifts VALUES(?,'welcome',1800,0)", (uid,))
+        c.execute("INSERT INTO collection_owned VALUES(?,'theme-intense','shop',0)", (uid,))
+    assert api.get('/coins/gifts/creator',headers=headers).json()['welcome_chest']['access_only']
+    url = '/coins/gifts/welcome/claim'
+    first = api.post(url, headers=headers).json()
+    assert first['amount_credited'] == first['bronze_credited'] == 0
+    assert first['blessing_granted'] and 58 <= first['blessing']['days'] <= 62
+    assert api.get('/shop/me',headers=headers).json()['blessing'] == first['blessing']
+    for theme in ['intense','horror']:
+        collection.require_room_access(db, uid, theme, deck={'villager': 1})
+    with db.db() as c:
+        c.execute('UPDATE creator_blessings SET expires=1 WHERE user_id=?',(uid,))
+        state = collection.view(c, uid)
+        assert not state['blessing']['active']
+        assert next(p for p in state['products'] if p['id']=='theme-intense')['owned']
+    assert not api.post(url,headers=headers).json()['blessing_granted']
+    from fastapi import HTTPException
+    with pytest.raises(HTTPException) as exc:
+        collection.require_room_access(db, uid, 'horror')
+    assert exc.value.status_code == 403
+
+
+def test_blessing_calendar_months():
+    from datetime import UTC, datetime
+    from mordeviel_api.coins import two_months
+    start = datetime(2027,12,31,23,45,tzinfo=UTC)
+    assert two_months(start.timestamp()) == datetime(2028,2,29,23,45,tzinfo=UTC).timestamp()
+
+
+def test_horror_catalogue_upgrade_and_permanent_collector_purchase(collection_api):
+    api, headers, admin = collection_api
+    db = api.app.state.community
+    with db.db() as c:
+        c.execute("DELETE FROM settings WHERE key='horror_moons_v1'")
+        c.execute("UPDATE collection_products SET coin_price=NULL WHERE theme='horror'")
+    collection.initialize(db)
+    state = api.get('/collection/me',headers=headers).json()
+    cards = [p for p in state['products'] if p['kind']=='card' and p['theme']=='horror']
+    assert len(cards)==21 and all(p['coin_price']==5000 for p in cards)
+    assert api.put('/community/admin/collection/daily',headers=admin,
+                   json={'day':state['day'],'products':[p['id'] for p in cards[:5]]}).status_code==200
+    body = payload(state,cards[0],source='collector')
+    api.post('/coins/gifts/welcome/claim',headers=headers)
+    fund(api,state['user_id'],5000)
+    assert api.post('/shop/purchase',headers=headers,json={**body,'expected_price':1800}).status_code==409
+    assert api.post('/shop/purchase',headers=headers,json={**body,'product_id':'card-classic-seer'}).status_code==404
+    receipt = api.post('/shop/purchase',headers=headers,json=body).json()
+    assert receipt['amount_charged']==5000 and receipt['balance']==0
+    with db.db() as c:
+        c.execute('UPDATE creator_blessings SET expires=0')
+        c.execute("UPDATE settings SET value='0' WHERE key='collection_free_access'")
+        card = next(p for p in collection.view(c,state['user_id'])['products'] if p['id']==body['product_id'])
+        assert card['owned'] and card['accessible']

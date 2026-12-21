@@ -81,6 +81,7 @@ def confirm_deletion(
                     "email_challenges",
                     "community_mail_preferences",
                     "community_mail_deliveries",
+                    "mixed_cards",
                     "player_avatars",
                     "avatar_unlocks",
                     "player_avatar_styles",

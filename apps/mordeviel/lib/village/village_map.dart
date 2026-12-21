@@ -343,7 +343,7 @@ class _VillageMapState extends State<VillageMap> with WidgetsBindingObserver {
     final placed = [
       for (var i = 0; i < players.length && i < 20; i++)
         (
-          player: {...players[i], 'mayor': game?['mayor'] == players[i]['id'], 'spiritCamp':widget.spirits?['camps']?[players[i]['id']]},
+          player: {...players[i], 'mayor': game?['mayor'] == players[i]['id'], 'sealOrder':(widget.spirits?['roles'] as Map?)?.keys.toList().indexOf(players[i]['id']),'spiritCamp':widget.spirits?['camps']?[players[i]['id']]},
           slot: (players[i]['house_slot'] as int? ?? i).clamp(0, 19),
         ),
     ]..sort((a, b) => plots[a.slot].dy.compareTo(plots[b.slot].dy));
@@ -1073,7 +1073,17 @@ class _HouseLabel extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (spiritRole!=null) SpiritBadge(spiritRole!,spiritEdition??'classic',campOnly,camp:player['spiritCamp']),
+          if (spiritRole!=null) TweenAnimationBuilder<double>(
+            key: ValueKey('seal-${player["id"]}-$spiritRole'),
+            duration: MediaQuery.disableAnimationsOf(context)?Duration.zero:
+              Duration(milliseconds:420+160*(player['sealOrder'] as int? ?? 0)),
+            tween:Tween(begin:0,end:1),
+            builder:(_,v,child){
+              final progress=(1-(1-v)*(1+160*(player['sealOrder'] as int? ?? 0)/420)).clamp(0.0,1.0);
+              return Opacity(opacity:progress,child:Transform.scale(
+                scale:Curves.easeOutBack.transform(progress),child:child));
+            },
+            child:SpiritBadge(spiritRole!,spiritEdition??'classic',campOnly,camp:player['spiritCamp'])),
           if (player['mayor'] == true)
             const SpiritSeal('mayor',size:21),
           if (player['connected'] != true)

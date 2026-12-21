@@ -10,8 +10,8 @@ from .avatar_styles import BORDERS
 def minimum_price(product):
     if product['kind'] == 'sticker':
         return 400
-    if product['kind'] == 'card' and product['theme'] == 'intense':
-        return 1800
+    if product['kind'] == 'card':
+        return {'intense': 1800, 'horror': 5000}.get(product['theme'])
     if product['kind'] == 'border':
         return 1000
     return None

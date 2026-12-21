@@ -1,6 +1,7 @@
 import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 import '../coins/coin_widgets.dart';
+import 'card_offer.dart';
 import '../social/social_api.dart';
 import '../social/social_service.dart';
 
@@ -31,7 +32,7 @@ Future<bool> buyWithCoins(
         children: [
           const CoinToken(size: 60),
           const SizedBox(height: 16),
-          Text('${product['title']}', textAlign: TextAlign.center),
+          Text(offerTitle(product), textAlign: TextAlign.center),
           const SizedBox(height: 12),
           Text(
             trf("{0} Lunes d’or", [price]),
@@ -43,7 +44,9 @@ Future<bool> buyWithCoins(
           ),
           const SizedBox(height: 12),
           Text(
-            trf("Acquisition définitive.\nIl te restera {0} Lunes d’or.", [balance - price]),
+            GameLanguage.instance.english
+                ? '$permanentPurchase.\nYou will have ${balance - price} Gold Moons left.'
+                : '$permanentPurchase.\nIl te restera ${balance - price} Lunes d’or.',
             textAlign: TextAlign.center,
           ),
           if ((product['bonus'] as List? ?? []).isNotEmpty)

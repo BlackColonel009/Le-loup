@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../community/community_screen.dart';
 import 'social_api.dart';
+import '../community/mixed_cards.dart';
 import 'social_screens.dart';
 import 'online_navigation.dart';
 import 'daily_room_info.dart';
@@ -87,6 +88,9 @@ class _OnlineHubScreenState extends State<OnlineHubScreen> {
                   ],
                   onChanged: (v) => update(() => theme = v ?? 'classic'),
                 ),
+                if(theme=='mixed') Text(mixedText(
+                  'Tes éditions viennent de Profil → Mes cartes mixtes. Sans composition, toutes les cartes commencent en Classique.',
+                  'Editions come from Profile → My mixed cards. Without a saved lineup, all cards start in Classic.')),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const LocalText('Salon public'),

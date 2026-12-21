@@ -1,4 +1,7 @@
 """Account-bound virtual coins awarded once from authoritative game results."""
+import calendar
+import math
+from datetime import UTC, datetime
 import secrets
 import time
 from typing import Annotated
@@ -40,6 +43,8 @@ def initialize(db):
         CREATE TABLE IF NOT EXISTS coin_purchases (
             user_id INTEGER NOT NULL, product_id TEXT NOT NULL, amount INTEGER NOT NULL,
             day TEXT NOT NULL, created REAL NOT NULL, PRIMARY KEY(user_id,product_id));
+        CREATE TABLE IF NOT EXISTS creator_blessings (
+            user_id INTEGER PRIMARY KEY, started REAL NOT NULL, expires REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS coin_gifts (
             user_id INTEGER NOT NULL, gift_id TEXT NOT NULL, amount INTEGER NOT NULL,
             created REAL NOT NULL, PRIMARY KEY(user_id,gift_id));
@@ -164,13 +169,35 @@ def draw_welcome_stickers(c, uid):
 
 
 
+def two_months(start):
+    dt = datetime.fromtimestamp(start, UTC)
+    year, month = divmod(dt.year * 12 + dt.month + 1, 12)
+    month += 1
+    return dt.replace(year=year, month=month,
+                      day=min(dt.day, calendar.monthrange(year, month)[1])).timestamp()
+
+
+def blessing(c, uid):
+    if not uid:
+        return None
+    row = c.execute('SELECT expires FROM creator_blessings WHERE user_id=?', (uid,)).fetchone()
+    if not row:
+        return None
+    left = row[0] - time.time()
+    return dict(expires_at=datetime.fromtimestamp(row[0], UTC).isoformat(),
+                active=left > 0, days=max(0, math.ceil(round(left, 5) / 86400)))
+
+
 def welcome_chest(c, uid):
-    row = c.execute("""SELECT nickname FROM users WHERE id=? AND welcome_chest=1
-        AND NOT EXISTS (SELECT 1 FROM coin_gifts WHERE user_id=? AND gift_id='welcome')""",
+    row = c.execute("""SELECT nickname,welcome_chest FROM users WHERE id=?
+        AND NOT EXISTS (SELECT 1 FROM creator_blessings WHERE user_id=?)""",
         (uid, uid)).fetchone()
-    if row:
-        return dict(user_id=uid, nickname=row['nickname'], amount=WELCOME_AMOUNT, bronze=WELCOME_BRONZE)
-    return None
+    if not row:
+        return None
+    paid = bool(c.execute("SELECT 1 FROM coin_gifts WHERE user_id=? AND gift_id='welcome'", (uid,)).fetchone())
+    return dict(user_id=uid, nickname=row['nickname'], loyalty=paid or not row['welcome_chest'],
+                months=2, access_only=paid, amount=0 if paid else WELCOME_AMOUNT,
+                bronze=0 if paid else WELCOME_BRONZE)
 
 
 @router.post('/gifts/welcome/claim')
@@ -178,8 +205,11 @@ def open_welcome_chest(*, user: User, db: DB):
     uid = user['id']
     with db.db() as c:
         c.execute('BEGIN IMMEDIATE')
-        if not c.execute('SELECT 1 FROM users WHERE id=? AND welcome_chest=1', (uid,)).fetchone():
+        if not c.execute('SELECT 1 FROM users WHERE id=?', (uid,)).fetchone():
             raise HTTPException(403, 'welcome_unavailable')
+        now = time.time()
+        granted = c.execute("INSERT OR IGNORE INTO creator_blessings VALUES(?,?,?)",
+                            (uid, now, two_months(now))).rowcount
         inserted = c.execute("INSERT OR IGNORE INTO coin_gifts VALUES(?,'welcome',?,?)",
                              (uid, WELCOME_AMOUNT, time.time())).rowcount
         if inserted:
@@ -192,6 +222,7 @@ def open_welcome_chest(*, user: User, db: DB):
             draw_welcome_stickers(c, uid)
         return dict(user_id=uid, balance=balance_in(c, uid), bronze_balance=bronze_balance_in(c, uid),
                     stickers=welcome_stickers(c, uid), bronze_credited=WELCOME_BRONZE if inserted else 0,
+                    blessing=blessing(c, uid), blessing_granted=bool(granted),
                     amount_credited=WELCOME_AMOUNT if inserted else 0)
 
 
@@ -208,7 +239,7 @@ def creator_gift(c, uid):
 @router.get('/gifts/creator')
 def gift_status(*, user: User, db: DB):
     with db.db() as c:
-        return {**creator_gift(c, user['id']), 'welcome_chest': welcome_chest(c, user['id'])}
+        return {**creator_gift(c, user['id']), 'blessing': blessing(c, user['id']), 'welcome_chest': welcome_chest(c, user['id'])}
 
 
 @router.post('/gifts/0.3.5/claim')

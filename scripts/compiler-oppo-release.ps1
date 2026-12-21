@@ -1,5 +1,5 @@
 #requires -Version 7.0
-param([switch]$Verifier,[switch]$Mordeviel,[switch]$Pack)
+param([switch]$Verifier,[switch]$Mordeviel,[switch]$Pack,[switch]$Oppo3)
 $ErrorActionPreference='Stop'
 $Profil='1K'
 $workspace=Split-Path $PSScriptRoot -Parent
@@ -9,6 +9,18 @@ $base='D:\MG1\Mordeviel'
 $delivery="$base\Livraisons"
 $work='D:\Mordeviel_Unity\Mordeviel\Release'
 $packWork='D:\Mordeviel_Unity\SoireeDeMereGrand\TestsTextures\MordevielOPPO2'
+if($Oppo3){
+    if(!$Pack -or !$Mordeviel){throw 'OPPO 3 exige -Mordeviel -Pack'}
+    $run='D:\Mordeviel_Unity\SoireeDeMereGrand\TestsTextures\OPPO3'
+    . "$PSScriptRoot\oppo3-livraison.ps1"
+    $run=$oppo3Root
+    Write-Host "Mordeviel officiel $oppo3Name+$oppo3Code"
+    $stage="$run\UnityProject"
+    $packWork="$run\Release"
+    $delivery="$run\Livraisons"
+    $env:DOTNET_CLI_HOME="$run\TempProcessus"
+    Write-Host "OPPO 3 | $stage | $delivery"
+}
 if(!$Mordeviel){$Pack=$true}
 if($Pack){$work=$packWork}
 $app="$work\apps\mordeviel"
@@ -124,10 +136,20 @@ $releaseBlock=@'
 $g=[IO.File]::ReadAllText($gradleSrc)
 $g=[regex]::Replace($g,'(?s)    buildTypes \{\s+release \{[^{}]*\}\s*\}',$releaseBlock)
 if(!$g.Contains('signingConfigs.getByName("oppoRelease")') -or $g.Contains('signingConfigs.getByName("debug")')){throw 'Signature release non configurée'}
-$official="$delivery\Mordeviel-release.apk"
+$official="$base\Livraisons\Mordeviel-release.apk"
 $cert=& "$tools\apksigner.bat" verify --print-certs $official
 $knownDigest=$cert | Where-Object {$_ -match '^Signer #1 certificate SHA-256 digest:'}
 if($LASTEXITCODE -or !$knownDigest){throw 'Certificat de référence Mordeviel indisponible'}
+if($Oppo3){
+    foreach($src in @('OppoMist.cs','MereGrandSpectralOverlay.shader','MereGrandFirstDaySession.cs','LocalLobby\RemoteMotion.cs')){
+        if(!(Test-Path "$stage\Assets\$src" -PathType Leaf)){throw "Source OPPO 3 absente : $src"}
+    }
+    if(!(Select-String -LiteralPath "$stage\Assets\MereGrandCharacterResources.cs" -SimpleMatch '"MaisonConnectee/Passages"' -Quiet)){throw 'Passages absents des ressources de démarrage'}
+    foreach($pair in @('MaisonConnectee\Passages.json:meregrand_house_routes.json','MereGrandChestLayout.json:meregrand_chests.json')){
+        $src,$api=$pair.Split(':')
+        if((Get-FileHash "$stage\Assets\Resources\$src" -ErrorAction Stop).Hash -ne (Get-FileHash "$run\backend\src\mordeviel_api\$api" -ErrorAction Stop).Hash){throw "OPPO 3 divergence $src"}
+    }
+}
 if($Verifier){Write-Host "Nouveau pack : $Pack";Write-Host ("Précontrôle OK. D: {0:N1} Gio. Cible $package" -f ($free/1GB));return}
 New-Item -ItemType Directory -Force -Path $testRoot | Out-Null
 try {
@@ -156,6 +178,13 @@ try {
         $projectTemp = Join-Path $stage 'Temp'
         $tempTarget = Join-Path $run 'UnityProjectTemp'
         New-Item -ItemType Directory -Force -Path $tempTarget | Out-Null
+        if($Oppo3 -and (Test-Path -LiteralPath $projectTemp)){
+            $existing=Get-Item -LiteralPath $projectTemp -Force
+            if($existing.PSIsContainer -and !($existing.Attributes -band [IO.FileAttributes]::ReparsePoint)){
+                if(Get-Process Unity -ErrorAction SilentlyContinue){throw 'Fermer Unity avant la compilation OPPO 3'}
+                Rename-Item -LiteralPath $projectTemp -NewName ('Temp_recovery_'+[guid]::NewGuid().ToString('N'))
+            }
+        }
         if (!(Test-Path -LiteralPath $projectTemp)) { New-Item -ItemType Junction -Path $projectTemp -Target $tempTarget | Out-Null }
         $tempItem = Get-Item -LiteralPath $projectTemp -Force
         if ($tempItem.LinkType -ne 'Junction' -or [IO.Path]::GetFullPath($tempItem.Target) -ne [IO.Path]::GetFullPath($tempTarget)) { throw 'Jonction Temp Unity inattendue.' }
@@ -234,7 +263,9 @@ try {
     $env:OPPO_PASSWORD=$pw
     Push-Location $app
     try {
-        & 'C:\bibliotheque\flutter\bin\flutter.bat' build apk --release --target-platform android-arm64
+        $versionArgs=@()
+        if($Oppo3){$versionArgs=@("--build-name=$oppo3Name","--build-number=$oppo3Code")}
+        & 'C:\bibliotheque\flutter\bin\flutter.bat' build apk --release --target-platform android-arm64 @versionArgs
         if($LASTEXITCODE){throw "Build release échoué : $LASTEXITCODE"}
     } finally {Pop-Location;Remove-Item Env:OPPO_PASSWORD -ErrorAction SilentlyContinue}
     $apk="$env:MORDEVIEL_ANDROID_BUILD_DIR\app\outputs\flutter-apk\app-release.apk"
@@ -242,6 +273,7 @@ try {
     if($LASTEXITCODE -or !($check -contains $knownDigest) -or !($check -match "CN=$subject") -or ($check -match 'Android Debug')){throw 'Signature release invalide'}
     $badging=& "$tools\aapt.exe" dump badging $apk
     if($LASTEXITCODE -or ($badging -match 'application-debuggable') -or !($badging -match "package: name='$([regex]::Escape($package))'")){throw 'Identité ou indicateur debug inattendu'}
+    if($Oppo3 -and !($badging -match "^package: .*versionCode='$oppo3Code' versionName='$([regex]::Escape($oppo3Name))'")){throw 'Version APK OPPO 3 incorrecte'}
     $backup=Join-Path $base 'Sauvegardes'
     New-Item -ItemType Directory -Force -Path $backup | Out-Null
     $hash=(Get-FileHash -LiteralPath $official).Hash
@@ -292,6 +324,11 @@ try {
     [IO.File]::WriteAllText("$dest\export-unity.txt",$activeExport)
     Copy-Item -LiteralPath "$dest\Mordeviel-release.apk" -Destination "$delivery\Mordeviel-release.apk" -Force
     $pointer=Join-Path $base 'dernier.txt'
+    if($Oppo3){
+        $pointer="$run\dernier.txt"
+        @{pack=$version;version="$oppo3Name+$oppo3Code";apk=(Get-FileHash "$dest\Mordeviel-release.apk").Hash;manifest=(Get-FileHash "$dest\pack.json").Hash;archive=(Get-FileHash "$dest\pack.tar").Hash} |
+            ConvertTo-Json | Set-Content -LiteralPath "$dest\oppo3.json" -Encoding utf8
+    }
     $pointerTemp="$pointer.tmp"
     [IO.File]::WriteAllText($pointerTemp,$version,[Text.UTF8Encoding]::new($false))
     Move-Item -LiteralPath $pointerTemp -Destination $pointer -Force

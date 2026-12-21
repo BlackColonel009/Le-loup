@@ -5,8 +5,7 @@ import '../services/public_content.dart';
 import '../services/server_config.dart';
 import '../social/social_api.dart';
 import 'collection_screen.dart';
-import '../cards/card_gallery.dart';
-import '../cards/classic_role.dart';
+import 'card_offer.dart';
 
 /// Optional daily welcome: never interrupts a game or blocks an offline launch.
 Future<void> showDailyCollector(BuildContext context) async {
@@ -25,7 +24,7 @@ Future<void> showDailyCollector(BuildContext context) async {
         .cast<Map>()
         .where(
           (p) =>
-              ids.contains(p['id']) && p['visible'] == 1 && p['collector'] == 1,
+              validOffer(p) && ids.contains(p['id']) && p['visible'] == 1 && p['collector'] == 1,
         )
         .toList();
     if (offers.isEmpty ||
@@ -98,17 +97,7 @@ Future<void> showDailyCollector(BuildContext context) async {
                             padding: const EdgeInsets.only(right: 8),
                             child: SizedBox(
                               width: 95,
-                              child: RoleCardFront(
-                                role: configuredRole(
-                                  p['role_id'] == 'villager_female'
-                                      ? 'villager'
-                                      : p['role_id'] as String,
-                                  feminine: p['role_id'] == 'villager_female',
-                                ),
-                                ambience: p['theme'] == 'horror'
-                                    ? CardAmbience.horror
-                                    : CardAmbience.intense,
-                              ),
+                              child: CardOffer(p),
                             ),
                           ),
                       ],
@@ -134,7 +123,15 @@ Future<void> showDailyCollector(BuildContext context) async {
                           const SizedBox(width: 9),
                           Expanded(
                             child: Text(
-                              '${p['title']} · ${p['theme'] == 'intense' ? tr('Intense') : tr('Horreur')}',
+                              [
+                                offerTitle(p),
+                                if (p['owned'] == true) tr('Dans ta collection')
+                                else if (p['kind'] == 'card') ...[
+                                  if (p['accessible'] == true) temporaryAccess,
+                                  if (p['coin_price'] != null)
+                                    "${p['coin_price']} ${tr('Lunes d’or')} · $permanentPurchase",
+                                ],
+                              ].join(' · '),
                             ),
                           ),
                         ],

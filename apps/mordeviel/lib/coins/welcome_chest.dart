@@ -1,3 +1,4 @@
+import 'blessing.dart';
 import '../content/content_image.dart';
 import 'package:flutter/material.dart';
 import '../audio/classic_audio.dart';
@@ -62,6 +63,10 @@ class _WelcomeChestState extends State<WelcomeChest>
   );
   bool _busy = false, _opened = false, _error = false, _already = false;
   List _stickers = const [];
+  bool get _blessed => widget.gift['months'] == 2;
+  bool get _only => widget.gift['access_only'] == true;
+  bool get _loyal => widget.gift['loyalty'] == true;
+  Map? _receipt;
   int _lineId = 0;
   void _say(bool opened) {
     final ticket = ++_lineId;
@@ -73,6 +78,7 @@ class _WelcomeChestState extends State<WelcomeChest>
           mounted &&
           ticket == _lineId &&
           ModalRoute.of(context)?.isCurrent == true,
+      loyalty: _loyal, blessed: _blessed, accessOnly: _only,
     );
   }
 
@@ -113,7 +119,8 @@ class _WelcomeChestState extends State<WelcomeChest>
       setState(() {
         _stickers = (result['stickers'] as List?) ?? const [];
         _opened = true;
-        _already = result['amount_credited'] == 0;
+        _receipt = result['blessing'] as Map?;
+        _already = result['amount_credited'] == 0 && result['blessing_granted'] != true;
       });
       if (_already) {
         _lineId++;
@@ -142,6 +149,10 @@ class _WelcomeChestState extends State<WelcomeChest>
             'Ce cadeau est déjà dans ta bourse.',
             'This gift is already in your wallet.',
           )
+        : _opened && _blessed
+        ? _line('Le Créateur te bénit. Pendant deux mois, les éditions Intense et Horreur sont à toi, avec toutes leurs cartes.', 'The Creator blesses you. For two months, enjoy the Intense and Horror editions, with every card.')
+        : !_opened && _loyal
+        ? _line('Merci pour ta fidélité au village. Le Créateur a laissé ce coffre à ton intention. Ouvre-le.', 'Thank you for standing by our village. The Creator left this chest for you. Open it.')
         : _opened
         ? _line(
             'Mille huit cents lunes d’or, deux mille cinq cents lunes de bronze et trois stickers surprise. Fais-en bon usage !',
@@ -173,7 +184,7 @@ class _WelcomeChestState extends State<WelcomeChest>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    welcomeChestName,
+                    _loyal ? blessingTitle : welcomeChestName,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontFamily: 'Cormorant',
@@ -229,7 +240,7 @@ class _WelcomeChestState extends State<WelcomeChest>
                     onTap: _opened || _busy ? null : _open,
                     excludeFromSemantics: true,
                     child: SizedBox(
-                      height: MediaQuery.sizeOf(context).height < 720
+                      height: _blessed ? 126 : MediaQuery.sizeOf(context).height < 720
                           ? 142
                           : 180,
                       width: double.infinity,
@@ -250,7 +261,7 @@ class _WelcomeChestState extends State<WelcomeChest>
                                   reduced: reduced,
                                 ),
                               ),
-                              if (v > 0)
+                              if (v > 0 && !_only)
                                 Transform.translate(
                                   offset: Offset(0, -61 * v),
                                   child: Opacity(
@@ -264,8 +275,8 @@ class _WelcomeChestState extends State<WelcomeChest>
                       ),
                     ),
                   ),
-                  if (_opened) WelcomeStickers(_stickers),
-                  if (!_already)
+                  if (_opened && !_only) WelcomeStickers(_stickers),
+                  if (!_already && !_only)
                     Text(
                       _opened ? '+$welcomeChestAmount' : welcomeChestAmount,
                       style: const TextStyle(
@@ -274,7 +285,7 @@ class _WelcomeChestState extends State<WelcomeChest>
                         color: coinGold,
                       ),
                     ),
-                  if (!_already)
+                  if (!_already && !_only)
                     Text(
                       _opened ? '+$welcomeBronze' : welcomeBronze,
                       textAlign: TextAlign.center,
@@ -284,11 +295,12 @@ class _WelcomeChestState extends State<WelcomeChest>
                         fontSize: 16,
                       ),
                     ),
-                  if (!_opened)
+                  if (!_opened && !_only)
                     Text(
                       welcomeStickers,
                       style: const TextStyle(color: Colors.white70),
                     ),
+                  if (_blessed) BlessingPanel(receipt: _receipt, title: !_loyal),
                   if (_error)
                     Text(
                       _line(

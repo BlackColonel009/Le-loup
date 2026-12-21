@@ -1,6 +1,7 @@
 import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 import 'password_reset_screen.dart';
+import 'mixed_cards.dart';
 import '../social/social_screens.dart';
 import '../store/collection_screen.dart';
 import '../profile/player_avatar.dart';
@@ -182,6 +183,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 16),
           if (_profile!['id'] is int) const ProfileSocialCard(),
+          ListTile(
+            leading: const Icon(Icons.style_rounded),
+            title: Text(mixedText('Mes cartes mixtes', 'My mixed cards')),
+            subtitle: Text(mixedText('Choisir les éditions de mes salons', 'Choose editions for my rooms')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(context, MaterialPageRoute<void>(
+              builder: (_) => MixedCardsScreen(request: widget.request),
+            )),
+          ),
           ListTile(
             leading: const Icon(Icons.collections_bookmark_outlined),
             title: const LocalText('Ma collection de cartes'),

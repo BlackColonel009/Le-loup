@@ -2,6 +2,7 @@ import 'package:mordeviel/content/game_language.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'classic_role.dart';
+import 'card_captions.dart';
 import '../village/spirit_world.dart';
 import '../design/living_village.dart';
 import '../content/content_image.dart';
@@ -91,18 +92,29 @@ class _CardGalleryScreenState extends State<CardGalleryScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Card(child: ListTile(
-                    leading: const SpiritSeal('seer', size: 40),
-                    title: Text(GameLanguage.instance.english ? 'Mordeviel icons' : 'Icônes Mordeviel'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Navigator.push(context, MaterialPageRoute<void>(
-                      builder: (_) => const SealLegend(),
-                    )),
-                  )),
+                  Card(
+                    child: ListTile(
+                      leading: const SpiritSeal('seer', size: 40),
+                      title: Text(
+                        GameLanguage.instance.english
+                            ? 'Mordeviel icons'
+                            : 'Icônes Mordeviel',
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => const SealLegend(),
+                        ),
+                      ),
+                    ),
+                  ),
                   Card(
                     child: ListTile(
                       leading: const Icon(Icons.face_retouching_natural),
-                      title: const LocalText('Découvrir les avatars des joueurs'),
+                      title: const LocalText(
+                        'Découvrir les avatars des joueurs',
+                      ),
                       subtitle: const LocalText(
                         '4 portraits Classiques disponibles · cadeaux de défis',
                       ),
@@ -122,8 +134,11 @@ class _CardGalleryScreenState extends State<CardGalleryScreen> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    trf("Explore les {0} rôles et la fonction de Maire. Retourne une carte pour lire ses règles, ", [classicRoles.length]) +
-                    tr('puis masque-la en la faisant glisser vers le bas.'),
+                    trf(
+                          "Explore les {0} rôles et la fonction de Maire. Retourne une carte pour lire ses règles, ",
+                          [classicRoles.length],
+                        ) +
+                        tr('puis masque-la en la faisant glisser vers le bas.'),
                   ),
                   const SizedBox(height: 8),
                   const LocalText(
@@ -151,8 +166,9 @@ class _CardGalleryScreenState extends State<CardGalleryScreen> {
                             if (!await ensurePacksAvailable(
                                   context,
                                   packs,
-                                  reason:
-                                      tr('Installe les cartes de cette collection pour les découvrir.'),
+                                  reason: tr(
+                                    'Installe les cartes de cette collection pour les découvrir.',
+                                  ),
                                 ) ||
                                 !mounted) {
                               return;
@@ -419,8 +435,9 @@ class _RoleCardViewerState extends State<RoleCardViewer>
         math.min(size.maxWidth, size.maxHeight * .7),
       );
       final front = Semantics(
-        label:
-            trf("Recto illustré de {0}. Retournez pour lire les règles.", [widget.role.name]),
+        label: trf("Recto illustré de {0}. Retournez pour lire les règles.", [
+          widget.role.name,
+        ]),
         image: true,
         child: widget.ambience == CardAmbience.classic
             ? RoleCardFront(role: widget.role, ambience: widget.ambience)
@@ -605,211 +622,298 @@ class _RoleCardViewerState extends State<RoleCardViewer>
   );
 }
 
-/// Edition-specific rules cover the old caption without changing the artwork.
+String editionArt(ClassicRole role, bool horror) {
+  final id = role.id == 'villager' && role.feminine
+      ? 'villager_female'
+      : role.id;
+  if (horror) return 'assets/cards/horror/$id.png';
+  if (id == 'villager_female') return 'assets/cards/intense/$id.png';
+  final ext = const ['sisters', 'mayor', 'scapegoat'].contains(id)
+      ? 'png'
+      : 'jpg';
+  return 'assets/cards/intense/${id}_intense.$ext';
+}
+
+class EditionIcon extends StatelessWidget {
+  const EditionIcon({super.key, required this.horror});
+  final bool horror;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: AspectRatio(
+      aspectRatio: 1,
+      child: LayoutBuilder(
+        builder: (_, box) => ClipRect(
+          child: OverflowBox(
+            alignment: horror ? Alignment.centerRight : Alignment.centerLeft,
+            minWidth: box.maxWidth * 2,
+            maxWidth: box.maxWidth * 2,
+            child: Image.asset(
+              'assets/rewards/blessing.png',
+              fit: BoxFit.fill,
+              excludeFromSemantics: true,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Draw only the illustration region of legacy assets, including offline packs.
 class RoleCardFront extends StatelessWidget {
-  const RoleCardFront({super.key, required this.role, required this.ambience});
+  const RoleCardFront({
+    super.key,
+    required this.role,
+    required this.ambience,
+    this.offer = false,
+  });
   final ClassicRole role;
   final CardAmbience ambience;
+  final bool offer;
 
   static bool hasIntense(String id) =>
       id == 'mayor' || classicRoles.any((role) => role.id == id);
 
   @override
-  Widget build(BuildContext context) {
-    final variant = cardVariant(role.id, ambience.asset);
-    if (variant != null) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: GameLanguage.instance,
+    builder: (_, _) {
       final horror = ambience == CardAmbience.horror;
-      final asset = horror
-          ? 'assets/cards/horror/${role.id == 'villager' && role.feminine ? 'villager_female' : role.id}.png'
-          : role.id == 'villager' && role.feminine
-          ? 'assets/cards/intense/villager_female.png'
-          : 'assets/cards/intense/${role.id}_intense.${['sisters', 'mayor', 'scapegoat'].contains(role.id) ? 'png' : 'jpg'}';
-      return Center(
-        child: AspectRatio(
-          aspectRatio: horror ? 2 / 3 : 864 / 1238,
-          child: LayoutBuilder(
-            builder: (context, size) => Stack(
-              fit: StackFit.expand,
-              children: [
-                ContentImage(
-                  asset,
-                  fallbackAsset: role.asset,
-                  fit: BoxFit.fill,
-                  cacheWidth: 864,
-                ),
-                Positioned(
-                  left: size.maxWidth * .14,
-                  right: size.maxWidth * .14,
-                  top:
-                      size.maxHeight *
-                      (horror
-                          ? .66
-                          : role.id == 'metamorph'
-                          ? .54
-                          : .625),
-                  bottom: size.maxHeight * (horror ? .105 : .135),
-                  child: _VariantPlate(
-                    variant: variant,
-                    camp: role.camp,
-                    horror: horror,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-    if (ambience == CardAmbience.horror) {
-      return ContentImage(
-        'assets/cards/horror/${role.id == 'villager' && role.feminine ? 'villager_female' : role.id}.png',
-        fallbackAsset: role.asset,
-        cacheWidth: 768,
-      );
-    }
-    if (ambience != CardAmbience.intense || !hasIntense(role.id)) {
-      return Image.asset(
-        role.asset,
-        cacheWidth: 768,
-        fit: BoxFit.contain,
+      final classic = ambience == CardAmbience.classic;
+      final blank = 'assets/cards/blank_${ambience.asset}.png';
+      final art = classic ? role.asset : editionArt(role, horror);
+      final frame = Image.asset(
+        blank,
+        fit: BoxFit.fill,
         excludeFromSemantics: true,
       );
-    }
-    return Center(
-      child: AspectRatio(
-        aspectRatio: 864 / 1238,
-        child: LayoutBuilder(
-          builder: (context, size) => Stack(
-            fit: StackFit.expand,
-            children: [
-              ContentImage(
-                role.id == 'villager' && role.feminine
-                    ? 'assets/cards/intense/villager_female.png'
-                    : ['sisters', 'mayor', 'scapegoat'].contains(role.id)
-                    ? 'assets/cards/intense/${role.id}_intense.png'
-                    : 'assets/cards/intense/${role.id}_intense.jpg',
-                fallbackAsset: role.asset,
-                cacheWidth: 864,
-                fit: BoxFit.fill,
-                excludeFromSemantics: true,
+      final variant = cardVariant(role.id, ambience.asset);
+      final en = GameLanguage.instance.english;
+      final name = switch (role.id) {
+        'seer' => en ? 'The Seer' : 'La Voyante',
+        'villager' when role.feminine => tr('Villageoise'),
+        'metamorph' => tr('Métamorphe'),
+        'guardian' => tr('Salvateur'),
+        'white_wolf' => tr('Loup Blanc'),
+        'alpha_wolf' => tr('Grand Méchant Loup'),
+        'sulfuron' => 'Sulfuron',
+        _ =>
+          collectionCards
+              .firstWhere((c) => c.id == role.id, orElse: () => role)
+              .name,
+      };
+      final subtitle = variant == null
+          ? null
+          : tr(variant['name']!).split(' · ').last;
+      final summary =
+          role.id == 'seer' &&
+              classic &&
+              role.summary !=
+                  classicRoles.firstWhere((c) => c.id == 'seer').summary
+          ? (en
+                ? 'Each night, learn another player’s team.'
+                : 'Chaque nuit, découvrez le camp d’un autre joueur.')
+          : cardCaption(role.id, ambience.asset, en) ?? role.summary;
+      final camp = classic
+          ? '${en ? "TEAM" : "CAMP"} • ${tr(role.camp).toUpperCase()}'
+          : trf('Camp : {0}', [tr(role.camp)]);
+      final titleInk = classic
+          ? const Color(0xffffdf9a)
+          : horror
+          ? const Color(0xff650d08)
+          : const Color(0xff361905);
+      final top = horror ? 393.0 : 363.0;
+      final cut = switch (ambience) {
+        CardAmbience.classic => role.id == 'sulfuron' ? .58 : .586,
+        CardAmbience.intense =>
+          role.id == 'metamorph'
+              ? .533
+              : role.id == 'sulfuron'
+              ? .536
+              : .592,
+        CardAmbience.horror => .624,
+      };
+      Widget surface(Widget image) => Stack(
+        fit: StackFit.expand,
+        children: [
+          frame,
+          if (role.id != 'seer' || image is ColoredBox) ...[
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: top + 1,
+              child: ClipRect(
+                child: OverflowBox(
+                  alignment: Alignment.topCenter,
+                  minHeight: top / cut,
+                  maxHeight: top / cut,
+                  child: image,
+                ),
               ),
-              Positioned(
-                left: size.maxWidth * .145,
-                right: size.maxWidth * .145,
-                top: size.maxHeight * (role.id == 'metamorph' ? .62 : .695),
-                height: size.maxHeight * (role.id == 'metamorph' ? .18 : .173),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFFE1CAA0), Color(0xFFC6A36B)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(size.maxWidth * .012),
+            ),
+            Positioned(
+              top: top - 1,
+              left: 0,
+              right: 0,
+              height: 3,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: horror
+                        ? const [
+                            Color(0xff1e0e08),
+                            Color(0xffae7742),
+                            Color(0xff1e0e08),
+                          ]
+                        : const [
+                            Color(0xff4e2a12),
+                            Color(0xffdfaf60),
+                            Color(0xff4e2a12),
+                          ],
                   ),
-                  child: Padding(
-                    padding: EdgeInsets.all(size.maxWidth * .012),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: SizedBox(
-                        width: 580,
+                ),
+              ),
+            ),
+          ],
+          Positioned(
+            top: horror ? 421 : 363,
+            height: horror ? 28 : 49,
+            left: horror ? 76 : 48,
+            right: horror ? 76 : 48,
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  name.toUpperCase(),
+                  style: TextStyle(
+                    fontFamily: 'Cormorant',
+                    fontWeight: FontWeight.w700,
+                    fontVariations: const [FontVariation('wght', 700)],
+                    fontSize: horror ? 28 : 34,
+                    letterSpacing: 1.5,
+                    color: titleInk,
+                    shadows: [
+                      if (classic)
+                        const Shadow(
+                          offset: Offset(0, 2),
+                          blurRadius: 4,
+                          color: Colors.black,
+                        ),
+                      // Reinforce the thin strokes without changing title width.
+                      Shadow(offset: const Offset(-.45, 0), color: titleInk),
+                      Shadow(offset: const Offset(.45, 0), color: titleInk),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: horror ? 449 : 416,
+            left: horror
+                ? 103
+                : classic
+                ? 46
+                : 66,
+            right: horror
+                ? 103
+                : classic
+                ? 46
+                : 66,
+            height: horror ? 78 : 96,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: SizedBox(
+                width: horror
+                    ? 214
+                    : classic
+                    ? 328
+                    : 288,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (subtitle != null)
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
                         child: Text(
-                          trf("Camp : {0}\n{1}", [tr((role.camp).toString()), role.summary]),
-                          textAlign: TextAlign.center,
+                          subtitle,
                           style: const TextStyle(
-                            fontFamily: 'VillageSans',
-                            fontSize: 28,
-                            height: 1.13,
-                            color: Color(0xFF2B1B12),
+                            fontFamily: 'Cormorant',
+                            fontSize: 21,
+                            height: 1,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xff641c0f),
                           ),
                         ),
                       ),
+                    Text(
+                      camp,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: 'VillageSans',
+                        fontSize: classic ? 16 : 15,
+                        height: 1.15,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: classic ? 2 : .5,
+                        color: const Color(0xff65351b),
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 3),
+                    Text(
+                      summary,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: 'VillageSans',
+                        fontSize: classic ? 22 : 18,
+                        height: 1.08,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xff2b160e),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _VariantPlate extends StatelessWidget {
-  const _VariantPlate({
-    required this.variant,
-    required this.camp,
-    required this.horror,
-  });
-  final Map<String, String> variant;
-  final String camp;
-  final bool horror;
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(8),
-      border: Border.all(
-        color: horror ? const Color(0xFF563322) : const Color(0xFFAA7E42),
-        width: 1.5,
-      ),
-      gradient: LinearGradient(
-        colors: horror
-            ? const [Color(0xFFDEC5A3), Color(0xFFECD9B9), Color(0xFFCCAD86)]
-            : const [Color(0xFFDBC08C), Color(0xFFF0DFB8), Color(0xFFC6A36B)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.all(7),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: SizedBox(
-          width: 620,
-          child: DefaultTextStyle(
-            style: const TextStyle(
-              fontFamily: 'VillageSans',
-              color: Color(0xFF2B1B12),
-              fontSize: 36,
-              height: 1.16,
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  variant['name']!,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  style: TextStyle(
-                    fontFamily: 'Cormorant',
-                    fontSize: 56,
-                    height: 1,
-                    fontWeight: FontWeight.bold,
-                    color: horror
-                        ? const Color(0xFF661B1B)
-                        : const Color(0xFF493016),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  trf("Camp : {0}", [tr(camp)]),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 28),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  variant['summary']!,
-                  textAlign: TextAlign.center,
-                  maxLines: 4,
-                ),
-              ],
+          ),
+        ],
+      );
+      return Center(
+        child: AspectRatio(
+          aspectRatio: .7,
+          child: FittedBox(
+            child: SizedBox(
+              width: 420,
+              height: 600,
+              child: classic
+                  ? surface(
+                      Image.asset(
+                        art,
+                        fit: BoxFit.fill,
+                        cacheWidth: 768,
+                        excludeFromSemantics: true,
+                      ),
+                    )
+                  : ContentImage(
+                      art,
+                      fit: BoxFit.fill,
+                      cacheWidth: offer ? 540 : 864,
+                      imageBuilder: surface,
+                      placeholder: offer
+                          ? EditionIcon(horror: horror)
+                          : surface(
+                              ColoredBox(
+                                color: const Color(0xff100c19),
+                                child: EditionIcon(horror: horror),
+                              ),
+                            ),
+                    ),
             ),
           ),
         ),
-      ),
-    ),
+      );
+    },
   );
 }
 

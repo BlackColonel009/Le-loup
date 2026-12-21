@@ -478,7 +478,11 @@ def test_join_accepts_invitation_and_decline_clears_badge(api):
 )
 def test_real_social_room_identity_mixed_cards_and_invitations(api):
     owner = account(api, "HostSocial")
+    chosen = {"seer": "intense", "mayor": "horror", "villager": "horror"}
+    assert api.put("/community/mixed-cards", headers=owner[1],
+                   json={"styles": chosen}).status_code == 200
     player = account(api, "PlayerSocial")
+    assert api.get("/community/mixed-cards", headers=player[1]).json()["styles"]["seer"] == "classic"
     friend = account(api, "FriendSocial")
     befriend(api, owner, player)
     befriend(api, owner, friend)
@@ -518,6 +522,9 @@ def test_real_social_room_identity_mixed_cards_and_invitations(api):
         joined = receive(socket, "room.joined")
         snapshot = receive(socket, "room.snapshot")
         assert snapshot["pack_label"] == "mixed"
+        for role, edition in chosen.items():
+            assert snapshot["card_styles"][role] == edition
+        assert snapshot["card_styles"]["werewolf"] == "classic"
         assert snapshot["players"][0]["nickname"] == "Joueur Masque"
         assert 'account_names' not in snapshot
         private = receive(mdj, 'host.snapshot')['room']

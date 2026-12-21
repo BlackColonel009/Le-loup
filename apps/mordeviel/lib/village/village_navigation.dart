@@ -478,7 +478,8 @@ class _VillageNavigationState extends State<VillageNavigation> {
                     ),
                   ),
                 ),
-              if (!crowded && !keyboard && !_activityVisible)
+              if (!crowded && !keyboard && !_activityVisible && !(widget.isHost && widget.phase == 'lobby' && widget.destination == VillageDestination.preparation) &&
+                  !(widget.destination==VillageDestination.village && (widget.privateState?['spirits']!=null || (!widget.isHost && widget.phase=='lobby'))))
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
                   child: AttentionSurface(

@@ -58,7 +58,7 @@ void main() {
             isNotNull,
           );
         }
-        for (final cue in ['level', 'title', 'immortal', 'welcome_intro', 'welcome_gold']) {
+        for (final cue in ['level', 'title', 'immortal', 'welcome_intro', 'welcome_gold', 'loyalty', 'blessing']) {
           expect(
             offline.pathFor('assets/language/en/sage/$cue.wav'),
             isNotNull,
@@ -66,6 +66,7 @@ void main() {
         }
         expect(offline.pathFor('assets/language/en/sorcier.mp4'), isNotNull);
         expect(offline.pathFor('assets/language/en/opening.mp4'), isNotNull);
+        expect(offline.pathFor('assets/language/en/coin_rain.mp4'), isNotNull);
         expect(
           offline.pathFor('assets/language/en/neural/ghost/mdj_wolves.wav'),
           isNotNull,

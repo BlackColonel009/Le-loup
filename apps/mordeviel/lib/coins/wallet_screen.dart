@@ -1,3 +1,4 @@
+import '../coins/blessing.dart';
 import 'welcome_chest.dart';
 import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
@@ -116,9 +117,13 @@ class _WalletScreenState extends State<WalletScreen> {
             Card(
               child: ListTile(
                 leading: const Icon(Icons.redeem, color: coinGold),
-                title: Text(welcomeChestName),
+                title: Text(_data!['welcome_chest']['loyalty']==true ? blessingTitle : welcomeChestName),
                 subtitle: Text(
-                  '$welcomeChestAmount · $welcomeBronze · $welcomeStickers',
+                  [
+                    if (_data!['welcome_chest']['access_only']!=true)
+                      '$welcomeChestAmount · $welcomeBronze · $welcomeStickers',
+                    if (_data!['welcome_chest']['months']==2) blessingOffer,
+                  ].join(' · '),
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () async {

@@ -87,7 +87,7 @@ def test_collection_default_classics_free_preview_and_price_gate(collection_api)
 
 def test_free_claim_bonus_persists_once_and_paid_claim_never_charges(collection_api):
     api, user, admin = collection_api
-    pid = "card-horror-seer"
+    pid = "theme-horror"
     edit = {"price_minor": 250, "currency": "XOF", "bonus": ["card-horror-witch"]}
     assert (
         api.put(
@@ -234,7 +234,7 @@ def test_collector_five_cards_stable_manual_selection_and_claim_source(collectio
             headers=user,
             json={"product_id": "card-horror-seer", "source": "collector"},
         ).status_code
-        == 200
+        == 409
     )
     assert (
         api.post(
@@ -298,3 +298,23 @@ def test_collector_welcome_only_once_each_day(collection_api):
         c.execute("UPDATE collection_visits SET day='2020-01-01'")
     assert api.post("/collection/collector/visit", headers=user).json()["show"] is True
     assert api.post("/collection/collector/visit").status_code == 401
+
+
+def test_mixed_card_access_and_expiry(collection_api, monkeypatch):
+    api, user, _ = collection_api
+    url = "/community/mixed-cards"
+    assert api.get(url).status_code == 401
+    assert api.put(url, headers=user, json={"styles": {"seer#1": "intense"}}).status_code == 422
+    data = {"styles": {"mayor": "horror", "seer": "intense"}}
+    assert api.put(url, headers=user, json=data).status_code == 200
+    loaded = api.get(url, headers=user).json()["styles"]
+    assert len(loaded) == 20 and loaded["mayor"] == "horror"
+    monkeypatch.setattr(collection, "free_access", lambda c: False)
+    monkeypatch.setattr(collection, "view", lambda c, uid: {"products": []})
+    expired = api.get(url, headers=user).json()
+    assert expired["styles"]["seer"] == "classic"
+    assert set(expired["expired"]) == {"mayor", "seer"}
+    assert api.put(url, headers=user, json=data).status_code == 403
+    with pytest.raises(collection.HTTPException) as exc:
+        collection.require_room_access(api.app.state.community, 1, "classic", {"mayor": "horror"})
+    assert exc.value.status_code == 403

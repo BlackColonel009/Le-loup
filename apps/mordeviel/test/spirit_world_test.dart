@@ -9,6 +9,61 @@ import 'english_gameplay_test.dart' show FixtureStore;
 import 'village_test.dart' as fixtures;
 
 void main() {
+  testWidgets('Ghost invitation, collapse, message preview and read badge', (
+    t,
+  ) async {
+    final inbox = SpiritInbox();
+    Future<void> render(int? count) async {
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SpiritDock(
+              inbox: inbox,
+              enabled: true,
+              panel: count == null
+                  ? null
+                  : SpiritPanel(
+                      expanded: true,
+                      selfId: 'me',
+                      online: true,
+                      players: const [
+                        {'id': 'b', 'nickname': 'Lina'},
+                      ],
+                      send: (_, _) {},
+                      game: const {'phase': 'day', 'night': 2},
+                      data: {
+                        'roles': {},
+                        'picks': {},
+                        'sequence': count,
+                        'messages': [
+                          if (count > 0) {'id': 'b', 'text': 'Coucou'},
+                        ],
+                      },
+                    ),
+              child: const Text('Village'),
+            ),
+          ),
+        ),
+      );
+    }
+
+    await render(null);
+    expect(find.byKey(const ValueKey('ghost-open')), findsNothing);
+    await render(0);
+    expect(find.textContaining('Rejoins le salon'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('ghost-open')));
+    await t.pump();
+    expect(find.byIcon(Icons.add_reaction_outlined), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('ghost-close')));
+    await t.pump();
+    await render(1);
+    expect(find.text('Lina · Coucou'), findsOneWidget);
+    await t.pump(const Duration(seconds: 6));
+    expect(find.text('Lina · Coucou'), findsNothing);
+    expect(inbox.unread, 1);
+    await render(null);
+  });
+
   test('Distinct seals for all roles and the mayor', () {
     final ids = collectionCards.map((card) => card.id).toSet();
     expect(SpiritSeal.symbols.keys.toSet(), ids);

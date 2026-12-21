@@ -1,9 +1,9 @@
+import '../coins/blessing.dart';
 import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:local_host/local_host.dart' show chatStickerById;
-import '../cards/card_gallery.dart';
-import '../cards/classic_role.dart';
+import 'card_offer.dart';
 import '../coins/coin_widgets.dart';
 import '../community/community_screen.dart';
 import '../content/downloads_screen.dart';
@@ -31,7 +31,7 @@ class _StoreScreenState extends State<StoreScreen> with WidgetsBindingObserver {
   bool _loading = false, _buying = false, _signed = false;
   Timer? _timer;
   DateTime? _lastRotationAttempt;
-  List<Map> get _products => (_data?['products'] as List? ?? []).cast<Map>();
+  List<Map> get _products => (_data?['products'] as List? ?? []).cast<Map>().where(validOffer).toList();
   int get _balance => (_data?['balance'] as int?) ?? 0;
   @override
   void initState() {
@@ -148,14 +148,7 @@ class _StoreScreenState extends State<StoreScreen> with WidgetsBindingObserver {
   Widget _visual(Map p) {
     final id = p['role_id'] as String;
     if (p['kind'] == 'card') {
-      return RoleCardFront(
-        role: configuredRole(
-          id == 'villager_female' ? 'villager' : id,
-          feminine: id == 'villager_female',
-          edition: 'intense',
-        ),
-        ambience: CardAmbience.intense,
-      );
+      return CardOffer(p);
     }
     if (p['kind'] == 'sticker' && chatStickerById(id) != null) {
       return Center(
@@ -200,14 +193,16 @@ class _StoreScreenState extends State<StoreScreen> with WidgetsBindingObserver {
             Expanded(child: _visual(p)),
             const SizedBox(height: 12),
             Text(
-              p['title'] as String,
+              tr(p['title'] as String),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 6),
             Text(switch (p['kind']) {
-              'card' => tr('Carte Intense · définitive'),
+              'card' => owned ? tr('Dans ta collection')
+                  : _data?['blessing']?['active'] == true
+                  ? '$temporaryAccess · $permanentPurchase' : permanentPurchase,
               'border' => tr('Bordure de profil'),
               _ => tr('Sticker à collectionner'),
             }, style: const TextStyle(fontSize: 12, color: Colors.white70)),
@@ -247,7 +242,7 @@ class _StoreScreenState extends State<StoreScreen> with WidgetsBindingObserver {
                   : () => _buy(p),
               child: Text(
                 owned
-                    ? tr('Acquis')
+                    ? (GameLanguage.instance.english ? 'Owned' : 'Acquis')
                     : !_signed
                     ? tr('Se connecter')
                     : missing > 0
@@ -308,7 +303,11 @@ class _StoreScreenState extends State<StoreScreen> with WidgetsBindingObserver {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        const Text(shopNotice),
+                        if (_data?['blessing']?['active'] == true)
+                          BlessingPanel(receipt: _data!['blessing'] as Map),
+                        Text(GameLanguage.instance.english
+                            ? 'New finds every day. Spend your Gold Moons to keep them.'
+                            : shopNotice),
                         const SizedBox(height: 18),
                         Row(
                           children: [
@@ -334,9 +333,11 @@ class _StoreScreenState extends State<StoreScreen> with WidgetsBindingObserver {
                           key: const ValueKey('shop-countdown'),
                         ),
                         const SizedBox(height: 6),
-                        const LocalText(
-                          '3 stickers · 3 cartes Intenses · 3 bordures\nRenouvellement à minuit UTC.',
-                          style: TextStyle(color: Colors.white70, fontSize: 12),
+                        Text(
+                          GameLanguage.instance.english
+                              ? '3 stickers · 3 Intense or Horror cards · 3 frames\nRefreshes at midnight UTC.'
+                              : '3 stickers · 3 cartes Intense ou Horreur · 3 bordures\nRenouvellement à minuit UTC.',
+                          style: const TextStyle(color: Colors.white70, fontSize: 12),
                         ),
                       ],
                     ),
@@ -390,11 +391,11 @@ class _StoreScreenState extends State<StoreScreen> with WidgetsBindingObserver {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      for (final entry in const {
-                        'all': 'Tout',
+                      for (final entry in {
+                        'all': GameLanguage.instance.english ? 'All' : 'Tout',
                         'sticker': 'Stickers',
-                        'card': 'Cartes Intenses',
-                        'border': 'Bordures',
+                        'card': GameLanguage.instance.english ? 'Cards' : 'Cartes',
+                        'border': GameLanguage.instance.english ? 'Frames' : 'Bordures',
                       }.entries)
                         ChoiceChip(
                           label: Text(entry.value),

@@ -1,12 +1,17 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import '../stickers/chat_stickers.dart';
+import 'package:local_host/local_host.dart'
+    show stickerMessage, stickerFromMessage;
 import '../content/game_language.dart';
 import '../cards/classic_role.dart';
+import '../cards/card_gallery.dart' show RoleCardFront, CardAmbience;
 
 String _t(String fr, String en) => GameLanguage.instance.english ? en : fr;
 String get spiritTitle => _t('Monde des esprits', 'Spirit World');
 String get spiritRules => _t(
-  'Les morts voient les rôles et discutent entre eux. Gardez leurs secrets !',
-  'The dead see roles and chat together. Keep their secrets!',
+  'Les esprits découvrent les rôles au fil des appels et discutent en privé.',
+  'Spirits discover roles as they are called and chat in private.',
 );
 
 class SpiritSeal extends StatelessWidget {
@@ -149,10 +154,15 @@ class SpiritBadge extends StatelessWidget {
             scrollable: true,
             content: Column(
               children: [
-                Image.asset(
-                  card.asset,
+                SizedBox(
                   height: 150,
-                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  child: RoleCardFront(
+                    role: card,
+                    ambience: CardAmbience.values.firstWhere(
+                      (v) => v.asset == edition,
+                      orElse: () => CardAmbience.classic,
+                    ),
+                  ),
                 ),
                 Text(card.details),
               ],
@@ -209,6 +219,7 @@ class SpiritPanel extends StatefulWidget {
   const SpiritPanel({
     super.key,
     this.selfId,
+    this.expanded = false,
     required this.data,
     required this.players,
     required this.game,
@@ -216,6 +227,7 @@ class SpiritPanel extends StatefulWidget {
     required this.send,
   });
   final String? selfId;
+  final bool expanded;
   final Map data, game;
   final List<Map<String, dynamic>> players;
   final bool online;
@@ -274,188 +286,413 @@ class _SpiritPanelState extends State<SpiritPanel> {
       );
     }
 
+    final content = <Widget>[
+      Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.lock_outline, size: 14, color: Color(0xffdac29c)),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              _t('Chat de l’au-delà · privé', 'Afterlife chat · private'),
+              style: const TextStyle(
+                color: Color(0xfff4daac),
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+      Container(
+        margin: const EdgeInsets.symmetric(vertical: 10),
+        height: (MediaQuery.sizeOf(context).height * .34).clamp(190.0, 320.0),
+        decoration: BoxDecoration(
+          color: const Color(0xff171424),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: messages.isEmpty
+            ? Center(
+                child: Text(
+                  _t(
+                    'Qui hante la clairière avec toi ?',
+                    'Who haunts the clearing with you?',
+                  ),
+                ),
+              )
+            : ListView.builder(
+                padding: const EdgeInsets.all(10),
+                primary: false,
+                reverse: true,
+                itemCount: messages.length,
+                itemBuilder: (_, i) {
+                  final index = messages.length - 1 - i;
+                  final m = messages[index] as Map;
+                  final id = m['id'];
+                  final mine = widget.selfId != null && widget.selfId == id;
+                  final grouped = index > 0 && messages[index - 1]['id'] == id;
+                  final role = widget.data['roles']?[id] as String? ?? '';
+                  return Padding(
+                    padding: EdgeInsets.only(top: grouped ? 3 : 10),
+                    child: Row(
+                      mainAxisAlignment: mine
+                          ? MainAxisAlignment.end
+                          : MainAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (!mine) ...[
+                          grouped
+                              ? const SizedBox(width: 32)
+                              : SpiritSeal(
+                                  role,
+                                  size: 32,
+                                  camp: widget.data["camps"]?[id],
+                                ),
+                          const SizedBox(width: 7),
+                        ] else
+                          const SizedBox(width: 32),
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: mine
+                                  ? const Color(0xff604586)
+                                  : const Color(0xff302b42),
+                              borderRadius: BorderRadius.only(
+                                topLeft: Radius.circular(
+                                  !mine && !grouped ? 3 : 15,
+                                ),
+                                topRight: Radius.circular(
+                                  mine && !grouped ? 3 : 15,
+                                ),
+                                bottomLeft: const Radius.circular(15),
+                                bottomRight: const Radius.circular(15),
+                              ),
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (!mine && !grouped)
+                                  Text(
+                                    names[id] ?? '👻',
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      color: Color(0xffffd796),
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                if (stickerFromMessage(_reply(m))
+                                    case final sticker?)
+                                  ChatStickerImage(sticker: sticker, size: 86)
+                                else
+                                  Text(
+                                    _reply(m),
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      height: 1.35,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (!mine) const SizedBox(width: 16),
+                      ],
+                    ),
+                  );
+                },
+              ),
+      ),
+      TextField(
+        controller: _text,
+        maxLength: 240,
+        minLines: 1,
+        maxLines: 3,
+        textInputAction: TextInputAction.send,
+        onSubmitted: (_) => post(),
+        decoration: InputDecoration(
+          hintText: _t('Parler aux esprits', 'Talk to spirits'),
+          filled: true,
+          fillColor: const Color(0xff171424),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(28),
+            borderSide: const BorderSide(color: Color(0xff756385)),
+          ),
+          prefixIcon: IconButton(
+            tooltip: _t('Stickers', 'Stickers'),
+            icon: const Icon(Icons.add_reaction_outlined),
+            onPressed: () async {
+              final chosen = await showStickerPicker(context);
+              if (mounted && chosen != null)
+                widget.send('chat', stickerMessage(chosen));
+            },
+          ),
+          suffixIcon: IconButton.filled(
+            tooltip: _t('Envoyer', 'Send'),
+            onPressed: post,
+            icon: const Icon(Icons.send),
+          ),
+        ),
+      ),
+      Text(
+        _t(
+          'Pronostics définitifs · jour ou village endormi',
+          'Final predictions · daytime or village asleep',
+        ),
+      ),
+      Text(
+        widget.online
+            ? _t(
+                '5 Lunes de bronze par réussite, 10 maximum à la fin.',
+                '5 Bronze Moons per correct guess, up to 10 at the end.',
+              )
+            : _t('En local, sans récompense.', 'Local play, no rewards.'),
+      ),
+      Wrap(
+        spacing: 10,
+        children: [
+          pick('winner', _t('Vainqueur', 'Winner'), winners),
+          pick('night', _t('Nuit finale', 'Final night'), {
+            for (int i = 0; i <= 5; i++)
+              '${night + i}': '${_t("Nuit", "Night")} ${night + i} (+$i)',
+          }),
+        ],
+      ),
+    ];
+    if (widget.expanded)
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        child: Column(children: content),
+      );
     return Card(
       color: const Color(0xff292039),
       child: ExpansionTile(
         title: Text('👻 $spiritTitle · ${messages.length}'),
-        subtitle: Text(
-          _t(
-            'Touche la carte pour flotter ou une icône pour voir le rôle.',
-            'Tap the map to float or a badge to see a role.',
-          ),
-        ),
-        childrenPadding: const EdgeInsets.all(10),
+        children: content,
+      ),
+    );
+  }
+}
+
+class SpiritInbox {
+  int? sequence;
+  int unread = 0;
+}
+
+class SpiritDock extends StatefulWidget {
+  const SpiritDock({
+    super.key,
+    required this.child,
+    required this.panel,
+    required this.enabled,
+    this.inbox,
+  });
+  final SpiritInbox? inbox;
+  final Widget child;
+  final SpiritPanel? panel;
+  final bool enabled;
+  @override
+  State<SpiritDock> createState() => SpiritDockState();
+}
+
+class SpiritDockState extends State<SpiritDock>
+    with SingleTickerProviderStateMixin {
+  bool open = false;
+  late final inbox = widget.inbox ?? SpiritInbox();
+  int get unread => inbox.unread;
+  set unread(int n) => inbox.unread = n;
+  String? preview;
+  Timer? timer;
+  late final pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 680),
+  );
+  @override
+  void initState() {
+    super.initState();
+    update();
+  }
+
+  @override
+  void didUpdateWidget(SpiritDock old) {
+    super.didUpdateWidget(old);
+    update();
+  }
+
+  void update() {
+    final p = widget.panel;
+    if (p == null) {
+      timer?.cancel();
+      pulse.stop();
+      open = false;
+      unread = 0;
+      preview = null;
+      return;
+    }
+    final messages = p.data['messages'] as List;
+    final previous = inbox.sequence;
+    inbox.sequence = p.data['sequence'] as int? ?? messages.length;
+    if (previous == null) {
+      preview = _t(
+        'Le Passeur · Rejoins le salon des fantômes !',
+        'The Ferryman · Join the ghost chat!',
+      );
+      unread = 1;
+    } else {
+      final n = inbox.sequence! - previous;
+      if (open || n <= 0) return;
+      final fresh = messages.reversed.take(n).where((m) => m['id'] != p.selfId);
+      if (fresh.isEmpty) return;
+      unread += fresh.length;
+      final m = fresh.first;
+      final author =
+          p.players.where((v) => v['id'] == m['id']).firstOrNull?['nickname'] ??
+          spiritTitle;
+      final text = _reply(m);
+      preview =
+          '$author · ${stickerFromMessage(text) == null ? text : "🎨 Sticker"}';
+    }
+    pulse.repeat(reverse: true);
+    timer?.cancel();
+    timer = Timer(const Duration(seconds: 5), () {
+      pulse.stop();
+      pulse.value = 0;
+      if (mounted) setState(() => preview = null);
+    });
+  }
+
+  bool collapse() {
+    if (!open) return false;
+    toggle();
+    return true;
+  }
+
+  void toggle() {
+    timer?.cancel();
+    pulse.stop();
+    pulse.value = 0;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      open = !open;
+      unread = 0;
+      preview = null;
+    });
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final panel = widget.panel;
+    return PopScope(
+      canPop: !open,
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(
-                Icons.lock_outline,
-                size: 14,
-                color: Color(0xffdac29c),
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  _t('Chat de l’au-delà · privé', 'Afterlife chat · private'),
-                  style: const TextStyle(
-                    color: Color(0xfff4daac),
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          Container(
-            margin: const EdgeInsets.symmetric(vertical: 10),
-            height: (MediaQuery.sizeOf(context).height * .34).clamp(
-              190.0,
-              320.0,
-            ),
-            decoration: BoxDecoration(
-              color: const Color(0xff171424),
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: messages.isEmpty
-                ? Center(
-                    child: Text(
-                      _t(
-                        'Qui hante la clairière avec toi ?',
-                        'Who haunts the clearing with you?',
+          widget.child,
+          if (panel != null && !open)
+            Positioned(
+              right: 10,
+              bottom: 16,
+              left: 10,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.start,
+                children: [
+                  ScaleTransition(
+                    scale: MediaQuery.disableAnimationsOf(context)
+                        ? const AlwaysStoppedAnimation(1.0)
+                        : Tween(begin: 1.0, end: 1.1).animate(pulse),
+                    child: Badge.count(
+                      count: unread,
+                      isLabelVisible: unread > 0,
+                      child: IconButton.filled(
+                        key: const ValueKey('ghost-open'),
+                        tooltip: spiritTitle,
+                        onPressed: toggle,
+                        style: IconButton.styleFrom(
+                          backgroundColor: const Color(0xff684299),
+                          fixedSize: const Size(50, 50),
+                        ),
+                        icon: Image.asset(
+                          'assets/village/spectator_ghost.png',
+                          width: 34,
+                          height: 34,
+                        ),
                       ),
                     ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.all(10),
-                    primary: false,
-                    reverse: true,
-                    itemCount: messages.length,
-                    itemBuilder: (_, i) {
-                      final index = messages.length - 1 - i;
-                      final m = messages[index] as Map;
-                      final id = m['id'];
-                      final mine = widget.selfId != null && widget.selfId == id;
-                      final grouped =
-                          index > 0 && messages[index - 1]['id'] == id;
-                      final role = widget.data['roles']?[id] as String? ?? '';
-                      return Padding(
-                        padding: EdgeInsets.only(top: grouped ? 3 : 10),
-                        child: Row(
-                          mainAxisAlignment: mine
-                              ? MainAxisAlignment.end
-                              : MainAxisAlignment.start,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (!mine) ...[
-                              grouped
-                                  ? const SizedBox(width: 32)
-                                  : SpiritSeal(
-                                      role,
-                                      size: 32,
-                                      camp: widget.data["camps"]?[id],
-                                    ),
-                              const SizedBox(width: 7),
-                            ] else
-                              const SizedBox(width: 32),
-                            Flexible(
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 8,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: mine
-                                      ? const Color(0xff604586)
-                                      : const Color(0xff302b42),
-                                  borderRadius: BorderRadius.only(
-                                    topLeft: Radius.circular(
-                                      !mine && !grouped ? 3 : 15,
-                                    ),
-                                    topRight: Radius.circular(
-                                      mine && !grouped ? 3 : 15,
-                                    ),
-                                    bottomLeft: const Radius.circular(15),
-                                    bottomRight: const Radius.circular(15),
-                                  ),
-                                ),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    if (!mine && !grouped)
-                                      Text(
-                                        names[id] ?? '👻',
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          color: Color(0xffffd796),
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    Text(
-                                      _reply(m),
-                                      style: const TextStyle(
-                                        fontSize: 15,
-                                        height: 1.35,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                  ),
+                  const SizedBox(width: 8),
+                  if (preview != null)
+                    Flexible(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: (MediaQuery.sizeOf(context).width - 235)
+                              .clamp(110.0, 260.0),
+                        ),
+                        child: Material(
+                          color: const Color(0xf22c203e),
+                          borderRadius: BorderRadius.circular(18),
+                          child: InkWell(
+                            onTap: toggle,
+                            child: Padding(
+                              padding: const EdgeInsets.all(10),
+                              child: Text(
+                                preview!,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                            if (!mine) const SizedBox(width: 16),
-                          ],
+                          ),
                         ),
-                      );
-                    },
-                  ),
-          ),
-          TextField(
-            controller: _text,
-            maxLength: 240,
-            minLines: 1,
-            maxLines: 3,
-            textInputAction: TextInputAction.send,
-            onSubmitted: (_) => post(),
-            decoration: InputDecoration(
-              hintText: _t('Parler aux esprits', 'Talk to spirits'),
-              filled: true,
-              fillColor: const Color(0xff171424),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(28),
-                borderSide: const BorderSide(color: Color(0xff756385)),
-              ),
-              suffixIcon: IconButton.filled(
-                tooltip: _t('Envoyer', 'Send'),
-                onPressed: post,
-                icon: const Icon(Icons.send),
+                      ),
+                    ),
+                ],
               ),
             ),
-          ),
-          Text(
-            _t(
-              'Pronostics définitifs · jour ou village endormi',
-              'Final predictions · daytime or village asleep',
+          if (panel != null && open)
+            Positioned.fill(
+              child: Material(
+                color: const Color(0xfa171424),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Text(
+                            spiritTitle,
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                        ),
+                        IconButton(
+                          key: const ValueKey('ghost-close'),
+                          tooltip: _t('Replier', 'Collapse'),
+                          onPressed: toggle,
+                          icon: const Icon(Icons.keyboard_arrow_down),
+                        ),
+                      ],
+                    ),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        child: IgnorePointer(
+                          ignoring: !widget.enabled,
+                          child: panel,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
-          Text(
-            widget.online
-                ? _t(
-                    '5 Lunes de bronze par réussite, 10 maximum à la fin.',
-                    '5 Bronze Moons per correct guess, up to 10 at the end.',
-                  )
-                : _t('En local, sans récompense.', 'Local play, no rewards.'),
-          ),
-          Wrap(
-            spacing: 10,
-            children: [
-              pick('winner', _t('Vainqueur', 'Winner'), winners),
-              pick('night', _t('Nuit finale', 'Final night'), {
-                for (int i = 0; i <= 5; i++)
-                  '${night + i}': '${_t("Nuit", "Night")} ${night + i} (+$i)',
-              }),
-            ],
-          ),
         ],
       ),
     );

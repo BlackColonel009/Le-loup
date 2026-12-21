@@ -657,6 +657,7 @@ class NightGame {
         : null;
     _sleepNarration = closing == null ? null : mdjNarrationLines[closing];
     phase = value;
+    _revealCall(value);
     _log('phase', {'label': announcement});
     revision++;
     _recordNarration(closing ?? value);

@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from . import collection
 from .avatar_styles import BORDERS
 from .coin_shop import daily_ids, grant, minimum_price, owned_ids
-from .coins import CURRENCY, balance_in
+from .coins import CURRENCY, balance_in, blessing
 from .community import Store, authenticated, store
 
 router = APIRouter(prefix="/shop", tags=["shop"])
@@ -79,6 +79,7 @@ def catalog_in(c, uid=None):
             'purchase_label': 'Dans ta collection' if pid in owned else 'Acheter en Lunes d’or'})
     return {'purchases_enabled': True, 'payments_enabled': False, 'currency': CURRENCY,
         'user_id': uid, 'balance': balance, 'day': day, 'rotation_timezone': 'UTC',
+        'blessing': blessing(c, uid),
         'next_rotation': f"{(date.fromisoformat(day)+timedelta(days=1)).isoformat()}T00:00:00Z",
         'notice': 'Les trouvailles changent chaque jour. Les achats restent dans ta collection.',
         'products': offers}

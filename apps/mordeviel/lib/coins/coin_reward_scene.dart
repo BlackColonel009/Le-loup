@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 import '../audio/classic_audio.dart';
 import '../challenges/reward_claim_dialog.dart';
+import '../content/language_io.dart'
+    if (dart.library.html) '../content/language_web.dart';
 import '../social/social_api.dart';
 import '../social/social_service.dart';
 import 'coin_widgets.dart';
@@ -160,10 +162,13 @@ class _CoinRewardSceneState extends State<CoinRewardScene>
         _useFallback();
         return;
       }
-      final video = VideoPlayerController.asset(
-        'assets/rewards/coin_rain.mp4',
-        videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
-      );
+      final english = GameLanguage.instance.path('coin_rain.mp4');
+      final video = english != null
+          ? localIntro(english, mixWithOthers: true)
+          : VideoPlayerController.asset(
+              'assets/rewards/coin_rain.mp4',
+              videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+            );
       _video = video;
       video.addListener(_videoChanged);
       try {

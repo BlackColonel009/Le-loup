@@ -8,6 +8,7 @@ import '../profile/avatar_border.dart';
 import '../profile/avatar_gallery.dart';
 import '../community/community_screen.dart';
 import 'social_api.dart';
+import '../community/mixed_cards.dart';
 import 'private_chat_screen.dart';
 import 'friend_search_screen.dart';
 import 'presence_badge.dart';
@@ -880,6 +881,18 @@ class _SocialProfileScreenState extends State<SocialProfileScreen> {
               ),
             const SizedBox(height: 24),
             if (p['is_self'] == true) ...[
+              ListTile(
+                leading: const Icon(Icons.style_rounded),
+                title: Text(mixedText('Mes cartes mixtes', 'My mixed cards')),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(context, MaterialPageRoute<void>(
+                  builder: (_) => MixedCardsScreen(
+                    request: (path, {method = 'GET', body}) => SocialApi.instance.request(
+                      '/community/$path', method: method, body: body,
+                    ),
+                  ),
+                )),
+              ),
               CoinBalanceCard(
                 balance: p['coin_balance'] as int?,
                 bronzeBalance: p['bronze_balance'] as int?,

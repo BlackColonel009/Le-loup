@@ -53,12 +53,16 @@ void main() {
           key: ValueKey('scene'),
           child: Scaffold(
             backgroundColor: Color(0xff0c0a14),
-            body: WelcomeChest(gift: {'user_id': 42, 'nickname': 'Aline'}),
+            body: WelcomeChest(gift: {'user_id': 42, 'nickname': 'Aline', 'months': 2, 'loyalty': bool.fromEnvironment('LOYALTY')}),
           ),
         ),
       ),
     );
     await tester.runAsync(() async {
+      await precacheImage(
+        const AssetImage('assets/rewards/blessing.png'),
+        tester.element(find.byType(WelcomeChest)),
+      );
       await precacheImage(
         const AssetImage('assets/events/sage.png'),
         tester.element(find.byType(WelcomeChest)),

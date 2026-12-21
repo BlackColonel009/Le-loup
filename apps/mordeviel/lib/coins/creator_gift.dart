@@ -1,3 +1,5 @@
+import 'package:shared_preferences/shared_preferences.dart';
+import '../coins/blessing.dart';
 import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 import '../social/social_api.dart';
@@ -19,6 +21,18 @@ Future<void> showCreatorGift(BuildContext context, {bool welcomeOnly=false}) asy
         await showWelcomeChest(context,chest);
       }
       return;
+    }
+    final info=gift['blessing'];
+    if(info is Map && info['active']==true && (info['days'] as int)<=7){
+      final prefs=await SharedPreferences.getInstance();
+      final key="blessing.reminder.${gift['user_id']}.${info['expires_at']}";
+      if(prefs.getBool(key)!=true && context.mounted && ModalRoute.of(context)?.isCurrent==true){
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content:Text('$blessingTitle • ${blessingTime(info)}'),
+          duration:const Duration(seconds:8)));
+        await prefs.setBool(key,true);
+        return;
+      }
     }
     if (welcomeOnly || gift['claimed'] == true ||
         !context.mounted ||

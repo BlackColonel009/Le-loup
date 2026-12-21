@@ -5,19 +5,49 @@ class _Spirits {
   final positions = <String, List<double>>{};
   final picks = <String, Map<String, String>>{};
   final last = <String, DateTime>{};
+  final revealed = <String, String>{};
+  int sequence = 0;
   int replies = 0;
 }
 
 extension _SpiritGame on NightGame {
-  Map<String, dynamic> _spiritView(String id) => {
-    'roles': Map.of(roles),
-    'camps': {for (final player in roles.keys)
-      player: _extra.lovers.containsKey(player) ? 'lovers' : _camp(player)},
-    'editions': Map.of(_editions),
-    'positions': Map.of(_spirits.positions),
-    'messages': List.of(_spirits.messages),
-    'picks': Map<String, String>.of(_spirits.picks[id] ?? {}),
-  };
+  void _revealCall(String call) {
+    if (!spiritMode) return;
+    final role = _nightCalls[call]?.$1;
+    for (final id in alive) {
+      // A pack meeting must not identify the White Wolf or the Father early.
+      if ((role == 'pack' && roles[id] == 'werewolf') ||
+          (roles[id] == role &&
+              (call != 'village_watch' || editionOf(id) != 'classic') &&
+              (call != 'elder_watch' || editionOf(id) != 'classic'))) {
+        _spirits.revealed[id] = _cardTokens[id]!;
+      }
+    }
+    if (call == 'hunter' && _hunter != null) {
+      _spirits.revealed[_hunter!] = _cardTokens[_hunter!]!;
+    }
+  }
+
+  Map<String, dynamic> _spiritView(String id) {
+    final visible = <String>{
+      for (final p in _spirits.revealed.keys)
+        if (_spirits.revealed[p] == _cardTokens[p]) p,
+      for (final p in roles.keys)
+        if (p == id || (revealOnDeath && !alive.contains(p))) p,
+    };
+    return {
+      'roles': {for (final p in visible) p: roles[p]},
+      'camps': {
+        for (final p in visible)
+          p: _extra.lovers.containsKey(p) ? 'lovers' : _camp(p),
+      },
+      'editions': {for (final p in visible) p: editionOf(p)},
+      'sequence': _spirits.sequence,
+      'positions': Map.of(_spirits.positions),
+      'messages': List.of(_spirits.messages),
+      'picks': Map<String, String>.of(_spirits.picks[id] ?? {}),
+    };
+  }
 
   Map<String, int> _spiritBonus() => {
     for (final entry in _spirits.picks.entries)
@@ -57,7 +87,9 @@ extension _SpiritGame on NightGame {
         final text = a['text'];
         if (text is! String || text.trim().isEmpty || text.length > 240)
           reject();
+        validateStickerMessage(text);
         final log = _spirits.messages;
+        _spirits.sequence++;
         log.add({'id': id, 'text': text.trim()});
         final bots = spiritBots.where(isSpirit).toList();
         if (bots.isNotEmpty &&
@@ -67,13 +99,14 @@ extension _SpiritGame on NightGame {
           final n = _spirits.replies++;
           final kind =
               RegExp(
-                r'(salut|hello|hey|hi|bonjour|coucou)',
+                r'\b(salut|hello|hey|hi|bonjour|coucou)\b',
                 caseSensitive: false,
               ).hasMatch(text)
               ? 'hello'
               : _atNight
               ? 'night'
               : 'day';
+          _spirits.sequence++;
           log.add({
             'id': bots[n % bots.length],
             'cue': kind,

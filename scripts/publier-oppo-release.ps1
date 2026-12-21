@@ -1,7 +1,14 @@
 #requires -Version 7.0
-param([switch]$Verifier,[string]$Version)
+param([switch]$Verifier,[string]$Version,[switch]$Oppo3)
 $ErrorActionPreference='Stop'
 $base='D:\MG1\Mordeviel'
+if($Oppo3){
+    . "$PSScriptRoot\oppo3-livraison.ps1"
+    $base=$oppo3Root
+    $id=Get-Oppo3Delivery
+    if($Version -and $Version -cne $id){throw 'Version differente de la livraison OPPO 3 active'}
+    $Version=$id
+}
 $remote='root@31.220.87.142'
 $root='/var/www/Le-loup/backend/content/meregrand'
 foreach($tool in 'ssh.exe','scp.exe','tar.exe'){Get-Command $tool|Out-Null}
@@ -36,6 +43,10 @@ if($Version){
 $v=$release.Version
 $d=$release.Directory
 $m=$release.Manifest
+if($Oppo3){
+    $record=Get-Content -LiteralPath "$d\oppo3.json" -Raw|ConvertFrom-Json
+    if((Get-FileHash "$d\pack.tar").Hash -ne $record.archive){throw 'Archive OPPO 3 modifiee'}
+}
 if(!$Verifier -and $m.compatibility -cnotmatch '^[a-f0-9]{64}$'){throw 'Ancienne livraison sans compatibilité. Recompiler avec -Release -Pack.'}
 $pointer=Join-Path $base 'dernier.txt'
 if(!$Verifier -and (!(Test-Path -LiteralPath $pointer) -or [IO.File]::ReadAllText($pointer).Trim() -ne $v)){

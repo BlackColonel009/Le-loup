@@ -17,9 +17,13 @@ class ContentImage extends StatefulWidget {
     this.excludeFromSemantics = true,
     this.autoDownload = false,
     this.fallbackAsset,
+    this.placeholder,
+    this.imageBuilder,
   });
   final String asset;
   final String? fallbackAsset;
+  final Widget? placeholder;
+  final Widget Function(Widget)? imageBuilder;
   final BoxFit fit;
   final double? width, height;
   final int? cacheWidth;
@@ -63,32 +67,37 @@ class _ContentImageState extends State<ContentImage> {
         BuildContext context,
         Object error,
         StackTrace? stack,
-      ) => widget.fallbackAsset != null
-          ? Image.asset(
-              widget.fallbackAsset!,
-              fit: widget.fit,
-              width: widget.width,
-              height: widget.height,
-            )
-          : Center(
-              child: IconButton(
-                tooltip: tr('Image indisponible · Ouvrir les téléchargements'),
-                icon: const Icon(
-                  Icons.download_for_offline_outlined,
-                  color: Color(0xFFD5B47A),
-                ),
-                onPressed: downloadablePackForAsset(widget.asset) == null
-                    ? null
-                    : () => ensurePacksAvailable(
-                        context,
-                        [downloadablePackForAsset(widget.asset)!],
-                        reason:
-                            tr('Cette image nécessite un pack qui n’est pas installé sur cet appareil.'),
-                      ),
-              ),
-            );
+      ) =>
+          widget.placeholder ??
+          (widget.fallbackAsset != null
+              ? Image.asset(
+                  widget.fallbackAsset!,
+                  fit: widget.fit,
+                  width: widget.width,
+                  height: widget.height,
+                )
+              : Center(
+                  child: IconButton(
+                    tooltip: tr(
+                      'Image indisponible · Ouvrir les téléchargements',
+                    ),
+                    icon: const Icon(
+                      Icons.download_for_offline_outlined,
+                      color: Color(0xFFD5B47A),
+                    ),
+                    onPressed: downloadablePackForAsset(widget.asset) == null
+                        ? null
+                        : () => ensurePacksAvailable(
+                            context,
+                            [downloadablePackForAsset(widget.asset)!],
+                            reason: tr(
+                              'Cette image nécessite un pack qui n’est pas installé sur cet appareil.',
+                            ),
+                          ),
+                  ),
+                ));
       if (path != null) {
-        return Image.file(
+        final image = Image.file(
           File(path),
           fit: widget.fit,
           width: widget.width,
@@ -98,6 +107,7 @@ class _ContentImageState extends State<ContentImage> {
           excludeFromSemantics: widget.excludeFromSemantics,
           errorBuilder: placeholder,
         );
+        return widget.imageBuilder?.call(image) ?? image;
       }
       if (widget.asset.contains('/avatars/') ||
           widget.asset.contains('/cards/intense/') ||

@@ -12,7 +12,25 @@ class GameLanguage extends ChangeNotifier {
   bool choose = false;
   Map<String, String> _words = {};
   bool get english => _words.isNotEmpty;
-  String text(String source) => _words[source] ?? source;
+  static const _roomEnglish = {
+    'Habitants et préparation':'Room setup',
+    'Code du salon':'Room code',
+    'Le village se rassemble':'Gather your village',
+    'Codex et règles de la partie':'Codex and game rules',
+    'Copier l’invitation en ligne':'Copy invite link',
+    'Copie l’invitation pour partager le site, le code du salon et le lien de téléchargement disponible.':'Share the website, room code and download link with your friends.',
+    'Chaque modification remet les joueurs en attente de confirmation.':'Players must confirm they are ready after each change.',
+    'Voix OFF':'Narration',
+    'Voix automatique du MDJ':'Automatic narration',
+    'Appels et rendormissements pour tout le salon. Désactive pour les annoncer toi-même.':'Announce when roles wake up and go back to sleep. Turn off to lead the game yourself.',
+    'Écouter les voix sur cet appareil':'Play voices on this device',
+    'Narrateur français posé et clair.':'Calm, clear narration.',
+    'Tu es le MDJ. Active le vocal ci-dessous pour que les joueurs puissent se parler dès maintenant.':'As host, you can turn on voice chat for everyone in the room.',
+    'Les alertes en arrière-plan sont indisponibles. Vérifie les notifications de Mordeviel dans les réglages Android.':'Background alerts are off. Check Mordeviel’s notification settings on Android.',
+    'Personnaliser les cartes · Mode Mixte':'Customize individual cards',
+    'Le décor est partagé. Les pouvoirs suivent chaque carte : consulte le Codex pour les variantes Intense/Horreur.':'Everyone shares the same setting. Check the Codex for each card’s powers.',
+  };
+  String text(String source) => english ? (_roomEnglish[source] ?? _words[source] ?? source) : source;
   PackStore? _activeStore;
   String? path(String asset) =>
       english ? _activeStore?.pathFor('$base$asset') : null;

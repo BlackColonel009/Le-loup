@@ -1,3 +1,4 @@
+import '../coins/blessing.dart';
 import 'package:mordeviel/content/game_language.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -15,6 +16,7 @@ import '../social/social_api.dart';
 import '../stickers/chat_stickers.dart';
 import '../profile/avatar_border.dart';
 import 'coin_purchase.dart';
+import 'card_offer.dart';
 import 'package:local_host/local_host.dart' show chatStickerById;
 
 const _gold = Color(0xFFD6B16D);
@@ -242,7 +244,9 @@ class _CollectionScreenState extends State<CollectionScreen>
         ),
         const SizedBox(height: 10),
         Text(
-          _data?['free_access'] == null
+          _data?['blessing']?['active'] == true
+              ? blessingOffer
+              : _data?['free_access'] == null
               ? tr('Les classiques restent disponibles hors connexion. Connecte-toi pour actualiser les essais et acquisitions.')
               : _data?['free_access'] == true
               ? tr('Accès gratuit temporaire · les essais ne sont pas des acquisitions.')
@@ -297,7 +301,9 @@ class _CollectionScreenState extends State<CollectionScreen>
                   horror: ambience == CardAmbience.horror,
                   seed: p['id'].hashCode,
                   child: role != null
-                      ? RoleCardFront(role: role, ambience: ambience)
+                      ? ambience == CardAmbience.classic
+                            ? RoleCardFront(role: role, ambience: ambience)
+                            : CardOffer(p)
                       : p['kind'] == 'sticker' && chatStickerById(id) != null
                       ? ChatStickerImage(
                           sticker: chatStickerById(id)!,
@@ -332,7 +338,7 @@ class _CollectionScreenState extends State<CollectionScreen>
             ),
             const SizedBox(height: 8),
             Text(
-              p['title'] as String,
+              tr(p['title'] as String),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontWeight: FontWeight.w600),
@@ -342,6 +348,8 @@ class _CollectionScreenState extends State<CollectionScreen>
                   ? tr('Dans ta collection')
                   : locked
                   ? tr('À collectionner')
+                  : p['access_reason'] == 'blessing'
+                  ? temporaryAccess
                   : p['access_reason'] == 'trial'
                   ? tr('Essai du moment')
                   : tr('Accès gratuit temporaire'),
@@ -362,7 +370,7 @@ class _CollectionScreenState extends State<CollectionScreen>
                 ),
               if (p['coin_price'] != null)
                 Text(
-                  trf("{0} Lunes d’or · acquisition définitive", [p['coin_price']]),
+                  "${p['coin_price']} ${tr('Lunes d’or')} · $permanentPurchase",
                   style: const TextStyle(fontSize: 12, color: _gold),
                 )
               else if ((p['free_days_remaining'] as num? ?? 0) <= 0 &&
@@ -421,7 +429,7 @@ class _CollectionScreenState extends State<CollectionScreen>
     final all = (_data?['products'] as List? ?? []).cast<Map>();
     final selected = all.where(
       (p) => collector
-          ? (_data?['daily_ids'] as List? ?? []).contains(p['id']) &&
+          ? validOffer(p) && (_data?['daily_ids'] as List? ?? []).contains(p['id']) &&
                 p['visible'] == 1 &&
                 p['collector'] == 1
           : p['theme'] == _theme,
@@ -439,6 +447,8 @@ class _CollectionScreenState extends State<CollectionScreen>
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Column(
                 children: [
+                  if (_data?['blessing']?['active'] == true)
+                    BlessingPanel(receipt: _data!['blessing'] as Map),
                   if (!_signed)
                     TextButton.icon(
                       onPressed: () async {

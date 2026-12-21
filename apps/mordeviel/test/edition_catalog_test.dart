@@ -5,9 +5,9 @@ import 'package:mordeviel/cards/card_gallery.dart';
 import 'package:mordeviel/cards/classic_role.dart';
 
 void main() {
-  test('Les 19 familles ont deux fiches complètes, dont le titre de Maire', () {
-    expect(cardVariantRules, hasLength(38));
-    expect(variantRoleIds, hasLength(18));
+  test('Les 20 familles ont deux fiches complètes, dont le titre de Maire', () {
+    expect(cardVariantRules, hasLength(40));
+    expect(variantRoleIds, hasLength(19));
     for (final card in collectionCards) {
       for (final edition in ['intense', 'horror']) {
         final variant = cardVariant(card.id, edition)!;
@@ -21,7 +21,7 @@ void main() {
     }
   });
 
-  testWidgets('Les 38 rectos restent lisibles avec les caractères agrandis', (
+  testWidgets('Les 40 rectos restent lisibles avec les caractères agrandis', (
     tester,
   ) async {
     for (final card in collectionCards) {
@@ -48,7 +48,7 @@ void main() {
         );
         await tester.pump();
         expect(
-          find.text(cardVariant(card.id, ambience.asset)!['name']!),
+          find.text(cardVariant(card.id, ambience.asset)!['name']!.split(' · ').last),
           findsOneWidget,
         );
         expect(

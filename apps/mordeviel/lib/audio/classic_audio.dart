@@ -732,11 +732,20 @@ class ClassicAudio extends ChangeNotifier with WidgetsBindingObserver {
 
   static const _sage = VoiceProfile('sage', 'Sage', 'Prestige', '', 'sage/', isApproved: true);
   Object? _storyOwner;
-  void welcomeChest(Object owner, bool opened, bool Function() current) {
+  void welcomeChest(Object owner, bool opened, bool Function() current,
+      {bool loyalty = false, bool blessed = false, bool accessOnly = false}) {
     final line = opened ? 'welcome_gold.wav' : 'welcome_intro.wav';
+    bool available(String name) => !GameLanguage.instance.english ||
+        GameLanguage.instance.path('sage/$name') != null;
     _story([
       if (opened) (asset: 'prestige_chime.wav', profile: null),
-      if (!GameLanguage.instance.english || GameLanguage.instance.path('sage/$line') != null)
+      if (!opened && loyalty && available('loyalty.wav'))
+        (asset: 'loyalty.wav', profile: 'sage')
+      else if (!loyalty && !opened && available(line))
+        (asset: line, profile: 'sage'),
+      if (opened && blessed && available('blessing.wav'))
+        (asset: 'blessing.wav', profile: 'sage'),
+      if (opened && !accessOnly && available(line))
         (asset: line, profile: 'sage'),
     ], privateCue: true, owner: owner, isCurrent: current);
   }

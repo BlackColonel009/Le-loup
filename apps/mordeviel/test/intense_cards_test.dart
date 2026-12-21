@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mordeviel/cards/card_captions.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mordeviel/cards/card_gallery.dart';
 import 'package:mordeviel/cards/classic_role.dart';
@@ -41,7 +42,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Camp : ${role.camp}'), findsOneWidget);
-      expect(find.text(role.summary), findsOneWidget);
+      expect(find.text(cardCaption(id, 'intense', false)!), findsOneWidget);
       expect(find.text(role.name.split(' · ').last), findsOneWidget);
       expect(tester.takeException(), isNull);
     }

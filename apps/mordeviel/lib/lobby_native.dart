@@ -15,6 +15,7 @@ import 'services/game_background_session.dart';
 import 'social/social_notifications.dart';
 import 'content/prepare_room_content.dart';
 import 'social/social_api.dart';
+import 'community/mixed_cards.dart';
 import 'social/online_hub.dart';
 import 'night_panel.dart';
 import 'village/village_map.dart';
@@ -287,6 +288,27 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
         ),
       );
     }
+  }
+
+  Future<void> _selectEdition(String? value) async {
+    final host = _host;
+    if(value==null || host==null || _room==null)return;
+    final styles=<String,String>{};
+    if(value=='mixed'){
+      try {
+        final data=await SocialApi.instance.request('/community/mixed-cards',deviceToken:widget.communityToken);
+        styles.addAll(Map<String,String>.from(data['styles'] as Map));
+      } catch(_){
+        if(mounted)setState(()=>_error=mixedText('Connecte-toi et vérifie ta connexion pour charger tes cartes mixtes.', 'Sign in and check your connection to load your mixed cards.'));
+        return;
+      }
+    }
+    if(!mounted || host!=_host || _room==null)return;
+    if(!await prepareRoomContent(context,{..._room!,
+      'visual_pack':value=='mixed'?'classic':value,'card_styles':styles,
+    },playsAudio:true)||!mounted||host!=_host)return;
+    _nightCommand(()=>host.configure(Map.of(host.deck),campOnly:_room?['seer_camp_only']==true,
+      pack:value,cardStyles:styles));
   }
 
   Future<void> _editCardStyles() async {
@@ -1007,6 +1029,104 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
     }
   }
 
+  int _prepTab = 0;
+
+  Widget _preparation() {
+    if (_host == null || _room?['phase'] != 'lobby' || !hasRoomConfiguration(_room!)) {
+      return _section(VillageDestination.preparation);
+    }
+    final players = (_room!['players'] as List).cast<Map<String,dynamic>>();
+    final ready = players.where((p)=>p['ready']==true).length;
+    final total = Map<String,int>.from(_room!['deck'] as Map).values.fold<int>(0,(x,y)=>x+y);
+    final tabs = [mixedText('Salon','Room'),mixedText('Éditions','Editions'),mixedText('Composition','Lineup'),mixedText('Règles','Rules')];
+    const icons = [Icons.groups_rounded,Icons.style_rounded,Icons.view_carousel_rounded,Icons.tune_rounded];
+    return LayoutBuilder(builder: (context,box) {
+      final compact=box.maxHeight<340;
+      final controls=Row(children:[for(var i=0;i<4;i++)
+        Expanded(flex:i==2?13:10,child:InkWell(
+          onTap:()=>setState(()=>_prepTab=i),
+          child:Container(padding:const EdgeInsets.symmetric(vertical:7),decoration:BoxDecoration(
+            color:_prepTab==i?GameTheme.gold.withValues(alpha:.13):null,
+            border:Border(bottom:BorderSide(color:_prepTab==i?GameTheme.gold:GameTheme.line,width:2))),
+            child:Column(mainAxisSize:MainAxisSize.min,children:[
+              if(!compact)Icon(icons[i],size:20,color:_prepTab==i?GameTheme.gold:GameTheme.muted),
+              FittedBox(child:Text(tabs[i],style:TextStyle(fontSize:13,color:_prepTab==i?GameTheme.gold:GameTheme.muted,fontWeight:FontWeight.bold))),
+            ]))))]);
+      final footer=Container(color:GameTheme.panel,padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),child:Row(children:[
+        Expanded(child: Text(mixedText('$ready/${players.length} prêts · $total cartes','$ready/${players.length} ready · $total cards'),style:const TextStyle(fontSize:13,fontWeight:FontWeight.bold))),
+        const SizedBox(width:6),
+        Flexible(child: FilledButton.icon(
+              style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal:8)),
+              onPressed: players.any((p) => p['ready'] != true)
+                  ? () {
+                      try {
+                        _host!.startGame();
+                      } catch (error) {
+                        setState(() => _error = error.toString());
+                      }
+                    }
+                  : _room!['launch_error'] == null
+                  ? () async {
+                      final confirm = await showDialog<bool>(
+                        context: context,
+                        builder: (context) => AlertDialog(
+                          title: const LocalText('Distribuer les rôles ?'),
+                          content: Text(
+                            trf("{0} cartes seront distribuées secrètement. La composition sera verrouillée.", [total]),
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(context, false),
+                              child: const LocalText('Annuler'),
+                            ),
+                            FilledButton(
+                              onPressed: () => Navigator.pop(context, true),
+                              child: const LocalText('Distribuer'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirm == true && mounted) {
+                        if (!await prepareRoomContent(
+                              context,
+                              _room!,
+                              playsAudio: true,
+                            ) ||
+                            !mounted) {
+                          return;
+                        }
+                        try {
+                          _host!.startGame();
+                        } catch (error) {
+                          setState(() => _error = error.toString());
+                        }
+                      }
+                    }
+                  : null,
+              icon: const Icon(Icons.play_arrow),
+              label: Text(ready < players.length ? mixedText('Rappeler','Remind') : mixedText('Lancer la partie','Start game')),
+            )),
+      ]));
+      if(box.maxHeight<200) return ListView(children:[controls,footer,..._lobby(VillageDestination.preparation)]);
+      return Column(children:[controls,Expanded(child:KeyedSubtree(key:ValueKey(_prepTab),child:_section(VillageDestination.preparation))),footer]);
+    });
+  }
+
+  Widget _editionGrid() {
+    final selected=_room?['pack_label']??'classic';
+    final modes=editionColors.keys.toList();
+    return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      Text(mixedText('Choisis ton édition','Choose your edition'),style:Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height:10),
+      for(var i=0;i<4;i+=2) Padding(padding:const EdgeInsets.only(bottom:10),child:Row(children:[
+        for(final mode in modes.skip(i).take(2)) ...[
+          if(mode==modes[i+1]) const SizedBox(width:10),
+          Expanded(child:EditionTile(mode:mode,selected:mode==selected,onTap:()=>_selectEdition(mode))),
+        ]
+      ])),
+    ]);
+  }
+
   Widget _section(VillageDestination section) => LayoutBuilder(
     builder: (context, size) => ListView(
       key: section == VillageDestination.actions ? _listKey : ValueKey(section),
@@ -1014,7 +1134,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
       physics: section == VillageDestination.village && _mapPointerActive
           ? const NeverScrollableScrollPhysics()
           : null,
-      padding: const EdgeInsets.all(20),
+      padding: section==VillageDestination.village?const EdgeInsets.all(6):const EdgeInsets.all(20),
       children: spaceGameActions([
         if (_error != null)
           Card(
@@ -1036,13 +1156,73 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
           mapHeight: section == VillageDestination.village
               ? (size.maxWidth > size.maxHeight
                         ? size.maxHeight - 104
-                        : size.maxHeight * .74)
+                        : size.maxHeight - (_room?['phase']=='lobby'&&_host!=null?112:48))
                     .clamp(110, 760)
               : null,
         ),
       ]),
     ),
   );
+
+  final _spiritDockKey=GlobalKey<SpiritDockState>();
+  SpiritInbox _inbox=SpiritInbox();
+  Map? get _spiritData {
+    final game=_room?['game'] as Map?;
+    return _client != null && _nightPrivate?['alive']==false &&
+        _nightPrivate?['id']==_client?.id && game!=null &&
+        game['phase']!='ended' && _room?['spirit_mode']==true &&
+        (game['alive_ids'] as List?)?.contains(_client?.id)!=true &&
+        (_nightPrivate?['spirits'] is Map)
+        ? (_nightPrivate?['spirits'] as Map?) : null;
+  }
+
+  Widget _readySwitch(Map<String,dynamic> self,VillageDestination section) =>
+SwitchListTile(
+          key: const ValueKey('player-ready-control'),
+          title: const LocalText('Je suis prêt'),
+          subtitle: section==VillageDestination.village?null:const LocalText(
+            'Je confirme les règles. Je reste prêt en arrière-plan et une alerte m’avertira au lancement si les notifications sont autorisées.',
+          ),
+          dense:section==VillageDestination.village,
+          value: self['ready'] as bool,
+          onChanged: _connected
+              ? (value) async {
+                  if (!value ||
+                      await prepareRoomContent(
+                        context,
+                        _room!,
+                        playsAudio: widget.online,
+                      )) {
+                    if (mounted) _client!.setReady(value);
+                  }
+                }
+              : null,
+        );
+
+  Widget _villageWithSpirits(){
+    final data=_spiritData;
+    final game=_room?['game'] as Map?;
+    final self=(_room!['players'] as List).cast<Map<String,dynamic>>().where((p)=>p['id']==_client?.id).firstOrNull;
+    if(_client!=null && self!=null && _room!['phase']=='lobby'){
+      return Column(children:[
+        _readySwitch(self,VillageDestination.village),
+        Expanded(child:_section(VillageDestination.village)),
+      ]);
+    }
+    return SpiritDock(key:_spiritDockKey,inbox:_inbox,
+      enabled:_connected && game?['paused']!=true && _nightPrivate?['phase_revision']==game?['phase_revision'],
+      panel:data==null?null:SpiritPanel(
+        expanded:true, selfId:_client?.id,data:data,game:game!,
+        players:(_room!['players'] as List).cast<Map<String,dynamic>>(),
+        online:widget.online,
+        send:(action,value){
+          if(_spiritData==null||!_connected||game['paused']==true||game['phase_revision']!=_nightPrivate?['phase_revision'])return;
+          _client?.gameAction('spirit.$action',game['phase_revision'] as int,
+              target:action=='chat'?null:value,text:action=='chat'?value:null);
+        }),
+      child:_section(VillageDestination.village),
+    );
+  }
 
   Widget _villagePage() => VillageNavigation(
     room: _room,
@@ -1107,9 +1287,9 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
       if (_host is LocalHost) unawaited(_checkBotAdmin());
     },
     onCodex: () => showGameCodex(context, _room!),
-    village: _section(VillageDestination.village),
+    village: _villageWithSpirits(),
     actions: _section(VillageDestination.actions),
-    preparation: _section(VillageDestination.preparation),
+    preparation: _preparation(),
     councilChat: VillageChat(
       publicOnly: true,
       selfId: _client?.id,
@@ -1263,6 +1443,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
   }
 
   Future<void> _reset() async {
+    _prepTab = 0;
     _seenVoiceTips.clear();
     ClassicAudio.instance.leaveRoom();
     await _voice?.leave();
@@ -1283,6 +1464,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
     if (mounted) {
       setState(() {
         _room = null;
+        _inbox=SpiritInbox();
         _speakerReminderDismissed = false;
         _destination = VillageDestination.village;
         _role = null;
@@ -1593,7 +1775,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
   Widget build(BuildContext context) => PopScope(
     canPop: _room == null && !_busy,
     onPopInvokedWithResult: (didPop, result) async {
-      if (didPop) return;
+      if (didPop || _spiritDockKey.currentState?.collapse()==true) return;
       if (_room != null && _destination != VillageDestination.village) {
         setState(() => _destination = VillageDestination.village);
         return;
@@ -1975,11 +2157,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
         rawReactions = _nightPrivate?['reactions'];
       }
     }
-    final spirits = _client != null && _nightPrivate?['alive']==false &&
-        _nightPrivate?['id']==_client?.id && game!=null &&
-        game['phase']!='ended' && _room?['spirit_mode']==true &&
-        _nightPrivate?['phase_revision']==game['phase_revision']
-        ? (_nightPrivate?['spirits'] as Map?) : null;
+    final spirits = _spiritData;
     void sendSpirit(String action,String value){
       _client?.gameAction('spirit.$action',game!['phase_revision'] as int,
         target:action=='chat'?null:value,text:action=='chat'?value:null);
@@ -1992,31 +2170,11 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
           self != null &&
           !started &&
           [
-            VillageDestination.village,
             VillageDestination.preparation,
             VillageDestination.actions,
           ].contains(section))
-        SwitchListTile(
-          key: const ValueKey('player-ready-control'),
-          title: const LocalText('Je suis prêt'),
-          subtitle: const LocalText(
-            'Je confirme les règles. Je reste prêt en arrière-plan et une alerte m’avertira au lancement si les notifications sont autorisées.',
-          ),
-          value: self['ready'] as bool,
-          onChanged: _connected
-              ? (value) async {
-                  if (!value ||
-                      await prepareRoomContent(
-                        context,
-                        _room!,
-                        playsAudio: widget.online,
-                      )) {
-                    if (mounted) _client!.setReady(value);
-                  }
-                }
-              : null,
-        ),
-      if (_canAddBots &&
+        _readySwitch(self,section),
+      if (_canAddBots && (section!=VillageDestination.preparation || _prepTab==0) &&
           !started &&
           [
             VillageDestination.village,
@@ -2033,7 +2191,27 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
                 : tr('Ajouter des joueurs virtuels'),
           ),
         ),
-      if (section == VillageDestination.preparation) ...[
+      if (section == VillageDestination.preparation && (started || _host==null || _prepTab==0)) ...[
+        if(!started && _host!=null)
+          Container(
+            margin:const EdgeInsets.only(bottom:12),
+            padding:const EdgeInsets.all(16),
+            decoration:BoxDecoration(
+              borderRadius:BorderRadius.circular(18),
+              border:Border.all(color:GameTheme.gold.withValues(alpha:.5)),
+              image:const DecorationImage(image:AssetImage('assets/backgrounds/landscape.jpg'),fit:BoxFit.cover),
+            ),
+            child:Container(
+              padding:const EdgeInsets.symmetric(horizontal:14,vertical:10),
+              decoration:BoxDecoration(borderRadius:BorderRadius.circular(12),color:GameTheme.ink.withValues(alpha:.86)),
+              child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Text(tr('Code du salon'),style:const TextStyle(color:GameTheme.gold)),
+                SelectableText(_room!['code'] as String,style:Theme.of(context).textTheme.displaySmall?.copyWith(letterSpacing:4,fontWeight:FontWeight.bold)),
+                Text("${editionName(_room!['pack_label']??'classic')}   ·   ${trf('Maître du jeu : {0}',[_room!['host']])}"),
+              ]),
+            ),
+          )
+        else ...[
         Text(
           !started
               ? tr('Le village se rassemble')
@@ -2053,6 +2231,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
           style: Theme.of(context).textTheme.displaySmall,
         ),
         Text(trf("Maître du jeu : {0}", [_room!['host']])),
+        ],
         OutlinedButton.icon(
           onPressed: () => showGameCodex(context, _room!),
           icon: const Icon(Icons.menu_book),
@@ -2061,9 +2240,6 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
         const SizedBox(height: 16),
       ],
       if (section == VillageDestination.village) ...[
-        if (!started && _room?['spirit_mode']==true) Text('👻 $spiritTitle · $spiritRules'),
-        if (spirits!=null) IgnorePointer(ignoring:game?['paused']==true||!_connected,
-          child:SpiritPanel(selfId:_client?.id,data:spirits,game:game!,players:players,online:widget.online,send:sendSpirit)),
         ValueListenableBuilder<Set<String>>(
           valueListenable: _voiceSpeakers,
           builder: (context, speakers, _) => VillageMap(
@@ -2161,7 +2337,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
           ),
       ],
       if (section == VillageDestination.village ||
-          section == VillageDestination.preparation ||
+          (section == VillageDestination.preparation && (started || _host==null || _prepTab==0)) ||
           section == VillageDestination.actions) ...[
         if (_canAddBots) ...[
           if (_testBots != null || (_room?['bot_count'] as int? ?? 0) > 0)
@@ -2308,6 +2484,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
         if (_host != null) ...[
           const SizedBox(height: 16),
           if (!started) ...[
+            if(_prepTab==0) ...[
             if (!widget.online)
               InviteQrCard(
                 addresses: _addresses,
@@ -2351,66 +2528,29 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
               value: !(_room!['locked'] as bool),
               onChanged: (value) => _host!.setLocked(!value),
             ),
-            const Divider(),
-            VoiceSettings(
-              audio: ClassicAudio.instance,
-              onNarrationChange: _configureNarration,
-            ),
-            DropdownButtonFormField<String>(
-              isExpanded: true,
-              initialValue: _room?['visual_pack'] as String? ?? 'classic',
-              decoration: InputDecoration(
-                labelText: tr('Habillage du salon · gratuit'),
-              ),
-              items: const [
-                DropdownMenuItem(value: 'classic', child: LocalText('Classique')),
-                DropdownMenuItem(
-                  value: 'horror',
-                  child: LocalText('Horreur · Téléchargeable'),
-                ),
-                DropdownMenuItem(
-                  value: 'intense',
-                  child: LocalText('Intense Premium · Gratuit'),
-                ),
-              ],
-              onChanged: (value) async {
-                if (value != null) {
-                  if (!await prepareRoomContent(context, {
-                        ..._room!,
-                        'visual_pack': value,
-                      }, playsAudio: true) ||
-                      !mounted) {
-                    return;
-                  }
-                  _host!.configure(
-                    Map.of(_host!.deck),
-                    campOnly: _room?['seer_camp_only'] == true,
-                    pack: value,
-                  );
-                }
-              },
-            ),
-            const LocalText(
-              'Le décor est partagé. Les pouvoirs suivent chaque carte : consulte le Codex pour les variantes Intense/Horreur.',
-            ),
-            OutlinedButton.icon(
-              onPressed: _editSentences,
-              icon: const Icon(Icons.edit_outlined),
-              label: const LocalText('Modifier les sentences de la roue'),
-            ),
-            OutlinedButton.icon(
-              onPressed: _editCardStyles,
-              icon: const Icon(Icons.style_outlined),
-              label: const LocalText('Personnaliser les cartes · Mode Mixte'),
-            ),
             if (widget.online)
               OutlinedButton.icon(
                 onPressed: _inviteFriend,
                 icon: const Icon(Icons.person_add_alt),
                 label: const LocalText('Inviter un ami'),
               ),
+            ],
+            if(_prepTab==1) ...[
+              _editionGrid(),
+            if (_room!['pack_label']=='mixed')
+              Text(mixedText('Profil → Mes cartes mixtes · Modifie les exemplaires pour ce salon uniquement.', 'Profile → My mixed cards · Customize individual copies for this room only.')),
+            const LocalText(
+              'Le décor est partagé. Les pouvoirs suivent chaque carte : consulte le Codex pour les variantes Intense/Horreur.',
+            ),
+            OutlinedButton.icon(
+              onPressed: _editCardStyles,
+              icon: const Icon(Icons.style_outlined),
+              label: const LocalText('Personnaliser les cartes · Mode Mixte'),
+            ),
+            ],
+            if(_prepTab==2) ...[
             Text(
-              trf("Composition · {0} cartes / {1} joueurs", [total, players.length]),
+              mixedText('Répartition des rôles','Role distribution'),
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const LocalText(
@@ -2419,10 +2559,11 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
             for (final role in playableClassicRoles)
               ListTile(
                 contentPadding: EdgeInsets.zero,
+                leading: Image.asset(role.asset,width:35,height:50,fit:BoxFit.contain),
                 title: Text(role.name),
                 subtitle: Text(
                   role.id == 'villager' || role.id == 'werewolf'
-                      ? role.camp
+                      ? tr(role.camp)
                       : role.id == 'sisters'
                       ? tr('Village · Deux cartes ensemble')
                       : trf("{0} · Unique", [tr((role.camp).toString())]),
@@ -2462,6 +2603,18 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
                   ],
                 ),
               ),
+            ],
+            if(_prepTab==3) ...[
+              Text(mixedText('Règles et ambiance','Rules and atmosphere'),style:Theme.of(context).textTheme.titleLarge),
+            VoiceSettings(
+              audio: ClassicAudio.instance,
+              onNarrationChange: _configureNarration,
+            ),
+            OutlinedButton.icon(
+              onPressed: _editSentences,
+              icon: const Icon(Icons.edit_outlined),
+              label: const LocalText('Modifier les sentences de la roue'),
+            ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const LocalText('Variante Voyante : camp uniquement'),
@@ -2499,59 +2652,9 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
               value:_room!['spirit_mode']==true,
               onChanged:(value)=>_host!.configure(deck,campOnly:_room!['seer_camp_only']==true,spiritMode:value),
             ),
+            ],
             if (_room!['launch_error'] != null)
               LocalText(_room!['launch_error'] as String),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: players.any((p) => p['ready'] != true)
-                  ? () {
-                      try {
-                        _host!.startGame();
-                      } catch (error) {
-                        setState(() => _error = error.toString());
-                      }
-                    }
-                  : _room!['launch_error'] == null
-                  ? () async {
-                      final confirm = await showDialog<bool>(
-                        context: context,
-                        builder: (context) => AlertDialog(
-                          title: const LocalText('Distribuer les rôles ?'),
-                          content: Text(
-                            trf("{0} cartes seront distribuées secrètement. La composition sera verrouillée.", [total]),
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(context, false),
-                              child: const LocalText('Annuler'),
-                            ),
-                            FilledButton(
-                              onPressed: () => Navigator.pop(context, true),
-                              child: const LocalText('Distribuer'),
-                            ),
-                          ],
-                        ),
-                      );
-                      if (confirm == true && mounted) {
-                        if (!await prepareRoomContent(
-                              context,
-                              _room!,
-                              playsAudio: true,
-                            ) ||
-                            !mounted) {
-                          return;
-                        }
-                        try {
-                          _host!.startGame();
-                        } catch (error) {
-                          setState(() => _error = error.toString());
-                        }
-                      }
-                    }
-                  : null,
-              icon: const Icon(Icons.play_arrow),
-              label: const LocalText('Lancer et distribuer les rôles'),
-            ),
           ] else
             ExpansionTile(
               title: const LocalText('Distribution privée · MDJ'),
@@ -2569,6 +2672,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
                   ),
               ],
             ),
+          if(started || _prepTab==0) ...[
           const SizedBox(height: 12),
           const LocalText(
             'Garde cette application ouverte au premier plan. Le MDJ ne compte pas parmi les joueurs.',
@@ -2581,6 +2685,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
                 ListTile(dense: true, title: Text(line as String)),
             ],
           ),
+          ],
         ] else ...[
           const SizedBox(height: 16),
           Text(
@@ -2615,6 +2720,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
                   : tr('Les inscriptions sont ouvertes.'),
             ),
         ],
+        if (started || _host == null || _prepTab == 0) ...[
         const SizedBox(height: 24),
         Text(
           started
@@ -2695,6 +2801,7 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
           onPressed: _leaveRoom,
           child: LocalText(_host != null ? 'Fermer le salon' : 'Quitter le salon'),
         ),
+        ],
       ],
     ];
   }

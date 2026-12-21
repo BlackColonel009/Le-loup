@@ -54,6 +54,8 @@ class Store:
                 CREATE TABLE IF NOT EXISTS users (
                     id INTEGER PRIMARY KEY, nickname TEXT NOT NULL,
                     name_key TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, password TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS mixed_cards (
+                    user_id INTEGER PRIMARY KEY, styles TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS player_avatars (
                     user_id INTEGER PRIMARY KEY, avatar_id TEXT NOT NULL, photo TEXT);
                 CREATE TABLE IF NOT EXISTS avatar_unlocks (

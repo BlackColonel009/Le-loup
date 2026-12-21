@@ -311,6 +311,7 @@ class LocalHost implements GameHost {
   }
 
   Map<String, int> get deck => Map.unmodifiable(_deck);
+  bool _mixedMode = false;
   String _visualPack = 'classic';
   Map<String, String> _cardStyles = {};
   String get visualPack => _visualPack;
@@ -346,7 +347,7 @@ class LocalHost implements GameHost {
               (style) => !['classic', 'intense', 'horror'].contains(style),
             )))
       throw ArgumentError('Habillage de carte invalide.');
-    if (pack != null && !['classic', 'intense', 'horror'].contains(pack)) {
+    if (pack != null && !['classic', 'intense', 'horror', 'mixed'].contains(pack)) {
       throw ArgumentError('Pack inconnu ou indisponible.');
     }
     if (sentences != null &&
@@ -376,16 +377,15 @@ class LocalHost implements GameHost {
     _deck = {for (final id in roleIds) id: deck[id] ?? 0};
     seerCampOnly = campOnly;
     if (pack != null) {
-      if (pack != _visualPack && cardStyles == null) _cardStyles = {};
-      _visualPack = pack;
+      _mixedMode = pack == 'mixed';
+      _cardStyles = {};
+      _visualPack = _mixedMode ? 'classic' : pack;
     }
     if (cardStyles != null) _cardStyles = Map.of(cardStyles);
     _cardStyles.removeWhere((key, _) {
       final parts = key.split('#');
-      return parts.first != 'mayor' &&
-          ((_deck[parts.first] ?? 0) == 0 ||
-              parts.length == 2 &&
-                  int.parse(parts[1]) >= (_deck[parts.first] ?? 0));
+      return parts.length == 2 &&
+          int.parse(parts[1]) >= (_deck[parts.first] ?? 0);
     });
     if (sentences != null)
       _sentenceOptions = sentences.map((s) => s.trim()).toList();
@@ -583,7 +583,14 @@ class LocalHost implements GameHost {
     'host': nickname,
     'visual_pack': visualPack,
     'card_styles': Map.of(_cardStyles),
-    'pack_label': _cardStyles.values.any((style) => style != visualPack)
+    'pack_label': _mixedMode ||
+        (_cardStyles['mayor'] ?? visualPack) != visualPack ||
+        _deck.entries.any((entry) {
+          for (var i = 0; i < entry.value; i++) {
+            if (cardEdition(_cardStyles, entry.key, i, visualPack) != visualPack) return true;
+          }
+          return false;
+        })
         ? 'mixed'
         : visualPack,
     'narration_profile': narrationProfile,

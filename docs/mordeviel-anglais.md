@@ -1,5 +1,25 @@
 # Mordeviel en anglais
 
+## Cartes mixtes, préparation MDJ et chat des esprits
+
+Les nouveaux libellés français et anglais et les corrections de vocabulaire sont dans le client Flutter. Aucun nouveau média anglais. Le fichier ui.json de travail correspond à celui du pack dd9d2572892afd4c, dont l’archive locale a été vérifiée. Aucun besoin de régénérer le pack avant la compilation. Si Contabo sert une version antérieure, publier l’archive existante contenant les voix du Sage et la vidéo des Lunes. Vérifier GET /content/packs avec X-Mordeviel-Languages égal à 1. La version distante n’a pas été contrôlée. Les packs de Mère-grand restent indépendants.
+
+## Bénédiction du Créateur — pack local dd9d2572892afd4c
+
+Cette archive remplace la précédente et conserve la vidéo des Lunes. Les 442 entrées vérifiées incluent les voix anglaises `sage/loyalty.wav` et `sage/blessing.wav`. Les équivalents français et la planche `assets/rewards/blessing.png` sont embarqués. Archive sur D: dans Mordeviel_Unity/Mordeviel/English, SHA-256 `ef3d2284b7d01bed2d2db81c59566b3375e1af52dfe3beab66c601744a5895e6`.
+
+Publier ensemble le backend, le pack et un nouvel APK. Les anciens APK appellent la même route mais ne présentent pas les nouveaux droits. Aucune mise en production à ce stade.
+
+Le serveur crée creator_blessings au démarrage. L’ouverture du coffre accorde une fois par compte deux mois calendaires UTC (dernier jour si nécessaire), couvrant thèmes, cartes et voix Intense et Horreur. Les achats restent distincts. Si le compte a déjà reçu le coffre welcome, seuls les accès sont accordés. Sinon il reçoit aussi 1 800 Lunes d’or, 2 500 de bronze et jusqu’à trois stickers différents selon le stock non possédé. Le cadeau 0.3.5 reste séparé. La boutique et la collection affichent l’échéance locale. Un rappel en jeu apparaît à la première visite pendant les sept derniers jours sur chaque appareil.
+
+Vérifications locales effectuées sur serveur de test et dans Flutter (360 × 780). À vérifier sur téléphone après distribution, notamment le son en sortie de coffre et les salons avec un compte ancien.
+
+## Récompense de fin de partie — pack local 7115a75a4add12df
+
+Le pack contient 440 entrées. La seule nouvelle ressource depuis 73be5e2335216728 est `coin_rain.mp4` (« Here's your reward. You've earned it. »). Conserver cette vidéo dans `D:/Mordeviel_Unity/Mordeviel/English/` pour les générations suivantes. Les images restent identiques et le doublage du Sage remplace les deux phrases françaises après séparation de la voix et des bruitages.
+
+Publier le pack et distribuer un nouvel APK contenant le changement de `coin_reward_scene.dart`. Le français embarqué reste utilisé en français ou en l'absence de la vidéo anglaise. Tester le versement en anglais hors ligne après installation du pack, puis le retour au français. Archive locale `language-en-7115a75a4add12df.tar.gz` vérifiée, SHA-256 `4989f38a029e3407102222dd2bd0130e7eedb060b0300a6c827cc85575e01c04`. Aucun déploiement effectué.
+
 ## État du 16 décembre 2026 — première version locale
 
 Le français reste la langue embarquée. Les préférences audio, de visite et d’introduction permettent de reconnaître une installation existante. Si aucune trace ne subsiste, le choix initial réapparaît. Changement dans les réglages audio, rubrique Langue. Le pack actif est protégé de la suppression.

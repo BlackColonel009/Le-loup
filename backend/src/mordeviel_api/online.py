@@ -300,11 +300,11 @@ async def create_room(data: CreateRoom, request: Request):
         raise HTTPException(401,'Connecte-toi à la communauté pour publier un salon.')
     if not data.nickname.strip():
         raise HTTPException(422, "Pseudo requis.")
-    from .collection import require_room_access
-    require_room_access(request.app.state.community, account['id'] if account else None,
-                        'classic' if data.theme == 'mixed' else data.theme,
-                        {'villager': 'intense', 'werewolf': 'horror'} if data.theme == 'mixed' else {},
-                        {'villager': 1, 'werewolf': 1, 'seer': 1, 'witch': 1, 'hunter': 1})
+    from .collection import mixed_cards, require_room_access
+    styles = {}
+    if data.theme == "mixed" and account:
+        with request.app.state.community.db() as c:
+            styles = mixed_cards(c, account["id"])["styles"]
     async with rooms.lock:
         if len(rooms.engines) >= MAX_ROOMS:
             raise HTTPException(503, "Tous les salons sont occupés.")
@@ -331,10 +331,17 @@ async def create_room(data: CreateRoom, request: Request):
         engine.public_room = data.public
         engine.title = data.title.strip() or 'Le village de la nuit'
         engine.db = request.app.state.community
+        try:
+            require_room_access(engine.db, engine.owner_id,
+                                "classic" if data.theme == "mixed" else data.theme,
+                                styles, engine.snapshot["deck"])
+            await engine.command({"action": "configure", "deck": engine.snapshot["deck"],
+                                  "camp_only": engine.snapshot.get("seer_camp_only", False),
+                                  "pack": data.theme, "card_styles": styles})
+        except BaseException:
+            await engine.close()
+            raise
         rooms.engines[code] = engine
-        await engine.command({'action':'configure','deck':engine.snapshot['deck'],'camp_only':engine.snapshot.get('seer_camp_only',False),
-                              'pack':'classic' if data.theme=='mixed' else data.theme,
-                              'card_styles':{'villager':'intense','werewolf':'horror'} if data.theme=='mixed' else {}})
         from .social import invite_friends
         invite_friends(request.app.state.community,engine)
     return {
@@ -576,11 +583,21 @@ async def host_socket(socket: WebSocket, code: str):
                     raise ValueError('Le vocal doit d’abord être activé sur le serveur. Le chat écrit reste disponible.')
                 if action in {'configure', 'narration.configure', 'start'}:
                     from .collection import require_room_access
+                    pack = engine.snapshot.get("visual_pack", "classic")
+                    styles = engine.snapshot.get("card_styles", {})
+                    deck = engine.snapshot.get("deck", {})
+                    voice = engine.snapshot.get("narration_profile")
+                    if action == "configure":
+                        if command.get("pack") is not None:
+                            pack = command["pack"]
+                            styles = {}
+                        if command.get("card_styles") is not None:
+                            styles = command["card_styles"]
+                        deck = command.get("deck", deck)
+                    elif action == "narration.configure":
+                        voice = command.get("profile", voice)
                     require_room_access(socket.app.state.community, engine.owner_id,
-                        command.get('pack', engine.snapshot.get('visual_pack', 'classic')),
-                        command.get('card_styles', engine.snapshot.get('card_styles', {})),
-                        command.get('deck', engine.snapshot.get('deck', {})),
-                        command.get('profile', engine.snapshot.get('narration_profile')))
+                                        "classic" if pack == "mixed" else pack, styles, deck, voice)
                 result = await engine.command(command)
                 await socket.send_json(
                     {
