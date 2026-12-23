@@ -97,6 +97,17 @@ void main() {
       expect(restarted.pathFor('assets/stickers/classic/test.png'), isNull);
     },
   );
+  test('Un fichier tronqué ne permet plus de confirmer un pack', () async {
+    final s=store();
+    await s.refresh();
+    await s.install('test-pack');
+    final file=File(s.pathFor('assets/stickers/classic/test.png')!);
+    await file.writeAsBytes([0]);
+    await s.verifyInstalled({'test-pack'});
+    expect(s.installed('test-pack'),isFalse);
+    await s.install('test-pack');
+    expect(await file.readAsBytes(),payload);
+  });
   test('Une empreinte incorrecte ne publie jamais le fichier', () async {
     final s = store();
     await s.refresh();

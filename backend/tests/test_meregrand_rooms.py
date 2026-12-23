@@ -980,3 +980,170 @@ def test_sprint_cannot_refill_mist(client,monkeypatch):
         assert state['MistCharge']==.25
     t[0]+=25
     assert command(client,code,victim,0)['MistHits']==1
+
+
+def test_compact_room_snapshots(client):
+    code, player, other=enter(client)
+    path='/api/meregrand/rooms/'+code
+    auth=headers(player)
+    room=rooms._rooms[code]
+    room.update(phase=4,day_ends=rooms.time.time()+120)
+    for seat in room['seats'].values():
+        seat.update(role=1,position=[0.,0.,0.])
+    plain=client.get(path,headers=auth).json()
+    compact={**auth,'X-MG-Compact':'1','Accept-Encoding':'gzip'}
+    for r in (client.get(path,headers=compact),client.post(path+'/command',headers=compact,json={'command':11,'data':[0,0,0,90,4.2,0,0,0,1]})):
+        assert r.status_code==200 and r.headers['cache-control']=='no-store'
+        assert r.headers['content-encoding']=='gzip' and int(r.headers['x-mg-room-ms'])>=0
+        assert int(r.headers['content-length']) < len(r.content)
+        assert r.json().keys()==plain.keys() and r.json()['OwnName']==plain['OwnName']
+        assert not r.json()['Error'] and len(r.json()['Actors'])==2
+        print('MG_WIRE',len(r.content),r.headers['content-length'])
+    uncompressed=client.get(path,headers={**compact,'Accept-Encoding':'identity'})
+    assert 'content-encoding' not in uncompressed.headers and uncompressed.json()['Seats']==plain['Seats']
+
+
+def test_visual_alpha_move(client):
+    code, wolf, rubine=enter(client)
+    room=rooms._rooms[code]
+    now=rooms.time.time()
+    room.update(phase=5,night_ends=now+120,day_ends=now-10)
+    w,r=room['seats'].values()
+    w.update(role=2,position=[0.,0.,0.])
+    r.update(role=1,position=[0.,0.,0.])
+    move=[0.,0.,0.,90.,5.,0.,0.,0.,1.]
+    for value in (1,0,1):
+        assert not command(client,code,wolf,11,value,move)['Error']
+        actors=command(client,code,rubine,11,1,move)['Actors']
+        assert actors[0]['Alpha']==bool(value) and actors[0]['Form']==1
+        assert not actors[1]['Alpha'] and actors[1]['Form']==0
+    room.update(malefic_night=room['night_ends'],malefic_name=w['Name'])
+    actor=command(client,code,rubine,0)['Actors'][0]
+    assert actor['Form']==2 and not actor['Alpha']
+
+
+@pytest.mark.parametrize("artifact", [None,2,3])
+def test_jaw_hold(client,monkeypatch,artifact):
+    code, wolf, rubine=enter(client)
+    room=rooms._rooms[code]
+    w,r=room['seats'].values()
+    now=[rooms.time.time()]
+    monkeypatch.setattr(rooms.time,'time',lambda:now[0])
+    room.update(phase=5,night_ends=now[0]+90,day_ends=now[0]-5)
+    alpha=artifact is not None
+    w.update(role=2,position=[0.,0.,0.],alpha_visual=True,bag=rooms.economy.Bag())
+    if alpha:
+        w['bag'].items.append((rooms.economy.PRODUCTS[artifact],'found'))
+        use=client.post(f'/api/meregrand/rooms/{code}/command',headers=headers(wolf),
+            json={'command':33,'value':artifact,'text':'a'*32}).json()
+        assert not use['Error'] and w['alpha_until']==now[0]+(15 if artifact==2 else 20)
+    r.update(role=1,position=[0.,0.,1.])
+    def grab():
+        return client.post(f'/api/meregrand/rooms/{code}/command',headers=headers(wolf),
+            json={'command':24,'value':1,'text':r['Name']}).json()
+    assert grab()['Error']
+    move=[0.,0.,1.,0.,0.,0.,0.,0.,1.]
+    assert command(client,code,rubine,11,2,move)['Actors'][1]['Crouched']
+    r['position'][2]=2
+    assert grab()['Error']
+    r['position'][2]=1
+    w['yaw']=180
+    assert grab()['Error']
+    w['yaw']=0
+    r['hidden']=True
+    assert grab()['Error']
+    r['hidden']=False
+    r['level']=1
+    assert grab()['Error']
+    r['level']=-1
+    state=grab()
+    assert not state['Error'] and len(state['Jaws'])==1
+    assert set(state['Jaws'][0])=={'Wolf','Rubine','StartAt','EndAt'}
+    assert grab()['Error']
+    move[2]=1.2
+    other=command(client,code,rubine,11,2,move)
+    assert other['Jaws']==state['Jaws'] and other['Actors'][1]['Z']==1
+    assert r['hit_total']==(4 if alpha else 2)
+    assert command(client,code,wolf,28,1)['Error']
+    if artifact==2:
+        w['eliminated']=True
+    elif artifact==3:
+        room.update(phase=4,day_ends=now[0]+100)
+    else:
+        now[0]+=2.4
+    assert not command(client,code,rubine,0)['Jaws']
+    assert next(x for x in command(client,code,rubine,11,2,move)['Actors'] if x['Name']==r['Name'])['Z']==1.2
+
+
+def test_fast_motion_transport(client,monkeypatch):
+    import socket,struct,hmac,base64
+    with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as probe:
+        probe.bind(('127.0.0.1',0))
+        port=probe.getsockname()[1]
+    monkeypatch.setenv('MORDEVIEL_MG_UDP_PORT',str(port))
+    monkeypatch.setattr(rooms,'_motion_socket',None)
+    host=client.post('/api/meregrand/rooms',headers={'x-mg-motion':'1'},json={'nickname':'Logan','hostPlays':True}).json()
+    code=host['state']['Code']
+    guest=client.post(f'/api/meregrand/rooms/{code}/join',json={'nickname':'Rubine'}).json()
+    assert 'motionTicket' not in guest
+    room=rooms._rooms[code]
+    w,r=room['seats'].values()
+    room.update(phase=5,night_ends=rooms.time.time()+60,day_ends=rooms.time.time()-10)
+    w.update(role=2,position=[0.,0.,0.]);r.update(role=1,position=[0.,0.,1.])
+    key=base64.b64decode(host['motionTicket'])
+    def packet(seq,x):
+        raw=key[:8]+struct.pack('<IBB9f',seq,1,1,x,0,0,30,3,1,0,0,1)
+        return raw+hmac.digest(key[8:],raw,'sha256')
+    try:
+        with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as sock:
+            sock.settimeout(2)
+            sock.sendto(packet(1,.2),('127.0.0.1',port))
+            reply=sock.recv(1024)
+            assert len(reply)==112 and reply[:6]==struct.pack('<IBB',1,0,2)
+            assert reply[-32:]==hmac.digest(key[8:],reply[:-32],'sha256')
+            assert w['position'][0]==pytest.approx(.2)
+            w['udp_at']=0
+            assert rooms._motion_packet(packet(1,.1)) is None
+            assert rooms._motion_packet(packet(2,.1)[:-1]+bytes([packet(2,.1)[-1]^1])) is None
+            assert rooms._motion_packet(packet(3,900))[4]==1
+            assert w['position'][0]==pytest.approx(.2)
+            assert command(client,code,guest,0)['Actors'][0]['Alpha']
+            w['udp_at']=0
+            w['eliminated']=True
+            assert rooms._motion_packet(packet(4,.1)) is None
+    finally:
+        rooms._motion_socket.close()
+
+
+def test_melee_bounded_rewind(client):
+    code,wolf,rubine=enter(client)
+    room=rooms._rooms[code]
+    now=rooms.time.time()
+    room.update(phase=5,night_ends=now+80,day_ends=now-5)
+    w,r=room['seats'].values()
+    w.update(role=2,position=[0.,0.,0.],yaw=0.)
+    r.update(role=1,position=[0.,0.,2.3],level=-1)
+    r['movement_history']=[(rooms.time.monotonic()-.17,-1,0.,0.,1.6)]
+    rooms._strike(room,w,1,r['Name'],now,.14)
+    assert r['hit_total']==2
+    r['movement_history']=[(rooms.time.monotonic()-.7,-1,0.,0.,1.6)]
+    rooms._strike(room,w,1,r['Name'],now+1,.7)
+    assert r['hit_total']==2
+
+
+def test_motion_fallback_and_checkpoint(client,monkeypatch):
+    monkeypatch.setenv('MORDEVIEL_MG_UDP_PORT','0')
+    host=client.post('/api/meregrand/rooms',headers={'x-mg-motion':'1'},
+                     json={'nickname':'Logan','hostPlays':True}).json()
+    assert 'motionTicket' not in host
+    code=host['state']['Code']
+    room=rooms._rooms[code]
+    room.update(phase=4,day_ends=rooms.time.time()+90)
+    seat=room['seats'][host['token']]
+    seat.update(role=1,position=[0.,0.,0.])
+    assert not command(client,code,host,11,0,[.1,0,0,90,2,0,0,0,1])['Error']
+    save=json.dumps({'hp':5,'hits':0})
+    result=client.post(f'/api/meregrand/rooms/{code}/command',headers=headers(host),
+                       json={'command':0,'checkpoint':save}).json()
+    assert not result['Error'] and seat['checkpoint']==save
+    assert seat['position']==[.1,0,0]

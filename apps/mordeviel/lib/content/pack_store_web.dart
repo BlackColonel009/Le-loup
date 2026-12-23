@@ -8,6 +8,7 @@ class PackStore extends ChangeNotifier {
       'Les packs téléchargeables sont disponibles dans l’application native.';
   String? pathFor(String asset) => null;
   bool installed(String id) => false;
+  Future<void> verifyInstalled(Iterable<String> ids) async {}
   Future<void> initialize() async {}
   Future<void> refresh() async {}
   Future<void> ensureAsset(String asset) async {}

@@ -1,4 +1,10 @@
 """Preparation rooms for the Unity game, separate from classic-game roles."""
+import gzip
+import base64
+import hmac
+import socket
+import struct
+from time import perf_counter
 import hashlib
 from . import meregrand_economy as economy
 from collections import Counter
@@ -209,7 +215,192 @@ def _impact(room, source, kind, now, victim=None):
     del entries[:-64]
 
 
-def _strike(room, wolf, kind, name, now):
+def _advance_jaws(room, now):
+    active = []
+    for jaw in room.get('jaws', ()):
+        w, r = (room['seats'].get(jaw[k]) for k in ('w', 'r'))
+        if (room['phase'] == 5 and now < min(jaw['EndAt'], room['night_ends'])
+                and _eligible(w) and _eligible(r) and not w.get('offline') and not r.get('offline')):
+            active.append(jaw)
+    room['jaws'] = active
+
+
+def _jaw_start(room, token, name, now):
+    w = room['seats'][token]
+    key, r = next(((k,p) for k,p in room['seats'].items() if p['Name']==name), (None,None))
+    denied = 'Saisie indisponible.'
+    if (room['phase'] != 5 or now >= room['night_ends'] or not _eligible(w) or w['role'] != 2
+            or w.get('hidden') or now < w.get('next_hit', 0)
+            or (room.get('malefic_night') == room['night_ends'] and room.get('malefic_name') == w['Name'])
+            or not _eligible(r) or r['role'] != 1 or r.get('hidden') or not r.get('crouched')
+            or time.monotonic()-r['motion_at'] > 1.5 or w.get('level',-1)!=r.get('level',-1)
+            or (room.get('grab_duel') or {}).get('Rubine') == name
+            or any(j['r']==key or j['w']==token for j in room['jaws'])):
+        return denied
+    dx,dy,dz = (x-y for x,y in zip(r['position'],w['position']))
+    d = math.hypot(dx,dz)
+    yaw = math.radians(w['yaw'])
+    if d < .01 or d*d+dy*dy >= 2.25 or dx*math.sin(yaw)+dz*math.cos(yaw) < .35*d:
+        return denied
+    alpha = w.get('alpha_until',0)>now
+    w.update(next_hit=now+3.5, speed=0.)
+    r.update(speed=0., crouched=False, hit_kind=2 if alpha else 1,
+             hit_total=r.get('hit_total',0)+(4 if alpha else 2))
+    room['jaws'].append(dict(w=token,r=key,Wolf=w['Name'],Rubine=name,StartAt=now,EndAt=now+2.35))
+    _impact(room,w,r['hit_kind'],now,r)
+    return ''
+
+
+def _checkpoint(seat, checkpoint):
+    # Opaque private inventory, never used to authorize a command or award currency.
+    if checkpoint:
+        try:
+            saved = json.loads(checkpoint)
+        except (ValueError, RecursionError):
+            saved = None
+        if (isinstance(saved, dict) and type(saved.get('hp')) is int and 1 <= saved['hp'] <= 12
+                and type(saved.get('hits')) is int and 0 <= saved['hits'] <= seat.get('hit_total', 0)):
+            seat['checkpoint'] = checkpoint
+            seat['lethal_at'] = saved['hits'] + saved['hp']
+
+
+def _move(room,seat,value,payload):
+    now = time.monotonic()
+    elapsed = min(2, max(0, now - seat['motion_at']))
+    if (len(payload) not in (5, 6, 7, 8, 9) or (len(payload)==9 and not 0 <= payload[8] <= 1) or (len(payload) >= 6 and payload[5] not in (0, 1, 2)) or (len(payload) >= 7 and payload[6] not in (0, 1)) or any(not math.isfinite(n) for n in payload)
+            or (len(payload) >= 8 and (not payload[7].is_integer() or abs(payload[7]) > 16777215))
+            or any(abs(n) > 10000 for n in payload[:3]) or not 0 <= payload[4] <= 7
+            or sum((payload[i] - seat['position'][i]) ** 2 for i in (0, 2)) > (7 * elapsed + .35) ** 2
+            or abs(payload[1] - seat['position'][1]) > 8 * elapsed + 1):
+        return 'Déplacement refusé.'
+    else:
+        # A sprint may lower the budget. Only server time in safety can refill it.
+        if len(payload)==9 and 'mist_charge' in seat:
+            seat['mist_charge']=min(seat['mist_charge'],payload[8])
+        # Two accepted inputs can share a coarse monotonic clock tick.
+        # Keep their playback order without granting extra movement time.
+        seat['crouched']=len(payload)==9 and value==2 and seat['role']==1 and payload[6]==0
+        # Cosmetic only. The server still owns faction and malefic status.
+        if len(payload)==9:
+            seat['alpha_visual']=room['phase']==5 and seat['role']==2 and value==1
+        stamp = max(now, seat['motion_at'] + 0.0001)
+        seat['position'], seat['yaw'], seat['speed'], seat['motion_at'] = payload[:3], payload[3] % 360, payload[4], stamp
+        seat['step_surface'] = int(payload[5]) if len(payload) >= 6 else 0
+        key = int(payload[7]) if len(payload) >= 8 and payload[6] else 0
+        busy = key and any(p is not seat and _eligible(p) and p.get('hide_key') == key
+                           for p in room['seats'].values())
+        seat['denied_hide'], seat['hide_key'] = (key, 0) if busy else (0, key)
+        seat['hidden'] = len(payload) >= 7 and payload[6] == 1 and not busy
+        history=seat.setdefault('movement_history',deque(maxlen=16))
+        history.append((now,seat.get('level',-1),*payload[:3]))
+    return ''
+
+
+# The HTTP session remains the authority. UDP conveys short-lived motion only.
+_motion_socket = None
+_motion_peers = {}
+_motion_input = struct.Struct('<QIBB9f')
+_motion_actor = struct.Struct('<Qd5fB')
+
+
+def _motion_packet(packet):
+    if len(packet)!=_motion_input.size+32:
+        return
+    key,seq,mode,appearance,*values=_motion_input.unpack_from(packet)
+    with _lock:
+        link=_motion_peers.get(key)
+        if link is None:
+            return
+        code,token,secret=link
+        room=_rooms.get(code)
+        seat=room and room['seats'].get(token)
+        if not seat or seat.get('motion_id')!=key:
+            _motion_peers.pop(key,None)
+            return
+        now=time.monotonic()
+        if (seq<=seat.get('motion_seq',0) or now-seat.get('udp_at',-1)<.022
+                or now-seat['seen']>8 or mode>1 or appearance>2
+                or not secrets.compare_digest(packet[-32:],hmac.digest(secret,packet[:-32],'sha256'))):
+            return
+        seat.update(motion_seq=seq,udp_at=now)
+        if room['phase'] not in (4,5) or not _eligible(seat):
+            return
+        _advance_jaws(room,time.time())
+        held=any(token in (j['w'],j['r']) for j in room['jaws'])
+        denied=mode==1 and not held and bool(_move(room,seat,appearance,values))
+        rows=bytearray()
+        for p in room['seats'].values():
+            if not _eligible(p) or now-p['seen']>=5 or (p is not seat and p.get('hidden')):
+                continue
+            identity=p.get('motion_name')
+            if identity is None:
+                identity=int.from_bytes(hashlib.sha256(p['Name'].encode()).digest()[:8],'little')
+                p['motion_name']=identity
+            flags=p.get('step_surface',0) | (4 if p.get('alpha_visual') else 0) | (8 if p.get('crouched') else 0)
+            rows.extend(_motion_actor.pack(identity,p['motion_at'],*p['position'],p['yaw'],p['speed'],flags))
+        result=struct.pack('<IBB',seq,int(denied),len(rows)//_motion_actor.size)+rows
+    return result+hmac.digest(secret,result,'sha256')
+
+
+def _motion_loop(sock):
+    while True:
+        try:
+            packet,address=sock.recvfrom(128)
+            reply=_motion_packet(packet)
+            if reply:
+                sock.sendto(reply,address)
+        except OSError:
+            if sock.fileno()<0:
+                return
+        except (KeyError,TypeError,ValueError,OverflowError,struct.error):
+            continue
+
+
+def _enrollment(request,code,seat,token,state):
+    global _motion_socket
+    result={'token':token,'state':state}
+    old=seat.pop('motion_id',None)
+    if old is not None:
+        _motion_peers.pop(old,None)
+    if request.headers.get('x-mg-motion')!='1' or seat['Observer']:
+        return result
+    try:
+        port=int(os.getenv('MORDEVIEL_MG_UDP_PORT','0'))
+        if not 1<=port<=65535:
+            return result
+        if _motion_socket is None:
+            sock=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
+            try:
+                sock.bind(('0.0.0.0',port))
+                threading.Thread(target=_motion_loop,args=(sock,),daemon=True,name='MG-motion').start()
+            except (OSError,RuntimeError):
+                sock.close()
+                return result
+            _motion_socket=sock
+    except (OSError,ValueError):
+        return result
+    for k,(c,t,_) in list(_motion_peers.items()):
+        if c not in _rooms or t not in _rooms[c]['seats']:
+            del _motion_peers[k]
+    raw=secrets.token_bytes(40)
+    key=int.from_bytes(raw[:8],'little')
+    ref=next(t for t,p in _rooms[code]['seats'].items() if p is seat)
+    _motion_peers[key]=(code,ref,raw[8:])
+    seat.update(motion_id=key,motion_seq=0,udp_at=-1)
+    result.update(motionPort=_motion_socket.getsockname()[1],motionTicket=base64.b64encode(raw).decode())
+    return result
+
+
+def _past_position(p, rewind):
+    if rewind>0:
+        at=time.monotonic()-min(.25,rewind)
+        for stamp,level,x,y,z in reversed(p.get('movement_history',())):
+            if stamp<=at and at-stamp<=.12 and level==p.get('level',-1) and math.dist((x,y,z),p['position'])<=2:
+                return x,y,z
+    return p['position']
+
+
+def _strike(room, wolf, kind, name, now, rewind=0):
     if (room['phase'] != 5 or not _eligible(wolf) or wolf['role'] != 2
             or kind not in (1, 2, 3) or now < wolf.get('next_hit', 0)
             or now >= room['night_ends']):
@@ -227,10 +418,10 @@ def _strike(room, wolf, kind, name, now):
     wolf['next_hit'] = now + (.6 if kind == 1 else 1.1)
     _impact(room, wolf, kind, now)
     for p in room['seats'].values():
-        if (not _eligible(p) or p['role'] != 1 or p.get('hidden') or duel.get('Rubine') == p['Name']
+        if (not _eligible(p) or p['role'] != 1 or p.get('hidden') or duel.get('Rubine') == p['Name'] or any(j['Rubine']==p['Name'] for j in room.get('jaws',()))
                 or (not jump and p['Name'] != name)):
             continue
-        dx, dy, dz = (a-b for a, b in zip(p['position'], wolf['position']))
+        dx, dy, dz = (a-b for a, b in zip(_past_position(p,0 if jump else rewind), wolf['position']))
         distance = math.hypot(dx, dz)
         if abs(dy) > 1.2 or distance > (5 if jump else 1.75):
             continue
@@ -547,7 +738,12 @@ def _loot_command(room, seat, cmd, value, payload, nonce):
     now = time.time()
     if cmd == 27:
         d = room.get('drops', {}).get(value)
-        if not d or payload != [d['level']] or math.dist(d['position'], seat['position']) > 1.8:
+        if not d or payload != [d['level']] or seat.get('level',-1) != d['level']:
+            return 'Dépouille inaccessible.'
+        # The last accepted position may be mid-jump. Never accept a new
+        # position from the claimant or increase the horizontal reach.
+        dx,dy,dz=(v-p for v,p in zip(d['position'],seat['position']))
+        if dx*dx+dz*dz > 1.8**2 or not -1.8 <= dy <= 3.0:
             return 'Dépouille inaccessible.'
         victim = d['victim']
         if bool(victim.get('account_id')) != bool(seat.get('account_id')):
@@ -582,6 +778,8 @@ def _loot_command(room, seat, cmd, value, payload, nonce):
         if cmd == 33:
             if not 0 <= value < len(economy.PRODUCTS) or not bag.consume(economy.PRODUCTS[value]):
                 return 'Objet indisponible.'
+            if value in (2,3) and room['phase']==5 and seat['role']==2:
+                seat['alpha_until']=min(room['night_ends'],time.time()+(15 if value==2 else 20))
             if 4<=value<10:
                 received=seat.get('mist_hits',0)+seat.get('hit_total',0)
                 seat['mist_food']=min(received+6,seat.get('mist_food',0)+1)
@@ -665,6 +863,7 @@ def _snapshot(code, room, seat, error='', request=None):
         _persist_finished_match(request, room)
     now = time.time()
     _advance_grab_duel(room, now)
+    _advance_jaws(room, now)
     _capture_drops(room)
     duel = room.get('grab_duel')
     actors = []
@@ -678,7 +877,7 @@ def _snapshot(code, room, seat, error='', request=None):
                 form = 2 if (room.get('malefic_night') == room.get('night_ends')
                              and room.get('malefic_name') == player['Name']) else 1
             offline = time.monotonic() - player['seen'] >= 5
-            actor = {'Name': player['Name'], 'Start': player['start'], 'Form': form, 'Offline': offline,
+            actor = {'Name': player['Name'], 'Start': player['start'], 'Form': form, 'Crouched': player.get('crouched',False), 'Alpha': form==1 and player.get('alpha_visual',False), 'Offline': offline,
                      'X': x, 'Y': y, 'Z': z, 'Yaw': player['yaw'], 'MotionAt': player['motion_at'], 'Speed': 0 if offline else player['speed'],
                      'StepSurface': player.get('step_surface', 0) if time.monotonic() - player['motion_at'] < .8 and player['speed'] > .18 else 0,
                      'Hidden': player.get('hidden', False), 'HitTotal': player.get('hit_total', 0),
@@ -701,6 +900,7 @@ def _snapshot(code, room, seat, error='', request=None):
                                        X=x,Y=y,Z=z,Yaw=yaw,MotionAt=at,Speed=0))
     # A public seat is intentionally constructed without the secret role field.
     return {**_private_loot(room, seat), 'Code': code, 'RoomName': room.get('name', ''), 'Phase': room['phase'], 'WolfCount': room['wolves'],
+                'Jaws': [{k:j[k] for k in ('Wolf','Rubine','StartAt','EndAt')} for j in room['jaws']],
                 'GrabDuel': ({k: duel[k] for k in ('Id', 'Wolf', 'Rubine', 'StartAt', 'EndAt', 'WolfPresses', 'RubinePresses', 'Result')} if duel else None),
                 'Traps': room.get('traps', []),
                 'Seats': [{'Name': p['Name'], 'IsHost': p['IsHost'], 'Observer': p['Observer'],
@@ -1143,7 +1343,7 @@ def create(data: Entrance, request: Request, authorization: str = Header(default
                     'event_log': [], 'recorded': False}
         _record_event(room, 'Le salon est ouvert', 'La partie se prépare dans la clairière.')
         _rooms[code] = room
-        return {'token': token, 'state': _snapshot(code, room, seat, request=request)}
+        return _enrollment(request,code,seat,token,_snapshot(code, room, seat, request=request))
 
 
 @router.post('/{code}/join')
@@ -1165,7 +1365,7 @@ def join(code: str, data: Entrance, request: Request, authorization: str = Heade
         token = secrets.token_urlsafe(32)
         room['seats'][token] = seat
         room['active'] = time.monotonic()
-        return {'token': token, 'state': _snapshot(code, room, seat, request=request)}
+        return _enrollment(request,code,seat,token,_snapshot(code, room, seat, request=request))
 
 
 @router.get('/access/open')
@@ -1226,14 +1426,34 @@ def resume(code: str, data: dict, request: Request, authorization: str = Header(
         snapshot['Checkpoint'] = seat.get('checkpoint', '')
         snapshot['ResumePosition'] = seat['position']
         snapshot['ResumeHideKey'] = seat.get('hide_key', 0) if seat.get('hidden') else 0
-        return {'token': seat['credential'], 'state': snapshot}
+        return _enrollment(request,code,seat,seat['credential'],snapshot)
+
+
+def _wire_snapshot(request, state):
+    if request.headers.get('x-mg-compact') != '1':
+        return state
+    # Freeze mutable lists under the room lock. Compress after releasing it.
+    return json.dumps(state, ensure_ascii=False, allow_nan=False, separators=(',', ':')).encode()
+
+
+def _send_snapshot(request, data, started):
+    if not isinstance(data,bytes):
+        return data
+    headers={'Cache-Control':'no-store', 'Vary':'Authorization, Accept-Encoding, X-MG-Compact'}
+    if len(data)>=1024 and 'gzip' in request.headers.get('accept-encoding','').lower().replace(' ','').split(','):
+        data=gzip.compress(data,compresslevel=1)
+        headers['Content-Encoding']='gzip'
+    headers['X-MG-Room-ms']=str(round(1000*(perf_counter()-started)))
+    return Response(data,media_type='application/json',headers=headers)
 
 
 @router.get('/{code}')
 def poll(code: str, request: Request, authorization: str | None = Header(default=None)):
+    started=perf_counter()
     with _lock:
         room, seat, _ = _resolve(code, authorization)
-        return _snapshot(code, room, seat, request=request)
+        data_out=_wire_snapshot(request,_snapshot(code, room, seat, request=request))
+    return _send_snapshot(request,data_out,started)
 
 
 
@@ -1254,19 +1474,25 @@ def _try_load(room):
 
 @router.post('/{code}/command')
 def command(code: str, data: Command, request: Request, authorization: str | None = Header(default=None)):
+    started=perf_counter()
     with _lock:
         room, seat, token = _resolve(code, authorization)
         cmd, value, error = data.command, data.value, ''
         payload = data.data
         _advance_phase(room)
         waiting = room['phase'] == 0
-        if cmd == 0:
-            pass
+        _advance_jaws(room,time.time())
+        held=any(token in (j['w'],j['r']) for j in room['jaws'])
+        if held and cmd not in (0,17,18,23):
+            if cmd!=11:
+                error='Saisie en cours.'
+        elif cmd == 0:
+            _checkpoint(seat,data.checkpoint)
         elif cmd == 18:
             if room['phase'] not in (4, 5) or seat['Observer'] or seat.get('eliminated'):
                 error = 'Élimination indisponible.'
             else:
-                _combat_death(room, seat, value if -1 <= value <= 3 else -1)
+                _combat_death(room, seat, seat.get('level', -1))
                 _finish_combat(room)
         elif (seat.get('eliminated') and cmd == 11 and room['phase'] == 5 and len(payload)==5
               and all(math.isfinite(x) and abs(x)<=10000 for x in payload)):
@@ -1278,7 +1504,9 @@ def command(code: str, data: Command, request: Request, authorization: str | Non
         elif cmd in (29, 30):
             error = _trap_command(room, seat, cmd, value, payload)
         elif cmd == 28:
-            _strike(room, seat, value, data.text, time.time())
+            _strike(room, seat, value, data.text, time.time(), payload[0] if len(payload)==1 and math.isfinite(payload[0]) else 0)
+        elif cmd == 24 and value == 1:
+            error = _jaw_start(room,token,data.text,time.time())
         elif cmd == 24:
             now = time.time()
             _advance_grab_duel(room, now)
@@ -1287,7 +1515,7 @@ def command(code: str, data: Command, request: Request, authorization: str | Non
                     or room.get('malefic_night') != room.get('night_ends') or room.get('malefic_name') != seat['Name']
                     or not _eligible(target) or target['role'] != 1 or target.get('hidden')
                     or sum((seat['position'][i] - target['position'][i]) ** 2 for i in range(3)) > 2.0 ** 2
-                    or room.get('grab_duel')):
+                    or room.get('grab_duel') or any(j['r']==target_token for j in room['jaws'])):
                 error = 'Saisie indisponible.'
             else:
                 duel_id = room.get('grab_duel_sequence', 0) + 1
@@ -1413,38 +1641,9 @@ def command(code: str, data: Command, request: Request, authorization: str | Non
                 for p in room['seats'].values():
                     p['motion_at'] = time.monotonic()
         elif cmd == 11 and room['phase'] in (4, 5) and not seat['Observer']:
-            now = time.monotonic()
-            elapsed = min(2, max(0, now - seat['motion_at']))
-            if (len(payload) not in (5, 6, 7, 8, 9) or (len(payload)==9 and not 0 <= payload[8] <= 1) or (len(payload) >= 6 and payload[5] not in (0, 1, 2)) or (len(payload) >= 7 and payload[6] not in (0, 1)) or any(not math.isfinite(n) for n in payload)
-                    or (len(payload) >= 8 and (not payload[7].is_integer() or abs(payload[7]) > 16777215))
-                    or any(abs(n) > 10000 for n in payload[:3]) or not 0 <= payload[4] <= 7
-                    or sum((payload[i] - seat['position'][i]) ** 2 for i in (0, 2)) > (7 * elapsed + .35) ** 2
-                    or abs(payload[1] - seat['position'][1]) > 8 * elapsed + 1):
-                error = 'Déplacement refusé.'
-            else:
-                # A sprint may lower the budget. Only server time in safety can refill it.
-                if len(payload)==9 and 'mist_charge' in seat:
-                    seat['mist_charge']=min(seat['mist_charge'],payload[8])
-                # Two accepted inputs can share a coarse monotonic clock tick.
-                # Keep their playback order without granting extra movement time.
-                stamp = max(now, seat['motion_at'] + 0.0001)
-                seat['position'], seat['yaw'], seat['speed'], seat['motion_at'] = payload[:3], payload[3] % 360, payload[4], stamp
-                # Opaque private inventory, never used to authorize a command or award currency.
-                if data.checkpoint:
-                    try:
-                        saved = json.loads(data.checkpoint)
-                    except (ValueError, RecursionError):
-                        saved = None
-                    if (isinstance(saved, dict) and type(saved.get('hp')) is int and 1 <= saved['hp'] <= 12
-                            and type(saved.get('hits')) is int and 0 <= saved['hits'] <= seat.get('hit_total', 0)):
-                        seat['checkpoint'] = data.checkpoint
-                        seat['lethal_at'] = saved['hits'] + saved['hp']
-                seat['step_surface'] = int(payload[5]) if len(payload) >= 6 else 0
-                key = int(payload[7]) if len(payload) >= 8 and payload[6] else 0
-                busy = key and any(p is not seat and _eligible(p) and p.get('hide_key') == key
-                                   for p in room['seats'].values())
-                seat['denied_hide'], seat['hide_key'] = (key, 0) if busy else (0, key)
-                seat['hidden'] = len(payload) >= 7 and payload[6] == 1 and not busy
+            error = _move(room,seat,value,payload)
+            if not error:
+                _checkpoint(seat,data.checkpoint)
         elif cmd == 13 and room['phase'] == 5 and not seat['Observer'] and seat['role'] == 2 and time.time() < room.get('night_ends', 0):
             if room.get('malefic_night') != room['night_ends']:
                 room['malefic_night'] = room['night_ends']
@@ -1518,10 +1717,12 @@ def command(code: str, data: Command, request: Request, authorization: str | Non
                 if point is None:
                     error = 'Passage occupé.'
                 else:
+                    seat.pop('movement_history',None)
                     seat.update(position=point, speed=0., motion_at=time.monotonic(), hide_key=0, level=route['level'])
         else:
             error = 'Commande indisponible.'
-        return _snapshot(code, room, seat, error, request=request)
+        data_out=_wire_snapshot(request,_snapshot(code, room, seat, error, request=request))
+    return _send_snapshot(request,data_out,started)
 
 
 @router.delete('/{code}')

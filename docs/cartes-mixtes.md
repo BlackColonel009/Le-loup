@@ -23,3 +23,11 @@ Le carnet de joueur et le profil communautaire ouvrent le même éditeur. Le gui
 La préparation du MDJ propose Salon, Éditions, Composition et Règles. Le compteur de joueurs prêts et le nombre de cartes restent visibles dans le pied de page. Rappeler prévient les retardataires. Lancer la partie ouvre la confirmation dès que la composition est valide et les joueurs prêts.
 
 Les contrôles portent sur les trois éditions, la Voyante mixte, le retour au Classique, la séparation des comptes, les droits du Maire, l’expiration et les onglets. Captures Flutter simulées en français et anglais aux formats 390 × 844 et 340 × 740 dans D:/Mordeviel_Unity/Mordeviel/Apercus/CartesMixtes. Validation sur téléphone et déploiement à faire.
+
+## Vérification des packs et vignettes
+
+Depuis la liste des salons, le contrôle précède la connexion aux salons quotidiens. Une entrée par code ou invitation vérifie les réglages reçus du salon. La confirmation Prêt contrôle de nouveau les packs requis. Si le MDJ ajoute une édition pendant un téléchargement, les nouvelles dépendances sont vérifiées avant confirmation. Le joueur peut ouvrir la rubrique Téléchargements avec les packs manquants prioritaires. Annuler ne confirme pas le joueur.
+
+Les cartes Intense et Horreur utilisent leurs propres fichiers dans Composition / Lineup. En mode Mixte, la personnalisation de chaque exemplaire prime sur le choix du rôle puis sur le décor. Les éditions distinctes d’un même rôle sont représentées par des vignettes superposées. Les vidéos de dévoration et les poses de victoire restent facultatives.
+
+Les contrôles locaux vérifient la présence et la taille des fichiers selon le catalogue installé. Pour la publication, tester sur Android depuis un compte sans packs, puis avec un téléchargement interrompu et après une reprise.

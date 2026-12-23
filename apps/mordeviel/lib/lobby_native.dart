@@ -34,6 +34,7 @@ import 'cards/classic_role.dart';
 import 'design/action_spacing.dart';
 import 'cards/card_gallery.dart';
 import 'cards/game_codex.dart';
+import 'cards/lineup_thumbnail.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:local_host/local_host.dart';
@@ -1176,6 +1177,26 @@ class _LocalLobbyScreenState extends State<LocalLobbyScreen>
         ? (_nightPrivate?['spirits'] as Map?) : null;
   }
 
+  bool _checkingReady=false;
+  Future<void> _confirmReady(bool ready) async {
+    final client=_client;
+    if(client==null||_checkingReady)return;
+    if(!ready){client.setReady(false);return;}
+    setState(()=>_checkingReady=true);
+    try {
+      while(mounted && _connected && client==_client && _room?['phase']=='lobby'){
+        final required=roomPackIds(_room!,playsAudio:widget.online);
+        if(!await prepareRoomContent(context,_room!,playsAudio:widget.online))return;
+        if(!mounted||!_connected||client!=_client||_room?['phase']!='lobby')return;
+        if(!required.containsAll(roomPackIds(_room!,playsAudio:widget.online)))continue;
+        client.setReady(true);
+        return;
+      }
+    } finally {
+      if(mounted)setState(()=>_checkingReady=false);
+    }
+  }
+
   Widget _readySwitch(Map<String,dynamic> self,VillageDestination section) =>
 SwitchListTile(
           key: const ValueKey('player-ready-control'),
@@ -1185,18 +1206,7 @@ SwitchListTile(
           ),
           dense:section==VillageDestination.village,
           value: self['ready'] as bool,
-          onChanged: _connected
-              ? (value) async {
-                  if (!value ||
-                      await prepareRoomContent(
-                        context,
-                        _room!,
-                        playsAudio: widget.online,
-                      )) {
-                    if (mounted) _client!.setReady(value);
-                  }
-                }
-              : null,
+          onChanged: _connected && !_checkingReady ? _confirmReady : null,
         );
 
   Widget _villageWithSpirits(){
@@ -1509,6 +1519,15 @@ SwitchListTile(
     try {
       if (hosting) {
         final selectedNarrator = ClassicAudio.instance.voiceProfile.id;
+        if(widget.online && !await prepareRoomContent(context,{
+          'visual_pack':widget.initialTheme,
+          'narration_profile':selectedNarrator,
+          'automatic_narration':ClassicAudio.instance.automaticNarrationPreferred,
+        },playsAudio:true)){
+          if(mounted)setState(()=>_busy=false);
+          return;
+        }
+        if(!mounted)return;
         final GameHost host =
             widget.hostFactory?.call() ??
             (widget.online
@@ -1589,9 +1608,17 @@ SwitchListTile(
             if (!_roomEntranceShown) {
               _roomEntranceShown = true;
               final theme = _room?['visual_pack'] as String? ?? 'classic';
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted && _client == client && _connected) {
-                  unawaited(showRoomEntrance(context, theme));
+              WidgetsBinding.instance.addPostFrameCallback((_) async {
+                if (mounted && _client == client && _connected && !_checkingReady) {
+                  setState(()=>_checkingReady=true);
+                  try{
+                    if(!await prepareRoomContent(context,event,playsAudio:widget.online))return;
+                    if(mounted && _client==client && _connected && _room?['phase']=='lobby'){
+                      await showRoomEntrance(context, theme);
+                    }
+                  }finally{
+                    if(mounted)setState(()=>_checkingReady=false);
+                  }
                 }
               });
             }
@@ -2061,10 +2088,19 @@ SwitchListTile(
     }
   }
 
-  void _configure(String id, int count) {
-    final deck = Map<String, int>.from(_host!.deck);
+  Future<void> _configure(String id, int count) async {
+    final host=_host, room=_room;
+    if(host==null || room==null)return;
+    final deck = Map<String, int>.from(host.deck);
+    final before=deck[id]??0;
     deck[id] = count;
-    _host!.configure(deck, campOnly: _room!['seer_camp_only'] == true);
+    if(count>before){
+      final needed=roomPackIds({...room,'deck':deck},playsAudio:true)
+          .difference(roomPackIds(room,playsAudio:true));
+      if(needed.isNotEmpty && !await prepareRoomContent(context,{...room,'deck':deck},playsAudio:true))return;
+    }
+    if(!mounted || host!=_host || _room?['phase']!='lobby' || (host.deck[id]??0)!=before)return;
+    host.configure({...host.deck,id:count}, campOnly: _room!['seer_camp_only'] == true);
   }
 
   void _nightCommand(VoidCallback command) {
@@ -2559,7 +2595,7 @@ SwitchListTile(
             for (final role in playableClassicRoles)
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: Image.asset(role.asset,width:35,height:50,fit:BoxFit.contain),
+                leading: LineupThumbnail(role:role,room:_room!,count:deck[role.id]??0),
                 title: Text(role.name),
                 subtitle: Text(
                   role.id == 'villager' || role.id == 'werewolf'

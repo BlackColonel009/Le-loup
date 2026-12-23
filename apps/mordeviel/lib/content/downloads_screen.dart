@@ -178,7 +178,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                       ),
                       for (final id in widget.requiredPackIds)
                         Text(
-                          '${store.installed(id) ? '✓' : '•'} ${packLabel(id)}',
+                          '${store.installed(id) ? '✓' : '•'} ${tr(packLabel(id))}',
                         ),
                       const SizedBox(height: 12),
                       if (widget.requiredPackIds.every(store.installed))

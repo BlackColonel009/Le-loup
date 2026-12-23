@@ -1,7 +1,7 @@
 # Shared settings for the isolated OPPO 3 build and its two publishers.
 $oppo3Root='D:\Mordeviel_Unity\SoireeDeMereGrand\TestsTextures\OPPO3'
-$oppo3Name='0.4.9'
-$oppo3Code=9
+$oppo3Name='0.4.10'
+$oppo3Code=10
 function Get-Oppo3Delivery {
     if(!(Test-Path -LiteralPath "$oppo3Root\dernier.txt" -PathType Leaf)){throw "Aucune livraison OPPO 3 finalisee. Lancer Compiler_OPPO3.cmd avant publication."}
     $id=[IO.File]::ReadAllText("$oppo3Root\dernier.txt").Trim()

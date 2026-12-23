@@ -13,12 +13,15 @@ Future<bool> ensurePacksAvailable(
   final packs = store ?? PackStore.instance;
   final required = ids.where((id)=>!(GameLanguage.instance.english && id.startsWith('voice-'))).toSet();
   if (required.isEmpty) return true;
+  var verified = false;
   try {
     await packs.initialize();
+    await packs.verifyInstalled(required);
+    verified = true;
   } catch (_) {
     /* Explain in the dialog. */
   }
-  final missing = required.where((id) => !packs.installed(id)).toList();
+  final missing = required.where((id) => !verified || !packs.installed(id)).toList();
   if (missing.isEmpty) return true;
   if (!context.mounted) return false;
   final open = await showDialog<bool>(
@@ -65,5 +68,11 @@ Future<bool> ensurePacksAvailable(
       ),
     );
   }
-  return required.every(packs.installed);
+  if(open!=true || !context.mounted)return false;
+  try {
+    await packs.verifyInstalled(required);
+    return required.every(packs.installed);
+  } catch (_) {
+    return false;
+  }
 }

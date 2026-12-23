@@ -199,3 +199,42 @@ def test_account_match_via_lobby_until_verdict(api, monkeypatch):
         assert not eco.owned(c,first[0])
     rooms._rooms.clear()
 
+
+
+@pytest.mark.parametrize('role,looter,age,valid', [
+    (1,1,90,True), (2,1,90,True), (2,2,5,False),
+    (1,2,59.99,True), (1,2,60,False)])
+def test_oppo3_drop_access(monkeypatch,role,looter,age,valid):
+    def seat(name,camp,height):
+        return dict(Name=name,role=camp,Observer=False,position=[10,height,10],
+                    level=-1,bag=eco.Bag(),yaw=0.)
+    victim=seat('victim',role,2.4)
+    victim.update(eliminated=True,death_level=-1)
+    victim['bag'].own=20
+    victim['bag'].items.append(('pomme_rouge','found'))
+    a,b=seat('a',looter,0),seat('b',1,0)
+    room=dict(phase=5,seats={'v':victim,'a':a,'b':b})
+    monkeypatch.setattr(rooms.time,'time',lambda:1000.)
+    rooms._capture_drops(room)
+    victim['spirit']=(2000.,[700,1,500,0])
+    rooms._capture_drops(room)
+    assert len(room['drops'])==1
+    monkeypatch.setattr(rooms.time,'time',lambda:1000.+age)
+    def loot(p):
+        return rooms._loot_command(room,p,27,1,[-1],None)
+    a['position'][0]=12
+    assert loot(a)
+    a['position'][0]=10
+    a['level']=0
+    assert loot(a)
+    a['level']=-1
+    result=loot(a)
+    assert (result=='')==valid, result
+    if valid:
+        assert loot(a)
+        assert rooms._private_loot(room,a)['Drops'][0]['Claimed']
+        assert a['bag'].stolen==5
+    assert not rooms._private_loot(room,b)['Drops'][0]['Claimed']
+    assert loot(b)==''
+    assert b['bag'].stolen+b['bag'].temporary==5 and victim['bag'].own==15
+    assert not victim['bag'].items and b['bag'].items[0][0]=='pomme_rouge'

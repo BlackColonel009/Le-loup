@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../community/community_screen.dart';
 import 'social_api.dart';
 import '../community/mixed_cards.dart';
+import '../content/prepare_room_content.dart';
 import 'social_screens.dart';
 import 'online_navigation.dart';
 import 'daily_room_info.dart';
@@ -276,6 +277,7 @@ class _OnlineHubScreenState extends State<OnlineHubScreen> {
               child: FilledButton.icon(
                 onPressed: joinable
                     ? () async {
+                        if (!await prepareRoomContent(context, Map<String,dynamic>.from(r), playsAudio:true) || !context.mounted) return;
                         await openOnlineLobby(
                           context,
                           code: r['code'] as String,

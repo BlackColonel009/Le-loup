@@ -2,12 +2,23 @@ import 'package:mordeviel/content/game_language.dart';
 import 'package:flutter/material.dart';
 import 'require_packs.dart';
 
-Future<bool> prepareRoomContent(
-  BuildContext context,
-  Map<String, dynamic> room, {
-  required bool playsAudio,
-}) async {
-  final profile = room['narration_profile'] as String? ?? 'classic_male';
+Set<String> roomPackIds(Map<String, dynamic> room, {required bool playsAudio}) {
+  final daily = room['auto_mdj'] as Map?;
+  final theme =
+      room['visual_pack'] ??
+      room['environment'] ??
+      daily?['theme'] ??
+      room['theme'] ??
+      'classic';
+  final profile =
+      room['narration_profile'] ??
+      (daily == null
+          ? 'classic_male'
+          : switch (theme) {
+              'intense' => 'intense_male',
+              'horror' => 'old_wizard',
+              _ => 'classic_male',
+            });
   final styles = room['card_styles'] as Map? ?? {};
   final deck = room['deck'] as Map?;
   bool uses(String edition) {
@@ -20,14 +31,11 @@ Future<bool> prepareRoomContent(
     }
     return false;
   }
-  final required = <String>[
-    if (room['visual_pack'] == 'intense' ||
-        uses('intense'))
-      'intense-cards',
-    if (room['visual_pack'] != 'horror' &&
-        uses('horror'))
-      'horror-cards',
-    if (room['visual_pack'] == 'horror') ...[
+
+  return <String>{
+    if (theme == 'intense' || uses('intense')) 'intense-cards',
+    if (theme != 'horror' && uses('horror')) 'horror-cards',
+    if (theme == 'horror') ...[
       'horror-cards',
       'horror-village',
       if (playsAudio) 'horror-ambience',
@@ -36,11 +44,19 @@ Future<bool> prepareRoomContent(
         room['automatic_narration'] != false &&
         !profile.startsWith('classic_'))
       'voice-${profile.replaceAll('_', '-')}',
-  ];
+  };
+}
+
+Future<bool> prepareRoomContent(
+  BuildContext context,
+  Map<String, dynamic> room, {
+  required bool playsAudio,
+}) {
   return ensurePacksAvailable(
     context,
-    required,
-    reason:
-        tr('Le décor, les cartes ou la voix choisis par le MDJ nécessitent ces packs avant de poursuivre.'),
+    roomPackIds(room, playsAudio: playsAudio),
+    reason: tr(
+      'Le décor, les cartes ou la voix choisis par le MDJ nécessitent ces packs avant de poursuivre.',
+    ),
   );
 }

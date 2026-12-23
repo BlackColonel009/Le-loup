@@ -63,10 +63,26 @@ class PackStore extends ChangeNotifier {
   bool installed(String id) => packs.any(
     (p) =>
         p['id'] == id &&
+        (p['files'] as List).isNotEmpty &&
         (p['files'] as List).every(
           (f) => _paths[f['asset']] == _file(p, f as Map).path,
         ),
   );
+  Future<void> verifyInstalled(Iterable<String> ids) async {
+    var changed=false;
+    for(final p in packs.where((p)=>ids.contains(p['id'])).toList()){
+      for(final f in p['files'] as List){
+        final file=_file(p,f as Map);
+        if(_paths[f['asset']]!=file.path)continue;
+        final stat=await file.stat();
+        if((stat.type!=FileSystemEntityType.file||stat.size!=f['size'])&&_paths[f['asset']]==file.path){
+          _paths.remove(f['asset']);
+          changed=true;
+        }
+      }
+    }
+    if(changed)notifyListeners();
+  }
   Uri get _base => _customBase ?? Uri.parse(apiBaseUrl);
   Future<void> initialize() =>
       _init ??= _initialize().catchError((Object failure) {
