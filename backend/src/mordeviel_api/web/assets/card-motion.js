@@ -35,31 +35,34 @@
     }
     if (wasEmpty || !visible.size) schedule();
   }, {threshold: .35});
+  const seen = new WeakSet();
   const titles = new IntersectionObserver(entries => {
     for (const e of entries) {
       if (!e.isIntersecting) continue;
       const el = e.target;
       titles.unobserve(el);
-      if (reduced.matches) continue;
-      const letters = Array.from(el.textContent);
-      const ink = document.createElement('span');
-      ink.setAttribute('aria-hidden','true');
-      const original = document.createElement('span');
-      original.textContent = el.textContent;
-      el.classList.add('writing-card');
-      el.replaceChildren(original, ink);
-      const start = performance.now();
-      function write(now) {
-        const count = Math.floor((now-start)/Math.min(48,1100/letters.length));
-        if (count >= letters.length || reduced.matches || !el.isConnected) {
-          el.classList.remove('writing-card');
-          el.textContent = original.textContent;
-          return;
-        }
-        ink.textContent = letters.slice(0,count).join('');
-        requestAnimationFrame(write);
-      }
-      requestAnimationFrame(write);
+      if (reduced.matches || seen.has(el) || !el.isConnected) continue;
+      seen.add(el);
+      const text = el.textContent;
+      if (!text) continue;
+      // Each letter occupies its final position, even before it appears.
+      const letters = Array.from(text, char => {
+        const span = document.createElement('span');
+        span.textContent = char;
+        return span;
+      });
+      el.replaceChildren(...letters);
+      const interval = Math.min(48, 1100 / letters.length);
+      const effects = letters.map((letter, i) => letter.animate(
+        [{opacity: 0}, {opacity: 1}],
+        {duration: 75, delay: i * interval, fill: 'backwards'}
+      ));
+      const finish = () => effects.forEach(effect => effect.finish());
+      reduced.addEventListener('change', finish, {once: true});
+      Promise.allSettled(effects.map(effect => effect.finished)).then(() => {
+        reduced.removeEventListener('change', finish);
+        if (el.firstChild === letters[0]) el.textContent = text;
+      });
     }
   });
   function watch(root) {

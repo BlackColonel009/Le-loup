@@ -1,9 +1,6 @@
 @font-face{font-family:Village;src:url('/site-assets/body.ttf')}
 @font-face{font-family:Legend;src:url('/site-assets/display.ttf')}
 *{box-sizing:border-box}
-.writing-card{display:grid}
-.writing-card>span{grid-area:1/1}
-.writing-card>span:first-child{opacity:0}
 html{scroll-behavior:smooth;scroll-padding-top:100px}
 body{margin:0;background:#101916;color:#ece7da;font:17px/1.65 Village,system-ui,sans-serif}
 a{color:inherit;text-underline-offset:5px}
