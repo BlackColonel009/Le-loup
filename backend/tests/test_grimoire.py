@@ -1,4 +1,5 @@
 import unittest
+import json
 import re
 from tempfile import TemporaryDirectory
 from pathlib import Path
@@ -82,6 +83,17 @@ class GrimoireTests(unittest.TestCase):
                 for prefix in ('', '/en'):
                     html = client.get(f'{prefix}/roles/{slug}').text
                     self.assertEqual(html.count('class="zoom-card"'), count)
+                    metadata = json.loads(re.search(
+                        r'<script type="application/ld\+json">(.*?)</script>', html
+                    ).group(1))
+                    self.assertEqual(metadata["inLanguage"], "en" if prefix else "fr")
+                    self.assertEqual(len(metadata["image"]), count)
+                    self.assertEqual(metadata["primaryImageOfPage"]["contentUrl"],
+                                     PUBLIC_ORIGIN + illustration(slug))
+                    for item in metadata["image"]:
+                        self.assertIn(item["contentUrl"], xml)
+                        self.assertIn("Mordeviel", item["name"])
+                        self.assertIn("card from" if prefix else "Carte ", item["name"])
                 for edition in ('horror', 'intense'):
                     private = f'/site-assets/role-{slug}-{edition}.webp'
                     self.assertNotIn(private, xml)

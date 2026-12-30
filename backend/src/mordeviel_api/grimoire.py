@@ -1,5 +1,6 @@
 """Public French guide to classic roles."""
-from html import escape
+import json
+from html import escape, unescape
 from fastapi.responses import HTMLResponse
 from .role_catalog import ROLES
 from .role_editions import VARIANTS
@@ -62,6 +63,7 @@ def render_book(origin, headers, slug=None, english=False, artwork_by_edition=No
         title = "Werewolf cards · All 19 roles"
         desc = "Explore all 19 Classic Mordeviel cards and three previews each for Intense and Horror."
     image = "/site-assets/logo.png"
+    images = []
     if slug:
         name, camp, phase, desc, rules = map(escape, ROLES[slug])
         tip = escape(TIPS[slug])
@@ -84,11 +86,21 @@ def render_book(origin, headers, slug=None, english=False, artwork_by_edition=No
             if edition != "classic":
                 fields = VARIANTS[slug][edition]
                 variant, power = map(escape, fields[2:] if english else fields[:2])
-            alt = f"{name} · {caption} · Mordeviel"
+            alt = label(f"Carte {name} de Mordeviel, édition {caption}",
+                        f"{name} card from Mordeviel, {caption} edition")
+            if edition != "classic":
+                alt += f" — {variant}"
+            images.append({
+                "@type": "ImageObject", "contentUrl": origin + artwork,
+                "name": unescape(alt), "caption": unescape(power),
+                "url": url + "#" + edition,
+            })
+            priority = 'fetchpriority="high"' if edition == "classic" else 'loading="lazy"'
+
             selectors.append(f'<a href="#{edition}">{caption}</a>')
             panels.append(f"""<section class="edition" id="{edition}">
             <a href="{artwork}" class="zoom-card" aria-label="{label('Agrandir','Enlarge')} · {alt}">
-            <img src="{artwork}" alt="{alt}"><span aria-hidden="true">⤢</span></a>
+            <img src="{artwork}" alt="{alt}" {priority}><span aria-hidden="true">⤢</span></a>
             <div><small>{caption}</small><h2>{variant}</h2><p>{power}</p></div></section>""")
         picker = (f'<div class="edition-picker">{"".join(selectors)}</div>' if len(selectors)>1
                   else '<p class="locked">'+label("Éditions Intense et Horreur en boutique dans le jeu.", "Intense and Horror editions are available in the in-game shop.")+'</p>')
@@ -108,10 +120,19 @@ def render_book(origin, headers, slug=None, english=False, artwork_by_edition=No
             heading = label("Solitaires" if camp == "Solitaire" else camp, camps[camp])
             body += f'<section><h2>{heading} · {len(cards)}</h2><div class="shelf">'
             for k in cards:
-                body += (f'<a href="{base}/{k}"><img src="{illustration(k)}" alt="{display(k)} · {label("Classique","Classic")}" loading="lazy">'
+                body += (f'<a href="{base}/{k}"><img src="{illustration(k)}" alt="{display(k)} · {label("Carte Classique de Mordeviel","Classic Mordeviel card")}" loading="lazy">'
                          f'<span>{display(k)}</span></a>')
             body += '</div></section>'
     path = "/roles" + ("/"+slug if slug else "")
+    metadata = ""
+    if images:
+        page = {
+            "@context": "https://schema.org", "@type": "WebPage",
+            "url": url, "name": unescape(title), "inLanguage": label("fr", "en"),
+            "primaryImageOfPage": images[0], "image": images,
+        }
+        payload = json.dumps(page, ensure_ascii=False).replace("<", r"\u003c")
+        metadata = f'<script type="application/ld+json">{payload}</script>'
     return HTMLResponse(f"""<!doctype html><html lang="{label('fr','en')}"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>{title} | Mordeviel</title><meta name="description" content="{desc}">
@@ -120,6 +141,8 @@ def render_book(origin, headers, slug=None, english=False, artwork_by_edition=No
     <link rel="canonical" href="{url}"><meta property="og:url" content="{url}">
     <meta property="og:title" content="{title} | Mordeviel"><meta property="og:description" content="{desc}">
     <meta property="og:image" content="{origin}{image}">
+    <meta property="og:image:alt" content="{escape(images[0]['name']) if images else 'Mordeviel'}">
+    {metadata}
     <link rel="stylesheet" href="/site-assets/site.css"><link rel="stylesheet" href="/site-assets/grimoire.css?v=editions">
     <script defer src="/site-assets/editions.js"></script>
     <script defer src="/site-assets/card-motion.js?v=2"></script>
