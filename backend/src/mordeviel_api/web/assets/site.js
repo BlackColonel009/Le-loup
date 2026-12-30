@@ -34,15 +34,17 @@ function applyDownload(data) {
   let url; try { url=new URL(data.download_url); } catch { return; }
   if (url.protocol !== 'https:' || url.username || url.password) return;
   const mega=['mega.nz','mega.io','mega.co.nz'].includes(url.hostname);
-  const label=mega ? 'Télécharger l’APK Android sur MEGA ↗' : 'Télécharger l’APK Android ↗';
+  const english=document.documentElement.lang==='en';
+  const label=english ? (mega ? 'Download Android APK via MEGA ↗' : 'Download Android APK ↗')
+    : (mega ? 'Télécharger l’APK Android sur MEGA ↗' : 'Télécharger l’APK Android ↗');
   document.querySelectorAll('[data-download-link], [data-download-hero]').forEach(link=>{
     link.href=data.download_url; link.target='_blank'; link.rel='noopener noreferrer'; link.textContent=label;
   });
   document.querySelectorAll('[data-download-area]').forEach(area=>area.hidden=false);
   document.querySelectorAll('[data-download-unavailable]').forEach(area=>area.hidden=true);
-  document.querySelectorAll('[data-download-info]').forEach(info=>info.textContent=(data.download_version ? 'Version '+data.download_version+' · ' : '')+'Une fois le téléchargement terminé, ouvre l’APK pour installer Mordeviel.');
+  document.querySelectorAll('[data-download-info]').forEach(info=>info.textContent=(data.download_version ? 'Version '+data.download_version+' · ' : '')+(english ? 'Open the downloaded APK to install Mordeviel.' : 'Une fois le téléchargement terminé, ouvre l’APK pour installer Mordeviel.'));
 }
-fetch('/site-config').then(r=>r.json()).then(data=>{ applyDownload(data); if (!data.support_email || !/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(data.support_email)) return; document.querySelectorAll('[data-support-contact]').forEach(target=>{target.textContent='Vous pouvez aussi nous écrire : '; const a=document.createElement('a');a.href='mailto:'+data.support_email;a.textContent=data.support_email;target.append(a);});}).catch(()=>{});
+fetch('/site-config').then(r=>r.json()).then(data=>{ applyDownload(data); if (!data.support_email || !/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(data.support_email)) return; document.querySelectorAll('[data-email-support]').forEach(a=>a.href='mailto:'+data.support_email); document.querySelectorAll('[data-support-contact]').forEach(target=>{target.textContent='Vous pouvez aussi nous écrire : '; const a=document.createElement('a');a.href='mailto:'+data.support_email;a.textContent=data.support_email;target.append(a);});}).catch(()=>{});
 let gallery=[];
 function renderGallery(edition='classic'){
   const container=$('#gallery-cards'); if (!container) return; container.replaceChildren();

@@ -30,7 +30,12 @@ HEADERS = {
 
 PUBLIC_ORIGIN = "https://mordeviel.newtechnologiestg.com"
 PUBLIC_PAGES = ("/", "/soiree-de-mere-grand", "/support", "/confidentialite", "/suppression-compte")
-PUBLIC_PAGES += ("/regles", "/roles", "/actualites", *(f"/roles/{slug}" for slug in ROLES))
+PUBLIC_PAGES += ("/en", "/regles", "/roles", "/actualites", *(f"/roles/{slug}" for slug in ROLES))
+
+
+@router.get("/en")
+def english_home():
+    return FileResponse(WEB / "english.html", headers=HEADERS)
 
 
 @router.get("/actualites")
