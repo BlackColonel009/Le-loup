@@ -8,7 +8,7 @@ from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, model_validator
 
@@ -23,6 +23,30 @@ HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Cache-Control": "no-store",
 }
+
+
+PUBLIC_ORIGIN = "https://mordeviel.newtechnologiestg.com"
+PUBLIC_PAGES = ("/", "/soiree-de-mere-grand", "/support", "/confidentialite", "/suppression-compte")
+
+
+@router.api_route("/robots.txt", methods=["GET", "HEAD"])
+def robots():
+    return PlainTextResponse(
+        "User-agent: *\nAllow: /\nDisallow: /community/admin/\n"
+        "Disallow: /content/packs\nDisallow: /app-update\n\n"
+        f"Sitemap: {PUBLIC_ORIGIN}/sitemap.xml\n"
+    )
+
+
+@router.api_route("/sitemap.xml", methods=["GET", "HEAD"])
+def sitemap():
+    urls = "".join(f"  <url><loc>{PUBLIC_ORIGIN}{path}</loc></url>\n" for path in PUBLIC_PAGES)
+    return Response(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + urls + "</urlset>\n",
+        media_type="application/xml",
+    )
 
 
 @router.get("/")
