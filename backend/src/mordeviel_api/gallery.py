@@ -9,8 +9,9 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import FileResponse
-from PIL import Image, UnidentifiedImageError
+from fastapi.responses import Response
+from functools import lru_cache
+from PIL import Image, ImageDraw, ImageFont, UnidentifiedImageError
 from pydantic import BaseModel, Field
 
 from .community import Store, administrator, store
@@ -89,6 +90,7 @@ def initialize(db):
 
 def serialize(row):
     item = dict(row)
+    item.pop("slot", None)
     image = item.pop("image")
     item["image_url"] = (
         "/site-assets/" + image[6:]
@@ -103,7 +105,10 @@ def serialize(row):
 def public_cards(*, db: DB):
     with db.db() as connection:
         rows = connection.execute(
-            "SELECT * FROM site_cards WHERE published=1 ORDER BY position,title"
+            """SELECT * FROM (SELECT *, row_number() OVER (
+                PARTITION BY edition ORDER BY position,title,id) AS slot
+                FROM site_cards WHERE published=1)
+                WHERE edition='classic' OR slot<=3 ORDER BY position,title,id"""
         ).fetchall()
     return {"cards": [serialize(row) for row in rows]}
 
@@ -116,21 +121,53 @@ def upload_directory(db):
 def image(*, filename: str, db: DB):
     if not re.fullmatch(r"[a-f0-9]{32}\.(png|jpg|webp)", filename):
         raise HTTPException(404, "Image introuvable.")
-    with db.db() as connection:
-        published = connection.execute(
-            "SELECT id FROM site_cards WHERE image=? AND published=1", (filename,)
-        ).fetchone()
+    published = any(c["image_url"] == "/gallery/images/" + filename
+                    for c in public_cards(db=db)["cards"])
     path = upload_directory(db) / filename
     if not published or not path.is_file():
         raise HTTPException(404, "Image introuvable.")
-    media_type = {".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg"}[
-        path.suffix
-    ]
-    return FileResponse(
-        path,
-        media_type=media_type,
-        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "no-cache"},
-    )
+    return signed_preview(path)
+
+
+@lru_cache(maxsize=36)
+def _preview(path, modified):
+    with Image.open(path) as original:
+        fmt = original.format
+        original.thumbnail((960, 1440), Image.Resampling.LANCZOS)
+        art = original.convert("RGBA")
+    w, h = art.size
+    overlay = Image.new("RGBA", art.size)
+    pen = ImageDraw.Draw(overlay)
+    font = ImageFont.load_default(size=max(1, round(w * .039)))
+    pen.text((w // 2, round(h * .54)), "Mordeviel ~ Legendary",
+             font=font, anchor="mm", fill=(255, 238, 197, 147),
+             stroke_width=max(1, w // 600), stroke_fill=(22, 13, 6, 88))
+    result = Image.alpha_composite(art, overlay)
+    output = io.BytesIO()
+    if fmt == "JPEG":
+        result = result.convert("RGB")
+    result.save(output, format=fmt, quality=93)
+    return output.getvalue(), Image.MIME[fmt]
+
+
+def signed_preview(path):
+    data, mime = _preview(path, path.stat().st_mtime_ns)
+    return Response(data, media_type=mime, headers={
+        "X-Content-Type-Options": "nosniff", "Cache-Control": "no-cache",
+    })
+
+
+def check_slot(connection, data, card_id):
+    if not data.published or data.edition == "classic":
+        return
+    if not connection.in_transaction:
+        connection.execute("BEGIN IMMEDIATE")
+    count = connection.execute(
+        "SELECT count(*) FROM site_cards WHERE edition=? AND published=1 AND id<>?",
+        (data.edition, card_id),
+    ).fetchone()[0]
+    if count >= 3:
+        raise HTTPException(409, "Trois aperçus déjà publiés pour cette édition. Masque une carte ou conserve le brouillon.")
 
 
 class Card(BaseModel):
@@ -197,6 +234,7 @@ def create(*, data: Card, admin: Admin, db: DB):
     card_id = uuid.uuid4().hex
     try:
         with db.db() as connection:
+            check_slot(connection, data, card_id)
             connection.execute(
                 "INSERT INTO site_cards VALUES(?,?,?,?,?,?,?,?)",
                 (
@@ -225,6 +263,7 @@ def update(*, card_id: str, data: Card, admin: Admin, db: DB):
         ).fetchone()
         if not row:
             raise HTTPException(404, "Carte introuvable.")
+        check_slot(connection, data, card_id)
         filename = (
             save_image(db, data.image_base64) if data.image_base64 else row["image"]
         )

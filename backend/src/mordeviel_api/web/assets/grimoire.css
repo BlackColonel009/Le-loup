@@ -33,3 +33,24 @@
  .book nav{font-size:15px;margin-bottom:22px}
  .book .shelf a{font-size:16px}
 }
+.book .collection{grid-template-areas:"art title" "art rules";gap:0 6%;grid-template-rows:auto 1fr}
+.identity{grid-area:title}
+.strategy{grid-area:rules}
+.book .strategy h2{margin-top:12px}
+.book .strategy .button{color:#101916}
+.book .collection .portrait{grid-area:art;width:100%;min-width:0}
+.edition-picker{display:flex;gap:4px;padding:4px;background:#09100f;border:1px solid #d9b57855;border-radius:12px;margin-bottom:18px}
+.edition-picker a{flex:1;text-align:center;border-radius:8px;padding:10px 0;font-size:15px}
+.book .edition-picker [aria-current=true]{color:#17150f;background:linear-gradient(115deg,#fcdf9b,#bb9055)}
+.book .edition-picker [href="#intense"][aria-current=true]{background:linear-gradient(115deg,#c2f6ff,#48c9fb)}
+.book .edition-picker [href="#horror"][aria-current=true]{background:linear-gradient(115deg,#edc2ff,#c490ed)}
+.zoom-card{display:block;position:relative;width:min(82%,310px);margin:auto;cursor:zoom-in}
+.zoom-card span{position:absolute;bottom:10px;right:10px;background:#07100ccc;font-size:23px;border-radius:50%;width:40px;text-align:center}
+.edition div{margin-top:18px;text-align:center}
+.book .edition h2{margin:8px 0 12px;font-size:28px}
+.edition p{text-align:left}
+.card-view{border:0;padding:0;background:transparent;overflow:visible;cursor:zoom-out}
+.card-view::backdrop{background:#030705ed}
+.card-view button{display:block;margin:0 0 8px auto;color:#ffe7ad;background:#111b17;border:1px solid #d9b57866;border-radius:20px;padding:5px 16px;cursor:pointer}
+.book .card-view img{width:auto;height:auto;max-width:90vw;max-height:80dvh;aspect-ratio:auto}
+@media(max-width:720px){.collection .zoom-card{width:min(60vw,250px)}.identity{text-align:center}.book .identity h1{margin-inline:auto}}

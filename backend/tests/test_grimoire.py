@@ -11,6 +11,7 @@ from PIL import Image
 
 from mordeviel_api.grimoire import ROLES, TIPS, illustration
 from mordeviel_api.community import Store
+from mordeviel_api.gallery import initialize
 from mordeviel_api.website import PUBLIC_ORIGIN, install
 
 
@@ -44,6 +45,7 @@ class GrimoireTests(unittest.TestCase):
         folder = TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         app.state.community = Store(Path(folder.name) / "test.sqlite")
+        initialize(app.state.community)
         install(app)
         with TestClient(app) as client:
             self.assertEqual(len(ROLES), 19)
@@ -69,6 +71,26 @@ class GrimoireTests(unittest.TestCase):
                 with Image.open(BytesIO(client.get(illustration(slug)).content)) as image:
                     image.load()
             self.assertEqual(client.get('/roles/inconnu').status_code, 404)
+            self.assertIn('/sitemap-images.xml', client.get('/robots.txt').text)
+            xml = client.get('/sitemap-images.xml').text
+            root = ElementTree.fromstring(xml)
+            for entry in root:
+                for img in entry.findall('{*}image'):
+                    self.assertEqual(client.get(img[0].text).status_code, 200, img[0].text)
+            for slug in ROLES:
+                count = 3 if slug in ('loup-garou','voyante','sorciere') else 1
+                for prefix in ('', '/en'):
+                    html = client.get(f'{prefix}/roles/{slug}').text
+                    self.assertEqual(html.count('class="zoom-card"'), count)
+                for edition in ('horror', 'intense'):
+                    private = f'/site-assets/role-{slug}-{edition}.webp'
+                    self.assertNotIn(private, xml)
+                    self.assertEqual(client.get(private).status_code, 404)
+            with app.state.community.db() as con:
+                con.execute("UPDATE site_cards SET published=0 WHERE edition='horror'")
+            self.assertEqual(client.get('/site-assets/seer-horror.png').status_code, 404)
+            self.assertNotIn('seer-horror.png', client.get('/sitemap-images.xml').text)
+            self.assertNotIn('seer-horror.png', client.get('/roles/voyante').text)
             for prefix in ("", "/en"):
                 home = client.get(prefix or "/").text
                 base = prefix + "/roles"

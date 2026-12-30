@@ -3,6 +3,8 @@
 import hashlib
 import os
 import re
+import json
+from xml.etree import ElementTree as ET
 from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
@@ -13,8 +15,10 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, model_validator
 
 from .administration import audit
-from .grimoire import ROLES, render_book
+from .grimoire import ROLES, render_book, previews
 from .news import news_paths, render_news
+from .gallery import upload_directory, public_cards, signed_preview
+from starlette.concurrency import run_in_threadpool
 from .community import Store, administrator, store
 from .email_security import support_email
 
@@ -75,10 +79,10 @@ def english_roles():
 
 
 @router.get("/en/roles/{slug}")
-def english_role(slug: str):
+def english_role(slug: str, db: Annotated[Store, Depends(store)]):
     if slug not in ROLES:
         raise HTTPException(404, "Unknown role")
-    return render_book(PUBLIC_ORIGIN, HEADERS, slug, english=True)
+    return render_book(PUBLIC_ORIGIN, HEADERS, slug, english=True, artwork_by_edition=previews(db)[slug])
 
 
 @router.get("/en")
@@ -107,10 +111,10 @@ def role_index():
 
 
 @router.get("/roles/{slug}")
-def role_detail(slug: str):
+def role_detail(slug: str, db: Annotated[Store, Depends(store)]):
     if slug not in ROLES:
         raise HTTPException(404, "Rôle inconnu")
-    return render_book(PUBLIC_ORIGIN, HEADERS, slug)
+    return render_book(PUBLIC_ORIGIN, HEADERS, slug, artwork_by_edition=previews(db)[slug])
 
 
 @router.api_route("/robots.txt", methods=["GET", "HEAD"])
@@ -119,7 +123,54 @@ def robots():
         "User-agent: *\nAllow: /\nDisallow: /community/admin/\n"
         "Disallow: /content/packs\nDisallow: /app-update\n\n"
         f"Sitemap: {PUBLIC_ORIGIN}/sitemap.xml\n"
+        f"Sitemap: {PUBLIC_ORIGIN}/sitemap-images.xml\n"
     )
+
+
+@router.api_route("/sitemap-images.xml", methods=["GET", "HEAD"])
+def image_sitemap(db: Annotated[Store, Depends(store)]):
+    root = ET.Element("urlset", {
+        "xmlns": "http://www.sitemaps.org/schemas/sitemap/0.9",
+        "xmlns:image": "http://www.google.com/schemas/sitemap-image/1.1",
+    })
+
+    def add(page, images):
+        paths = list(dict.fromkeys(images))
+        if not paths:
+            return
+        node = ET.SubElement(root, "url")
+        ET.SubElement(node, "loc").text = PUBLIC_ORIGIN + page
+        for path in paths:
+            img = ET.SubElement(node, "image:image")
+            ET.SubElement(img, "image:loc").text = PUBLIC_ORIGIN + path
+
+    for slug, editions in previews(db).items():
+        for prefix in ("", "/en"):
+            add(prefix + "/roles/" + slug, editions.values())
+    for page, file in [("/", "index"), ("/en", "english"),
+                       ("/soiree-de-mere-grand", "mere-grand"),
+                       ("/en/grandmothers-night", "mere-grand-en")]:
+        html = (WEB / (file + ".html")).read_text(encoding="utf8")
+        add(page, re.findall(r'<img\b[^>]* src="(/site-assets/[^"]+)"', html))
+    visible = {c["image_url"].split("/")[-1] for c in public_cards(db=db)["cards"]}
+    with db.db() as con:
+        for number, raw in con.execute(
+            "SELECT id,images FROM official_content WHERE visible=1 AND kind='announcement' ORDER BY id"
+        ):
+            paths = []
+            for path in json.loads(raw):
+                filename = path.rsplit("/", 1)[-1]
+                if re.fullmatch(r"/site-assets/[a-zA-Z0-9_.-]+\.(jpg|jpeg|webp|png)", path):
+                    if (WEB / "assets" / filename).is_file() and (not PREMIUM.fullmatch(filename) or filename in visible):
+                        paths.append(path)
+                elif (re.fullmatch(r"/community/content-images/[a-f0-9]{32}\.webp", path)
+                      or (re.fullmatch(r"/gallery/images/[a-f0-9]{32}\.(png|jpg|webp)", path)
+                          and filename in visible)):
+                    if (upload_directory(db) / filename).is_file():
+                        paths.append(path)
+            add(f"/actualites/{number}", paths)
+    return Response(ET.tostring(root, encoding="utf-8", xml_declaration=True),
+                    media_type="application/xml", headers=HEADERS)
 
 
 @router.api_route("/sitemap.xml", methods=["GET", "HEAD"])
@@ -311,6 +362,28 @@ def save_download(
     return data.model_dump()
 
 
+PREMIUM = re.compile(r"(?:seer|witch|werewolf)-(?:intense\.jpg|horror\.png)")
+
+
+class SiteAssets(StaticFiles):
+    async def get_response(self, path, scope):
+        name = Path(path).name.lower()
+        if name.startswith("role-") or PREMIUM.fullmatch(name) or name in {
+            "seer.jpg", "witch.jpg", "werewolf.jpg"
+        }:
+            if path != name or (name.startswith("role-") and name[5:-5] not in ROLES):
+                raise HTTPException(404)
+            if PREMIUM.fullmatch(name):
+                cards = await run_in_threadpool(public_cards, db=scope["app"].state.community)
+                if not any(c["image_url"] == "/site-assets/" + name for c in cards["cards"]):
+                    raise HTTPException(404)
+            source = WEB / "assets" / name
+            if not source.is_file():
+                raise HTTPException(404)
+            return await run_in_threadpool(signed_preview, source)
+        return await super().get_response(path, scope)
+
+
 def install(app):
     app.include_router(router)
-    app.mount("/site-assets", StaticFiles(directory=WEB / "assets"), name="site-assets")
+    app.mount("/site-assets", SiteAssets(directory=WEB / "assets"), name="site-assets")

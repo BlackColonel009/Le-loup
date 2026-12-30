@@ -124,6 +124,7 @@ function renderGallery(edition='classic'){
     const slug=roleLinks.get(key);
     const link=document.createElement('a');
     link.href=(isEnglishHome ? '/en/roles' : '/roles') + (slug ? '/'+slug : '');
+    if (slug && ['intense','horror'].includes(edition)) link.hash=edition;
     link.append(img);
     article.append(link,small,h,p);container.append(article);}
 }

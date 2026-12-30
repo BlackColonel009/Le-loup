@@ -293,6 +293,8 @@ def test_gallery_admin_upload_edit_hide_delete_and_reject_invalid_images(
             api.post("/community/admin/site/cards", headers=auth, json=bad).status_code
             == 422
         )
+        assert api.post("/community/admin/site/cards", headers=auth, json=body).status_code == 409
+        body["edition"] = "classic"
         created = api.post("/community/admin/site/cards", headers=auth, json=body)
         assert created.status_code == 201
         card_id = created.json()["id"]
