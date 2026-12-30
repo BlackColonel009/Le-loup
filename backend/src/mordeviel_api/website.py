@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, model_validator
 
 from .administration import audit
+from .grimoire import ROLES, render_book
 from .community import Store, administrator, store
 
 WEB = Path(__file__).with_name("web")
@@ -27,6 +28,19 @@ HEADERS = {
 
 PUBLIC_ORIGIN = "https://mordeviel.newtechnologiestg.com"
 PUBLIC_PAGES = ("/", "/soiree-de-mere-grand", "/support", "/confidentialite", "/suppression-compte")
+PUBLIC_PAGES += ("/roles", *(f"/roles/{slug}" for slug in ROLES))
+
+
+@router.get("/roles")
+def role_index():
+    return render_book(PUBLIC_ORIGIN, HEADERS)
+
+
+@router.get("/roles/{slug}")
+def role_detail(slug: str):
+    if slug not in ROLES:
+        raise HTTPException(404, "Rôle inconnu")
+    return render_book(PUBLIC_ORIGIN, HEADERS, slug)
 
 
 @router.api_route("/robots.txt", methods=["GET", "HEAD"])

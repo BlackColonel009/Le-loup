@@ -1,0 +1,40 @@
+import unittest
+from io import BytesIO
+from xml.etree import ElementTree
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from mordeviel_api.grimoire import ROLES, TIPS, illustration
+from mordeviel_api.website import PUBLIC_ORIGIN, install
+
+
+class GrimoireTests(unittest.TestCase):
+    def test_role_pages(self):
+        app = FastAPI()
+        install(app)
+        with TestClient(app) as client:
+            self.assertEqual(len(ROLES), 19)
+            self.assertEqual(set(ROLES), set(TIPS))
+            self.assertIn('href="/roles"', client.get('/').text)
+            index = client.get('/roles').text
+            sitemap = ElementTree.fromstring(client.get('/sitemap.xml').content)
+            urls = [e.text for e in sitemap.findall('.//{*}loc')]
+            self.assertEqual(len(urls), len(set(urls)))
+            self.assertIn(PUBLIC_ORIGIN + '/roles', urls)
+            for url in urls:
+                self.assertEqual(client.get(url, follow_redirects=False).status_code, 200, url)
+            for slug in ROLES:
+                path = '/roles/' + slug
+                self.assertIn(f'href="{path}"', index)
+                self.assertIn(PUBLIC_ORIGIN + path, urls)
+                page = client.get(path).text
+                self.assertIn(f'rel="canonical" href="{PUBLIC_ORIGIN}{path}"', page)
+                self.assertIn(illustration(slug), page)
+                for other in (-1, 1):
+                    target = list(ROLES)[(list(ROLES).index(slug) + other) % len(ROLES)]
+                    self.assertIn(f'href="/roles/{target}"', page)
+                with Image.open(BytesIO(client.get(illustration(slug)).content)) as image:
+                    image.load()
+            self.assertEqual(client.get('/roles/inconnu').status_code, 404)
