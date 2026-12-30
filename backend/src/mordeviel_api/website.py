@@ -36,6 +36,39 @@ PUBLIC_PAGES += ("/en", "/regles", "/roles", "/actualites", *(f"/roles/{slug}" f
 PUBLIC_PAGES += ("/en/roles", *(f"/en/roles/{slug}" for slug in ROLES))
 
 
+PUBLIC_PAGES += ('/en/rules', '/en/grandmothers-night', '/en/support', '/en/privacy', '/en/delete-account', '/en/news')
+
+
+@router.get("/en/rules")
+def en_rules():
+    return FileResponse(WEB / "regles-en.html", headers=HEADERS)
+
+
+@router.get("/en/grandmothers-night")
+def en_grandmothers_night():
+    return FileResponse(WEB / "mere-grand-en.html", headers=HEADERS)
+
+
+@router.get("/en/support")
+def en_support():
+    return FileResponse(WEB / "support-en.html", headers=HEADERS)
+
+
+@router.get("/en/privacy")
+def en_privacy():
+    return FileResponse(WEB / "confidentialite-en.html", headers=HEADERS)
+
+
+@router.get("/en/delete-account")
+def en_delete_account():
+    return FileResponse(WEB / "suppression-compte-en.html", headers=HEADERS)
+
+
+@router.get("/en/news")
+def en_news(db: Annotated[Store, Depends(store)]):
+    return render_news(db, PUBLIC_ORIGIN, HEADERS, english=True)
+
+
 @router.get("/en/roles")
 def english_roles():
     return render_book(PUBLIC_ORIGIN, HEADERS, english=True)

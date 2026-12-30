@@ -25,6 +25,19 @@ class GrimoireTests(unittest.TestCase):
                 self.assertEqual(re.findall(pattern, fr), re.findall(pattern, en))
             self.assertIn('id="gallery-cards"', en)
             self.assertIn('id="announcements-list"', en)
+            for fr_path, en_path in [
+                ('regles', 'rules'), ('soiree-de-mere-grand', 'grandmothers-night'),
+                ('support', 'support'), ('confidentialite', 'privacy'),
+                ('suppression-compte', 'delete-account'),
+            ]:
+                french = client.get('/' + fr_path).text
+                english = client.get('/en/' + en_path).text
+                self.assertIn('<html lang="en"', english)
+                for html in [french, english]:
+                    self.assertIn(f'hreflang="fr" href="{PUBLIC_ORIGIN}/{fr_path}"', html)
+                    self.assertIn(f'hreflang="en" href="{PUBLIC_ORIGIN}/en/{en_path}"', html)
+                for pattern in [r'<img [^>]*src="([^"]+)"', r' id="([^"]+)"', r'<summary>']:
+                    self.assertEqual(re.findall(pattern, french), re.findall(pattern, english))
 
     def test_role_pages(self):
         app = FastAPI()

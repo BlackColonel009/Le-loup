@@ -54,21 +54,21 @@ function setMessage(text, error = false, selector = '#form-status') {
 }
 async function busy(form, work, selector) {
   const buttons = [...form.querySelectorAll('button')]; buttons.forEach(b => b.disabled = true);
-  try { await work(); } catch(error) { setMessage(error.name === 'TimeoutError' ? 'Le serveur tarde à répondre. Réessayez.' : (error.message || 'Connexion impossible. Réessayez.'), true, selector); }
+  try { await work(); } catch(error) { if (isEnglishHome && (error.name==='TimeoutError' || error instanceof TypeError)) return setMessage('Connection failed. Please try again.', true, selector); setMessage(error.name === 'TimeoutError' ? 'Le serveur tarde à répondre. Réessayez.' : (error.message || 'Connexion impossible. Réessayez.'), true, selector); }
   finally {buttons.forEach(b => b.disabled = false);}
 }
 let challenge = null;
 $('#delete-request')?.addEventListener('submit', event => {
   event.preventDefault(); busy(event.target, async () => {
     const data = await api('/community/account-deletion/request', {email: $('#email').value.trim()});
-    challenge = data.challenge_id; setMessage(data.message); $('#delete-request').hidden = true; $('#delete-confirm').hidden = false; $('#code').focus();
+    challenge = data.challenge_id; setMessage(isEnglishHome ? 'If an account matches this address, a deletion code has been sent. It expires in 10 minutes.' : data.message); $('#delete-request').hidden = true; $('#delete-confirm').hidden = false; $('#code').focus();
   });
 });
 $('#delete-confirm')?.addEventListener('submit', event => {
   event.preventDefault(); if (!challenge || !$('#consent').checked) return;
   busy(event.target, async () => {
     const data = await api('/community/account-deletion/confirm', {challenge_id:challenge, code:$('#code').value.trim(), confirm:true});
-    challenge=null; $('#delete-confirm').hidden=true; $('#code').value=''; setMessage(data.message);
+    challenge=null; $('#delete-confirm').hidden=true; $('#code').value=''; setMessage(isEnglishHome ? 'Your account and associated data have been deleted from the active database. All account sessions are closed.' : data.message);
   });
 });
 $('#restart')?.addEventListener('click', () => {challenge=null; $('#delete-request').hidden=false; $('#delete-confirm').hidden=true; $('#code').value=''; $('#consent').checked=false; setMessage(''); $('#email').focus();});
@@ -87,7 +87,7 @@ function applyDownload(data) {
   document.querySelectorAll('[data-download-unavailable]').forEach(area=>area.hidden=true);
   document.querySelectorAll('[data-download-info]').forEach(info=>info.textContent=(data.download_version ? 'Version '+data.download_version+' · ' : '')+(english ? 'Open the downloaded APK to install Mordeviel.' : 'Une fois le téléchargement terminé, ouvre l’APK pour installer Mordeviel.'));
 }
-fetch('/site-config').then(r=>r.json()).then(data=>{ applyDownload(data); if (!data.support_email || !/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(data.support_email)) return; document.querySelectorAll('[data-email-support]').forEach(a=>a.href='mailto:'+data.support_email); document.querySelectorAll('[data-support-contact]').forEach(target=>{target.textContent='Vous pouvez aussi nous écrire : '; const a=document.createElement('a');a.href='mailto:'+data.support_email;a.textContent=data.support_email;target.append(a);});}).catch(()=>{});
+fetch('/site-config').then(r=>r.json()).then(data=>{ applyDownload(data); if (!data.support_email || !/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(data.support_email)) return; document.querySelectorAll('[data-email-support]').forEach(a=>a.href='mailto:'+data.support_email); document.querySelectorAll('[data-support-contact]').forEach(target=>{target.textContent=isEnglishHome ? 'You can also email us at ' : 'Vous pouvez aussi nous écrire : '; const a=document.createElement('a');a.href='mailto:'+data.support_email;a.textContent=data.support_email;target.append(a);});}).catch(()=>{});
 let gallery=[];
 const roleLinks = new Map(Object.entries({
   "villageois": "villageois",

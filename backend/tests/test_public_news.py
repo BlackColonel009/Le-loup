@@ -24,7 +24,8 @@ class NewsTests(unittest.TestCase):
                          ("faq", "Question", "Réponse", 1, "[]")])
                     n = con.execute("SELECT max(id) FROM official_content").fetchone()[0] - 2
                 path = f"/actualites/{n}"
-                for page in ("/actualites", "/sitemap.xml"):
+                self.assertIn('Village <em>news</em>', client.get('/en/news').text)
+                for page in ("/actualites", "/en/news", "/sitemap.xml"):
                     html = client.get(page).text
                     self.assertIn(path, html)
                     for k in (n+1, n+2):
@@ -40,5 +41,5 @@ class NewsTests(unittest.TestCase):
                 with db.db() as con:
                     con.execute("UPDATE official_content SET visible=0 WHERE id=?", (n,))
                 self.assertEqual(client.get(path).status_code, 404)
-                for page in ("/actualites", "/sitemap.xml"):
+                for page in ("/actualites", "/en/news", "/sitemap.xml"):
                     self.assertNotIn(path, client.get(page).text)

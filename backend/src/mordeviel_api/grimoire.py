@@ -92,5 +92,5 @@ def render_book(origin, headers, slug=None, english=False):
     <a href="{label('/', '/en')}">← Mordeviel</a>
     <a href="{base}">{label('Le grimoire','Cards')}</a>
     <a href="{label('/en','')}{path}">{label('EN','FR')}</a></nav>{body}
-    <footer><a href="{label('/regles','/en#faq')}">{label('Règles du jeu','How to play')} →</a></footer>
+    <footer><a href="{label('/regles','/en/rules')}">{label('Règles du jeu','How to play')} →</a></footer>
     </main></body></html>""", headers=headers)
