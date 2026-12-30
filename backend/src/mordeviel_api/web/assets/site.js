@@ -68,7 +68,11 @@ function renderAnnouncements() {
       const time = document.createElement('time'); time.dateTime = date.toISOString();
       time.textContent = 'Publié le ' + new Intl.DateTimeFormat('fr-FR', {day:'numeric',month:'long',year:'numeric'}).format(date); article.append(time);
     }
-    const title = document.createElement('h3'); title.textContent = item.title;
+    const title = document.createElement('h3');
+    const link = document.createElement('a');
+    link.href = '/actualites/' + Number(item.id);
+    link.textContent = item.title;
+    title.append(link);
     if(Array.isArray(item.images)){const gallery=document.createElement('div');gallery.style.cssText='display:flex;gap:12px;overflow:auto';for(const url of item.images){if(!url.startsWith('/')||url.startsWith('//'))continue;const image=document.createElement('img');image.src=url;image.alt=item.title;image.loading='lazy';image.style.cssText='width:130px;height:185px;object-fit:contain;border-radius:10px';gallery.append(image);}article.append(gallery);}
     const body = item.body; const preview = document.createElement('p');
     preview.textContent = body.length > 280 ? body.slice(0,280) + '…' : body; article.append(title, preview);

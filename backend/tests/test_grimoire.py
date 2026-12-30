@@ -1,4 +1,6 @@
 import unittest
+from tempfile import TemporaryDirectory
+from pathlib import Path
 from io import BytesIO
 from xml.etree import ElementTree
 
@@ -7,12 +9,16 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from mordeviel_api.grimoire import ROLES, TIPS, illustration
+from mordeviel_api.community import Store
 from mordeviel_api.website import PUBLIC_ORIGIN, install
 
 
 class GrimoireTests(unittest.TestCase):
     def test_role_pages(self):
         app = FastAPI()
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        app.state.community = Store(Path(folder.name) / "test.sqlite")
         install(app)
         with TestClient(app) as client:
             self.assertEqual(len(ROLES), 19)

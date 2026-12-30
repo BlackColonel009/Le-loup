@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from .administration import audit
 from .grimoire import ROLES, render_book
+from .news import news_paths, render_news
 from .community import Store, administrator, store
 
 WEB = Path(__file__).with_name("web")
@@ -28,7 +29,17 @@ HEADERS = {
 
 PUBLIC_ORIGIN = "https://mordeviel.newtechnologiestg.com"
 PUBLIC_PAGES = ("/", "/soiree-de-mere-grand", "/support", "/confidentialite", "/suppression-compte")
-PUBLIC_PAGES += ("/regles", "/roles", *(f"/roles/{slug}" for slug in ROLES))
+PUBLIC_PAGES += ("/regles", "/roles", "/actualites", *(f"/roles/{slug}" for slug in ROLES))
+
+
+@router.get("/actualites")
+def news_index(db: Annotated[Store, Depends(store)]):
+    return render_news(db, PUBLIC_ORIGIN, HEADERS)
+
+
+@router.get("/actualites/{number:int}")
+def news_item(number: int, db: Annotated[Store, Depends(store)]):
+    return render_news(db, PUBLIC_ORIGIN, HEADERS, number)
 
 
 @router.get("/regles")
@@ -58,13 +69,15 @@ def robots():
 
 
 @router.api_route("/sitemap.xml", methods=["GET", "HEAD"])
-def sitemap():
-    urls = "".join(f"  <url><loc>{PUBLIC_ORIGIN}{path}</loc></url>\n" for path in PUBLIC_PAGES)
+def sitemap(db: Annotated[Store, Depends(store)]):
+    paths = (*PUBLIC_PAGES, *news_paths(db))
+    urls = "".join(f"  <url><loc>{PUBLIC_ORIGIN}{path}</loc></url>\n" for path in paths)
     return Response(
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         + urls + "</urlset>\n",
         media_type="application/xml",
+        headers=HEADERS,
     )
 
 
