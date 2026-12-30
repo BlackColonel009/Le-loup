@@ -112,54 +112,58 @@ def queue(
             raise HTTPException(
                 409, "Seule une annonce publiée et visible peut être envoyée par email."
             )
-        images = json.loads(content['images'])
-        digest = revision(content["title"], content["body"], images)
-        previous = c.execute(
-            "SELECT id FROM announcement_campaigns WHERE content_id=? AND revision=?",
-            (content_id, digest),
-        ).fetchone()
-        if previous:
-            return {"already_queued": True, "deliveries": summary(c, content_id)}
-        require_mailer()
-        campaign = c.execute(
-            """INSERT INTO announcement_campaigns
-            (content_id,revision,title,body,actor,created,images) VALUES(?,?,?,?,?,?,?)""",
-            (
-                content_id,
-                digest,
-                content["title"],
-                content["body"],
-                admin["id"],
-                time.time(),
-                json.dumps(images),
-            ),
-        ).lastrowid
-        count = 0
-        for user in c.execute(
-            "SELECT id,email FROM users WHERE email_verified=1 AND banned=0 AND email IS NOT NULL"
-        ).fetchall():
-            c.execute(
-                "INSERT OR IGNORE INTO community_mail_preferences(user_id,token) VALUES(?,?)",
-                (user["id"], secrets.token_urlsafe(32)),
-            )
-            subscribed = c.execute(
-                "SELECT subscribed FROM community_mail_preferences WHERE user_id=?",
-                (user["id"],),
-            ).fetchone()[0]
-            if subscribed and user["email"]:
-                c.execute(
-                    "INSERT INTO announcement_deliveries(campaign_id,user_id,address) VALUES(?,?,?)",
-                    (campaign, user["id"], user["email"]),
-                )
-                count += 1
-        from .administration import audit
+        return enqueue(c, content_id, content, admin)
 
-        audit(c, admin, "announcement_email", f"{content_id}:{campaign}:{count}")
-        return {
-            "already_queued": False,
-            "queued": count,
-            "deliveries": summary(c, content_id),
-        }
+
+def enqueue(c, content_id, content, admin):
+    images = json.loads(content['images'])
+    digest = revision(content["title"], content["body"], images)
+    previous = c.execute(
+        "SELECT id FROM announcement_campaigns WHERE content_id=? AND revision=?",
+        (content_id, digest),
+    ).fetchone()
+    if previous:
+        return {"already_queued": True, "deliveries": summary(c, content_id)}
+    require_mailer()
+    campaign = c.execute(
+        """INSERT INTO announcement_campaigns
+        (content_id,revision,title,body,actor,created,images) VALUES(?,?,?,?,?,?,?)""",
+        (
+            content_id,
+            digest,
+            content["title"],
+            content["body"],
+            admin["id"],
+            time.time(),
+            json.dumps(images),
+        ),
+    ).lastrowid
+    count = 0
+    for user in c.execute(
+        "SELECT id,email FROM users WHERE email_verified=1 AND banned=0 AND email IS NOT NULL"
+    ).fetchall():
+        c.execute(
+            "INSERT OR IGNORE INTO community_mail_preferences(user_id,token) VALUES(?,?)",
+            (user["id"], secrets.token_urlsafe(32)),
+        )
+        subscribed = c.execute(
+            "SELECT subscribed FROM community_mail_preferences WHERE user_id=?",
+            (user["id"],),
+        ).fetchone()[0]
+        if subscribed and user["email"]:
+            c.execute(
+                "INSERT INTO announcement_deliveries(campaign_id,user_id,address) VALUES(?,?,?)",
+                (campaign, user["id"], user["email"]),
+            )
+            count += 1
+    from .administration import audit
+
+    audit(c, admin, "announcement_email", f"{content_id}:{campaign}:{count}")
+    return {
+        "already_queued": False,
+        "queued": count,
+        "deliveries": summary(c, content_id),
+    }
 
 
 def tick(db):
@@ -180,9 +184,15 @@ def tick(db):
                 "SELECT * FROM community_mail_preferences WHERE user_id=?",
                 (delivery["user_id"],),
             ).fetchone()
-            content = c.execute(
-                "SELECT * FROM official_content WHERE id=?", (delivery["content_id"],)
-            ).fetchone()
+            # Chronicle IDs are negative in the shared delivery queue.
+            article_path = None
+            if delivery["content_id"] < 0:
+                from .chronicles import mail_content
+                content, article_path = mail_content(c, -delivery["content_id"])
+            else:
+                content = c.execute(
+                    "SELECT * FROM official_content WHERE id=?", (delivery["content_id"],)
+                ).fetchone()
             valid = (
                 user
                 and user["email_verified"]
@@ -214,14 +224,17 @@ def tick(db):
             message["Subject"] = "Mordeviel · " + " ".join(delivery["title"].split())
             message["List-Unsubscribe"] = f"<{unsubscribe}>"
             cards = inline_cards(db, json.loads(delivery['images']))
+            footer = (f"Lire la chronique sur {base}{article_path}" if article_path else
+                      f"Annonce publiée dans la communauté Mordeviel et sur la vitrine.\n{base}/#annonces")
             message.set_content(
-                f"{delivery['title']}\n\n{delivery['body']}\n\nAnnonce publiée dans la communauté Mordeviel et sur la vitrine.\n{base}/#annonces\n\nNe plus recevoir les emails de la communauté : {unsubscribe}\n\nby Logan R.D"
+                f"{delivery['title']}\n\n{delivery['body']}\n\n{footer}\n\nNe plus recevoir les emails de la communauté : {unsubscribe}\n\nby Logan R.D"
             )
             message.add_alternative(
                 reminder_html(
                     delivery["body"],
                     base,
                     unsubscribe,
+                    article_path=article_path,
                     announcement_title=delivery["title"],
                     announcement_images=[{'src': 'cid:' + cid, 'alt': f'Carte {index + 1} · ' + delivery['title']} for index, (cid, _) in enumerate(cards)],
                 ),

@@ -186,6 +186,9 @@ class Store:
                     (title, body, time.time(), title),
                 )
 
+        from .chronicles import initialize
+        initialize(self)
+
     @contextmanager
     def db(self):
         # Each request uses its own connection; sqlite's transaction handles concurrent writes.

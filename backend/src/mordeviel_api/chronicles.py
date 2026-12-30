@@ -1,9 +1,24 @@
-"""Bilingual strategy guides. Artwork is restricted to public Classic cards."""
+"""Bilingual chronicles with private revisions and explicit publication."""
 import json
 from html import escape
 
 from fastapi import HTTPException
 from fastapi.responses import HTMLResponse
+
+import re
+import time
+import unicodedata
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
+
+from . import announcement_mail
+from .administration import audit
+from .community import Store, administrator, store, ContentImageUpload
+from .gallery import save_image, upload_directory
+from .role_catalog import ROLES
 
 BASE = ("/chroniques", "/en/chronicles")
 NAME = ("Les Chroniques de Mordeviel", "The Mordeviel Chronicles")
@@ -73,68 +88,355 @@ GUIDES = (
 )
 
 
-def path(lang, index=None):
-    return BASE[lang] + ("" if index is None else "/" + GUIDES[index][1][lang][0])
+
+router = APIRouter()
+DB = Annotated[Store, Depends(store)]
+Admin = Annotated[dict, Depends(administrator)]
+ROOT = "/community/admin/chronicles"
+CATEGORIES = (
+    ("Stratégies et astuces", "Strategy and tips"),
+    ("Secrets des personnages", "Character secrets"),
+    ("Histoires et légendes", "Stories and legends"),
+    ("Guides pour débutants", "Beginner guides"),
+    ("La Soirée de Mère-grand", "Grandmother’s Night"),
+    ("Coulisses du développement", "Behind the scenes"),
+)
+UPLOAD = re.compile(r"/chronicle-images/([a-f0-9]{32}\.webp)")
+INLINE = re.compile(r"!\[([^\]\n]{0,160})\]\((/chronicle-images/[a-f0-9]{32}\.webp)\)")
+FIELDS = ("fr", "en")
 
 
-def art(index):
-    return "/site-assets/role-" + GUIDES[index][0] + ".webp"
+class Translation(BaseModel):
+    title: str = Field(default="", max_length=150)
+    intro: str = Field(default="", max_length=500)
+    text: str = Field(default="", max_length=40000)
 
 
-def render(origin, headers, lang, slug=None):
+class Article(BaseModel):
+    fr: Translation
+    en: Translation
+    category: int = Field(ge=0, lt=len(CATEGORIES))
+    cover: str = Field(default="", max_length=160)
+
+
+class Change(BaseModel):
+    action: Literal["save", "publish", "schedule", "withdraw", "cancel", "delete"]
+    version: int = 0
+    article: Article | None = None
+    at: float | None = Field(default=None, allow_inf_nan=False)
+    chat: bool = False
+    email: bool = False
+
+
+def initialize(db):
+    with db.db() as c:
+        c.execute("""CREATE TABLE IF NOT EXISTS chronicles(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, fr TEXT UNIQUE, en TEXT UNIQUE,
+            role TEXT, draft TEXT NOT NULL, live TEXT, published REAL, updated REAL NOT NULL,
+            version INTEGER NOT NULL DEFAULT 1, due REAL, actor INTEGER,
+            chat INTEGER DEFAULT 0, email INTEGER DEFAULT 0, error TEXT, message_id INTEGER)""")
+        c.execute("CREATE TABLE IF NOT EXISTS chronicle_uploads(name TEXT PRIMARY KEY)")
+        if not c.execute("INSERT OR IGNORE INTO settings VALUES('chronicles_v1','1')").rowcount:
+            return
+        for i, (role, pair) in enumerate(GUIDES):
+            data = {"category": (0, 0, 1, 3, 3)[i], "cover": f"/site-assets/role-{role}.webp"}
+            for key, (_, title, intro, *parts) in zip(FIELDS, pair):
+                data[key] = dict(title=title, intro=intro,
+                                 text="\n\n".join(f"## {h}\n\n{p}" for h,p in parts))
+            encoded = json.dumps(data, ensure_ascii=False)
+            c.execute("""INSERT INTO chronicles(fr,en,role,draft,live,published,updated)
+                         VALUES(?,?,?,?,?,?,?)""",
+                      (pair[0][0], pair[1][0], role if i < 3 else None, encoded, encoded, -i, -i))
+
+
+def live(db):
+    with db.db() as c:
+        return [dict(row) | {"data": json.loads(row["live"])} for row in c.execute(
+            "SELECT id,fr,en,role,live FROM chronicles WHERE live IS NOT NULL ORDER BY published DESC,id")]
+
+
+def path(lang, item):
+    return BASE[lang] + "/" + item[FIELDS[lang]]
+
+
+def paths(db):
+    yield from BASE
+    for item in live(db):
+        for lang in (0, 1):
+            yield path(lang, item)
+
+
+def images(item, lang):
+    data = item["data"]
+    return [data["cover"] or "/site-assets/logo.png",
+            *(url for _,url in INLINE.findall(data[FIELDS[lang]]["text"]))]
+
+
+def slugify(title, ident):
+    clean = unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode().lower()
+    return (re.sub("[^a-z0-9]+", "-", clean)[:75].strip("-") or "article") + f"-{ident}"
+
+
+def check(c, data, db):
+    for lang in FIELDS:
+        if not all(v.strip() for v in data[lang].values()):
+            raise HTTPException(422, "Complète le titre, le résumé et le texte en français et en anglais.")
+    for lang in (0, 1):
+        for url in images({"data":data}, lang):
+            if url == "/site-assets/logo.png" or url in {f"/site-assets/role-{role}.webp" for role in ROLES}:
+                continue
+            valid = UPLOAD.fullmatch(url)
+            if not valid or not c.execute("SELECT 1 FROM chronicle_uploads WHERE name=?", (valid[1],)).fetchone() or not (upload_directory(db) / valid[1]).is_file():
+                raise HTTPException(422, "Illustration indisponible. Réimporte le fichier.")
+
+
+def mail_content(c, ident):
+    row = c.execute("SELECT live,fr,en FROM chronicles WHERE id=? AND live IS NOT NULL", (ident,)).fetchone()
+    if not row:
+        return None, None
+    data = json.loads(row["live"])
+    return dict(title=data["fr"]["title"], body=data["fr"]["intro"], images="[]",
+                visible=True, kind="announcement"), path(0, row)
+
+
+def publish(c, row, db):
+    data = json.loads(row["draft"])
+    check(c, data, db)
+    ident = row["id"]
+    admin = {"id": row["actor"]}
+    now = time.time()
+    if row["due"] and admin["id"] and not c.execute(
+        "SELECT 1 FROM users WHERE id=? AND role='admin' AND banned=0", (admin["id"],)
+    ).fetchone():
+        raise HTTPException(403, "Le compte qui a programmé cette publication n’est plus administrateur.")
+    c.execute("""UPDATE chronicles SET live=draft,published=?,due=NULL,error=NULL,
+                 version=version+1,chat=0,email=0 WHERE id=?""", (now,ident))
+    content, link = mail_content(c, ident)
+    if row["chat"]:
+        if not c.execute("SELECT 1 FROM users WHERE id=? AND role='admin' AND banned=0", (admin["id"],)).fetchone():
+            raise HTTPException(403, "Un compte administrateur actif est requis pour le chat.")
+        from .website import PUBLIC_ORIGIN
+        text = f"📖 {content['title']}\n{PUBLIC_ORIGIN}{link}"
+        c.execute("UPDATE messages SET hidden=1 WHERE id=?", (row["message_id"],))
+        mid = c.execute("INSERT INTO messages(user_id,text,created) VALUES(?,?,?)",
+                        (admin["id"], text, now)).lastrowid
+        c.execute("UPDATE chronicles SET message_id=? WHERE id=?", (mid,ident))
+    result = announcement_mail.enqueue(c, -ident, content, admin) if row["email"] else None
+    audit(c, admin, "chronicle_publish", ident)
+    return result
+
+
+def tick(db):
+    with db.db() as c:
+        ids = [r[0] for r in c.execute("SELECT id FROM chronicles WHERE due<=? AND error IS NULL", (time.time(),))]
+    for ident in ids:
+        with db.db() as c:
+            c.execute("BEGIN IMMEDIATE")
+            row = c.execute("SELECT * FROM chronicles WHERE id=? AND due<=? AND error IS NULL",
+                            (ident,time.time())).fetchone()
+            if not row:
+                continue
+            c.execute("SAVEPOINT publishing")
+            try:
+                publish(c, row, db)
+            except HTTPException as exc:
+                c.execute("ROLLBACK TO publishing")
+                c.execute("UPDATE chronicles SET error=? WHERE id=?", (str(exc.detail), ident))
+
+
+@router.post(ROOT + "/images")
+def upload(data: ContentImageUpload, db: DB, admin: Admin):
+    db.limit(("chronicle-image", admin["id"]), 30, 300)
+    name = save_image(db, data.image_base64)
+    with db.db() as c:
+        c.execute("INSERT INTO chronicle_uploads VALUES(?)", (name,))
+    return {"url": "/chronicle-images/" + name}
+
+
+def file(db, name):
+    target = upload_directory(db) / name
+    if not UPLOAD.fullmatch("/chronicle-images/"+name) or not target.is_file():
+        raise HTTPException(404)
+    return FileResponse(target, media_type="image/webp", headers={"Cache-Control":"no-store"})
+
+
+@router.get(ROOT + "/images/{name}")
+def admin_image(name: str, db: DB, admin: Admin):
+    with db.db() as c:
+        if not c.execute("SELECT 1 FROM chronicle_uploads WHERE name=?", (name,)).fetchone():
+            raise HTTPException(404)
+    return file(db, name)
+
+
+@router.get("/chronicle-images/{name}")
+def public_image(name: str, db: DB):
+    if any("/chronicle-images/"+name in images(item,lang) for item in live(db) for lang in (0,1)):
+        return file(db, name)
+    raise HTTPException(404)
+
+
+def serialize(r):
+    article = json.loads(r["draft"])
+    return dict(id=r["id"], version=r["version"], article=article,
+                published=r["live"] is not None, dirty=not r["live"] or json.loads(r["live"]) != article,
+                due=r["due"], error=r["error"], chat=bool(r["chat"]), email=bool(r["email"]),
+                paths=[path(i,r) for i in (0,1)] if r["fr"] else [])
+
+
+@router.get(ROOT)
+def listing(db: DB, admin: Admin):
+    with db.db() as c:
+        return {"categories":[pair[0] for pair in CATEGORIES],
+                "items":[serialize(r) for r in c.execute("SELECT * FROM chronicles ORDER BY updated DESC,id")]}
+
+
+@router.post(ROOT + "/{ident}")
+def change(ident: int, request: Change, db: DB, admin: Admin):
+    action = request.action
+    now = time.time()
+    with db.db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        def current():
+            return c.execute("SELECT * FROM chronicles WHERE id=?", (ident,)).fetchone()
+        if ident == 0 and action == "save" and request.version == 0:
+            ident = c.execute("INSERT INTO chronicles(draft,updated,version) VALUES('{}',?,0)", (now,)).lastrowid
+        row = current()
+        if not row or request.version != row["version"]:
+            raise HTTPException(409, "Cette chronique a changé. Copie tes modifications puis recharge la liste.")
+        if action == "save":
+            if row["due"]:
+                raise HTTPException(409, "Annule la programmation avant modification.")
+            if not request.article:
+                raise HTTPException(422)
+            c.execute("UPDATE chronicles SET draft=?,version=version+1,updated=? WHERE id=?",
+                      (request.article.model_dump_json(),now,ident))
+        elif action in ("publish","schedule"):
+            if row["due"]:
+                raise HTTPException(409, "Annule d’abord la programmation.")
+            data = json.loads(row["draft"])
+            check(c, data, db)
+            if action == "schedule" and (not request.at or not now < request.at < now+315360000):
+                raise HTTPException(422, "Choisis une date future dans les dix prochaines années.")
+            if request.chat and not admin["id"]:
+                raise HTTPException(403, "Connecte-toi avec un compte administrateur pour écrire dans le chat.")
+            if request.email:
+                announcement_mail.require_mailer()
+            c.execute("""UPDATE chronicles SET fr=coalesce(fr,?),en=coalesce(en,?),
+                      due=?,actor=?,chat=?,email=?,updated=?,error=NULL,version=version+1 WHERE id=?""",
+                      (slugify(data["fr"]["title"],ident),slugify(data["en"]["title"],ident),
+                       request.at if action=="schedule" else None,admin["id"],request.chat,request.email,now,ident))
+            if action == "publish":
+                result = publish(c, current(), db)
+                return {"item":serialize(current()),"mail":result}
+        elif action == "cancel":
+            if not row["due"]:
+                raise HTTPException(409)
+            c.execute("UPDATE chronicles SET due=NULL,chat=0,email=0,error=NULL,version=version+1 WHERE id=?", (ident,))
+        else:
+            c.execute("UPDATE messages SET hidden=1 WHERE id=?", (row["message_id"],))
+            if action == "delete":
+                c.execute("DELETE FROM chronicles WHERE id=?", (ident,))
+            else:
+                c.execute("""UPDATE chronicles SET live=NULL,due=NULL,error=NULL,chat=0,email=0,
+                           version=version+1 WHERE id=?""",(ident,))
+        if action != "save":
+            audit(c, admin, "chronicle_"+action, ident)
+        return {"item": None if action=="delete" else serialize(current())}
+
+
+
+def rich(text):
+    blocks = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        image = INLINE.fullmatch(line)
+        if image:
+            caption, src = escape(image[1]), image[2]
+            blocks.append(f'<figure><img loading="lazy" src="{src}" alt="{caption}"><figcaption>{caption}</figcaption></figure>')
+            continue
+        tag = "p"
+        for mark, element in [("## ", "h2"), ("> ", "blockquote")]:
+            if line.startswith(mark):
+                tag, line = element, line[len(mark):]
+                break
+        safe = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", escape(line))
+        blocks.append(f"<{tag}>{safe}</{tag}>")
+    return "".join(blocks)
+
+
+@router.post(ROOT + "/preview/{lang}")
+def preview(lang: Literal["fr","en"], data: Article, admin: Admin):
+    # No user HTML is accepted, including in the preview.
+    copy = getattr(data, lang)
+    return {"html": f'<h1>{escape(copy.title)}</h1><p class="intro">{escape(copy.intro)}</p>' + rich(copy.text)}
+
+
+def render(db, origin, headers, lang, slug=None):
     def tr(fr, en):
         return (fr, en)[lang]
 
-    def teaser(i):
-        _, headline, intro, *_ = GUIDES[i][1][lang]
-        return f"""<a class="entry" href="{path(lang,i)}">
-        <img src="{art(i)}" alt="" loading="lazy"><div><small>0{i+1} / 05</small>
-        <h2>{escape(headline)}</h2><p>{escape(intro)}</p></div></a>"""
+    def teaser(row):
+        data = row["data"]
+        copy = data[FIELDS[lang]]
+        return f"""<a class="entry" href="{path(lang,row)}">
+        <img src="{images(row,lang)[0]}" alt="" loading="lazy"><div><small>{CATEGORIES[data['category']][lang]}</small>
+        <h2>{escape(copy['title'])}</h2><p>{escape(copy['intro'])}</p></div></a>"""
 
     home = tr("/", "/en")
     rules = tr("/regles", "/en/rules")
-    idx = None
     title = NAME[lang]
-    desc = tr("Cinq guides pour organiser une partie, mener le conseil et survivre à la nuit.",
-              "Five guides to hosting a game, leading the council and surviving the night.")
+    desc = tr("Guides, stratégies et récits du village de Mordeviel.",
+              "Guides, strategies and stories from the village of Mordeviel.")
     schema = ""
     image = "/site-assets/logo.png"
+    rows = live(db)
+    item = None
+
+    def current(language):
+        return path(language,item) if item else BASE[language]
+
     if slug is None:
-        body = f'<h1>{title}</h1><p>{desc}</p>' + "".join(teaser(i) for i in range(len(GUIDES)))
+        body = f'<h1>{title}</h1><p>{desc}</p>' + "".join(teaser(r) for r in rows)
     else:
-        idx = next((i for i, (_, pair) in enumerate(GUIDES) if pair[lang][0] == slug), None)
-        if idx is None:
+        item = next((r for r in rows if r[FIELDS[lang]] == slug), None)
+        if not item:
             raise HTTPException(404)
-        role, pair = GUIDES[idx]
-        _, title, desc, *sections = pair[lang]
-        image = art(idx)
+        copy = item["data"][FIELDS[lang]]
+        title, desc = copy["title"], copy["intro"]
+        image = images(item,lang)[0]
+        category = CATEGORIES[item["data"]["category"]][lang]
         data = {"@context": "https://schema.org", "@type": "Article",
                 "headline": title, "description": desc, "image": origin + image,
-                "inLanguage": tr("fr", "en"), "mainEntityOfPage": origin + path(lang, idx),
+                "articleSection": category, "inLanguage": tr("fr","en"),
+                "mainEntityOfPage": origin + current(lang),
                 "isPartOf": {"@type": "CollectionPage", "url": origin + BASE[lang]}}
         schema = '<script type="application/ld+json">' + json.dumps(data).replace("<", r"\u003c") + '</script>'
-        lessons = "".join(f"<h2>{escape(h)}</h2><p>{escape(p)}</p>" for h,p in sections)
-        reference = tr("/roles/", "/en/roles/") + role if idx < 3 else rules
-        ref_text = tr("Voir la carte", "View card") if idx < 3 else tr("Règles du jeu", "Game rules")
-        body = f"""<article><small><a href="{BASE[lang]}">{NAME[lang]}</a> · 0{idx+1}</small>
+        role = item["role"]
+        reference = tr("/roles/", "/en/roles/") + role if role else rules
+        ref_text = tr("Voir la carte", "View card") if role else tr("Règles du jeu", "Game rules")
+        body = f"""<article><small><a href="{BASE[lang]}">{NAME[lang]}</a> · {category}</small>
         <h1>{escape(title)}</h1><p class="intro">{escape(desc)}</p>
-        <img class="art" src="{image}" alt="{escape(tr('Carte Classique de Mordeviel','Classic Mordeviel card'))}">
-        {lessons}<footer><a href="{reference}">{ref_text}</a>
-        <a href="{home}#jouer">{tr('Jouer à Mordeviel','Play Mordeviel')} →</a></footer></article>
-        <small>{tr('À lire ensuite','Read next')}</small>{teaser((idx+1) % len(GUIDES))}"""
-    url = origin + path(lang, idx)
-    headline = escape(title + (" | Mordeviel" if idx is not None else ""))
+        <img class="art" src="{image}" alt="{escape(title)}">
+        {rich(copy["text"])}<footer><a href="{reference}">{ref_text}</a>
+        <a href="{home}#jouer">{tr('Jouer à Mordeviel','Play Mordeviel')} →</a></footer></article>"""
+        if len(rows) > 1:
+            body += f"<small>{tr('À lire ensuite','Read next')}</small>" + teaser(rows[(rows.index(item)+1)%len(rows)])
+
+    url = origin + current(lang)
+    headline = escape(title + (" | Mordeviel" if item is not None else ""))
     return HTMLResponse(f"""<!doctype html><html lang="{tr('fr','en')}"><head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{headline}</title><meta name="description" content="{escape(desc)}">
     <link rel="canonical" href="{url}">
-    <link rel="alternate" hreflang="fr" href="{origin}{path(0,idx)}">
-    <link rel="alternate" hreflang="en" href="{origin}{path(1,idx)}">
-    <meta property="og:type" content="{'article' if idx is not None else 'website'}">
+    <link rel="alternate" hreflang="fr" href="{origin}{current(0)}">
+    <link rel="alternate" hreflang="en" href="{origin}{current(1)}">
+    <meta property="og:type" content="{'article' if item is not None else 'website'}">
     <meta property="og:title" content="{headline}"><meta property="og:description" content="{escape(desc)}">
     <meta property="og:url" content="{url}"><meta property="og:image" content="{origin}{image}">
     {schema}<link rel="stylesheet" href="/site-assets/site.css">
     <link rel="stylesheet" href="/site-assets/grimoire.css"><link rel="stylesheet" href="/site-assets/chronicles.css">
     </head><body class="book journal"><main><nav><a href="{home}">← Mordeviel</a>
     <a href="{tr('/roles','/en/roles')}">{tr('Grimoire','Cards')}</a>
-    <a href="{path(1-lang,idx)}">{tr('EN','FR')}</a></nav>{body}</main></body></html>""", headers=headers)
+    <a href="{current(1-lang)}">{tr('EN','FR')}</a></nav>{body}</main></body></html>""", headers=headers)

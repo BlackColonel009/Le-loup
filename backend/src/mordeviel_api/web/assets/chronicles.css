@@ -13,3 +13,10 @@
 .journal .entry:hover,.journal .entry:focus-visible{background:#f3dcad08;text-decoration:none}
 .journal .entry:hover h2{text-decoration:underline}
 @media(max-width:560px){.journal .entry{grid-template-columns:23% 1fr;align-items:start}.journal .entry p{font-size:16px}.journal .art{width:33%;margin-left:16px}.journal nav{gap:8px;font-size:15px}}
+
+.journal blockquote{border-left:3px solid #ceab68;margin:26px 0;padding:4px 22px;color:#eedbb5;font:italic 24px/1.45 Legend,serif}
+.journal figure{clear:both;margin:24px auto;max-width:640px}
+.journal figure img,.journal .entry img,.journal .art{height:auto;aspect-ratio:auto}
+.journal figure img{max-height:560px;object-fit:contain}
+.journal figcaption{text-align:center;color:#cdb581;font-size:15px}
+.journal article,.journal .entry div{min-width:0;overflow-wrap:anywhere}

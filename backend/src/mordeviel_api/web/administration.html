@@ -13,9 +13,11 @@
 <link rel="stylesheet" href="/site-assets/site.css?v=20261115-admin-rubriques">
 <script src="/site-assets/site.js?v=20261103-annonces-2" defer>
 </script>
-<script src="/site-assets/admin.js?v=20261216-apk" defer>
+<script src="/site-assets/admin.js?v=chronicles1" defer>
 </script>
 <script src="/site-assets/admin-announcements.js?v=20261115-admin-rubriques" defer></script>
+<link rel="stylesheet" href="/site-assets/studio.css">
+<script defer src="/site-assets/studio.js"></script>
 </head>
 <body>
 <a class="skip" href="#contenu">Aller au contenu</a>
@@ -35,11 +37,8 @@
 </header>
 <main id="contenu">
 <section class="legal-hero">
-<p class="eyebrow">ESPACE ÉDITEUR</p>
-<h1>Les nouvelles<br>
-<em>du village.</em>
-</h1>
-<p>Gérez les annonces du site et du jeu, leurs envois par email et les visuels de la vitrine.</p>
+<p class="eyebrow">MORDEVIEL / ADMINISTRATION</p>
+<h1>Le bureau <em>du village</em></h1>
 </section>
 <section class="section admin-content">
 <div id="admin-login" class="form-panel">
@@ -67,11 +66,50 @@
 </div>
 <nav class="admin-sections" aria-label="Rubriques de l’administration">
 <button type="button" data-admin-section="announcements-admin" aria-controls="announcements-admin" aria-pressed="true">Annonces</button>
+<button type="button" data-admin-section="chronicle-admin" aria-controls="chronicle-admin" aria-pressed="false">Chroniques</button>
 <button type="button" data-admin-section="mail-admin" aria-controls="mail-admin" aria-pressed="false">Emails</button>
 <button type="button" data-admin-section="download-admin" aria-controls="download-admin" aria-pressed="false">Application Android</button>
 <button type="button" data-admin-section="collection-admin" aria-controls="collection-admin" aria-pressed="false">Collections</button>
 <button type="button" data-admin-section="cards-admin" aria-controls="cards-admin" aria-pressed="false">Cartes de la vitrine</button>
 </nav>
+<section id="chronicle-admin" data-admin-panel hidden>
+<div class="studio-title"><div><p class="eyebrow">JOURNAL DU VILLAGE</p><h2>Chroniques</h2></div>
+<a href="/chroniques" target="_blank" rel="noopener">Voir la rubrique ↗</a></div>
+<p id="journal-result" role="status"></p>
+<div id="journal-library">
+<div class="stats" id="journal-stats"></div>
+<div class="tools"><input type="search" id="journal-search" placeholder="Rechercher un titre…" aria-label="Rechercher un titre">
+<select id="journal-filter" aria-label="Filtrer par statut"><option value="">Tous les états</option><option>En ligne</option><option>Brouillon</option><option>Programmée</option></select>
+<button type="button" id="journal-new" class="button">＋ Écrire</button></div>
+<div id="journal-list"></div><button class="text-button" id="journal-more" hidden>Afficher plus +</button>
+</div>
+<div id="journal-editor" hidden>
+<div class="tools"><button id="journal-back">← Bibliothèque</button><span id="journal-state" role="status"></span></div>
+<fieldset id="journal-fields">
+<div class="journal-meta"><label>Catégorie<select id="journal-category"></select></label>
+<label>Couverture<input type="file" accept="image/jpeg,image/png,image/webp" id="journal-cover"></label>
+<div><img id="journal-thumb" alt="Couverture" hidden><button id="journal-clear" hidden>Retirer</button></div></div>
+<div class="tools"><button data-lang="fr">Français</button><button data-lang="en">English</button>
+<button id="journal-preview">Aperçu ↗</button></div>
+<label>Titre<input id="journal-title" maxlength="150"></label>
+<label>Résumé pour Google et les emails<textarea id="journal-intro" maxlength="500" rows="2"></textarea></label>
+<label for="journal-text">Texte de la chronique</label>
+<div class="tools types"><button data-mark="## ">Titre</button><button data-mark="**"><strong>Gras</strong></button><button data-mark="> ">« Citation »</button><button id="journal-insert">＋ Image</button>
+<input type="file" accept="image/jpeg,image/png,image/webp" id="journal-inline" hidden></div>
+<textarea id="journal-text" rows="13" maxlength="40000" placeholder="Écris ici, puis sélectionne un passage pour le mettre en forme."></textarea>
+<p class="hint">Renseigne les deux langues avant de publier. La couverture est commune. Images PNG, JPEG ou WebP jusqu’à 4 Mo.</p>
+<div class="delivery">
+<h3>Diffusion facultative</h3>
+<label class="checkbox"><input id="journal-chat" type="checkbox">Partager le lien dans le chat sous mon pseudo</label>
+<label class="checkbox"><input id="journal-email" type="checkbox">Envoyer le résumé et le lien par email aux abonnés</label>
+<label>Publication différée · heure locale<input type="datetime-local" id="journal-date"></label>
+</div>
+<div class="tools"><button id="journal-save">Enregistrer le brouillon</button><button id="journal-schedule">Programmer</button><button id="journal-publish" class="button">Publier maintenant</button></div>
+</fieldset>
+<div class="tools"><button id="journal-cancel">Annuler la programmation</button><button id="journal-withdraw">Retirer du site</button><button id="journal-delete">Supprimer</button></div>
+</div>
+<dialog id="journal-dialog"><button id="journal-close">Fermer ×</button><article id="journal-proof"></article></dialog>
+</section>
 <section id="announcements-admin" class="form-panel" data-admin-panel>
 <p class="eyebrow">SITE · APPLICATION · EMAIL</p>
 <h2>Les annonces du village</h2>

@@ -156,6 +156,11 @@ def tick(db):
 async def run(db):
     while True:
         try:
+            from . import chronicles
+            await asyncio.to_thread(chronicles.tick, db)
+        except Exception:
+            log.exception("Chronicle scheduler unavailable")
+        try:
             from . import announcement_mail
             await asyncio.to_thread(announcement_mail.tick, db)
         except Exception:  # noqa: BLE001 -- worker boundary; never expose SMTP secrets in logs.

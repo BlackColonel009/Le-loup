@@ -44,20 +44,16 @@ PUBLIC_PAGES += ("/en/roles", *(f"/en/roles/{slug}" for slug in ROLES))
 PUBLIC_PAGES += ('/en/rules', '/en/grandmothers-night', '/en/support', '/en/privacy', '/en/delete-account', '/en/news')
 
 
-for lang in (0, 1):
-    PUBLIC_PAGES += (chronicles.BASE[lang], *(chronicles.path(lang, i) for i in range(len(chronicles.GUIDES))))
-
-
 @router.get("/chroniques")
 @router.get("/chroniques/{slug}")
-def french_chronicles(slug: str | None = None):
-    return chronicles.render(PUBLIC_ORIGIN, HEADERS, 0, slug)
+def french_chronicles(db: Annotated[Store, Depends(store)], slug: str | None = None):
+    return chronicles.render(db, PUBLIC_ORIGIN, HEADERS, 0, slug)
 
 
 @router.get("/en/chronicles")
 @router.get("/en/chronicles/{slug}")
-def english_chronicles(slug: str | None = None):
-    return chronicles.render(PUBLIC_ORIGIN, HEADERS, 1, slug)
+def english_chronicles(db: Annotated[Store, Depends(store)], slug: str | None = None):
+    return chronicles.render(db, PUBLIC_ORIGIN, HEADERS, 1, slug)
 
 
 @router.get("/en/rules")
@@ -162,8 +158,8 @@ def image_sitemap(db: Annotated[Store, Depends(store)]):
             ET.SubElement(img, "image:loc").text = PUBLIC_ORIGIN + path
 
     for lang in (0, 1):
-        for i in range(len(chronicles.GUIDES)):
-            add(chronicles.path(lang, i), [chronicles.art(i)])
+        for item in chronicles.live(db):
+            add(chronicles.path(lang, item), chronicles.images(item, lang))
     for slug, editions in previews(db).items():
         for prefix in ("", "/en"):
             add(prefix + "/roles/" + slug, editions.values())
@@ -195,7 +191,7 @@ def image_sitemap(db: Annotated[Store, Depends(store)]):
 
 @router.api_route("/sitemap.xml", methods=["GET", "HEAD"])
 def sitemap(db: Annotated[Store, Depends(store)]):
-    paths = (*PUBLIC_PAGES, *news_paths(db))
+    paths = (*PUBLIC_PAGES, *news_paths(db), *chronicles.paths(db))
     urls = "".join(f"  <url><loc>{PUBLIC_ORIGIN}{path}</loc></url>\n" for path in paths)
     return Response(
         '<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -233,7 +229,11 @@ def support():
 
 @router.get("/administration")
 def administration():
-    return FileResponse(WEB / "administration.html", headers=HEADERS)
+    headers = dict(HEADERS)
+    headers["Content-Security-Policy"] = headers["Content-Security-Policy"].replace(
+        "img-src 'self'", "img-src 'self' blob:"
+    )
+    return FileResponse(WEB / "administration.html", headers=headers)
 
 
 @router.get("/site-config")
@@ -406,4 +406,5 @@ class SiteAssets(StaticFiles):
 
 def install(app):
     app.include_router(router)
+    app.include_router(chronicles.router)
     app.mount("/site-assets", SiteAssets(directory=WEB / "assets"), name="site-assets")

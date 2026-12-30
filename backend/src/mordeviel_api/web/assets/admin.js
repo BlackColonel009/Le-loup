@@ -9,7 +9,7 @@ function setAdminSection(id){
 }
 document.querySelectorAll('[data-admin-section]').forEach(button=>button.addEventListener('click',()=>{
   setAdminSection(button.dataset.adminSection);
-  $('.admin-sections').scrollIntoView({block:'start'});
+  document.getElementById(button.dataset.adminSection).scrollIntoView({block:'start'});
 }));
 function updateAdminListControls(prefix,total,limit,step,label){
   $('#'+prefix+'-count').textContent=Math.min(total,limit)+' sur '+total+' '+label;
@@ -17,7 +17,7 @@ function updateAdminListControls(prefix,total,limit,step,label){
   more.textContent='Afficher plus +';more.setAttribute('aria-label','Afficher '+Math.min(step,Math.max(0,total-limit))+' '+label+' supplémentaires');
   $('#'+prefix+'-less').hidden=limit<=step||total<=step;
 }
-function logout(){adminToken=null;verification=null;editing=null;adminCards=[];cardsLimit=6;trialsLimit=5;setAdminSection('announcements-admin');$('#admin-cards').replaceChildren();$('#admin-dashboard').hidden=true;$('#admin-login').hidden=false;$('#login-form').hidden=false;$('#verify-form').hidden=true;$('#password').value='';$('#verify-code').value='';$('#card-form').reset();$('#download-form').reset();$('#download-status').textContent='';adminStatus('Session fermée.');}
+function logout(){adminToken=null;window.dispatchEvent(new Event("admin-logout"));verification=null;editing=null;adminCards=[];cardsLimit=6;trialsLimit=5;setAdminSection('announcements-admin');$('#admin-cards').replaceChildren();$('#admin-dashboard').hidden=true;$('#admin-login').hidden=false;$('#login-form').hidden=false;$('#verify-form').hidden=true;$('#password').value='';$('#verify-code').value='';$('#card-form').reset();$('#download-form').reset();$('#download-status').textContent='';adminStatus('Session fermée.');}
 function showSource(){
   const hosted=$('#download-mode').value==='hosted';
   $('#hosted-fields').hidden=!hosted;
@@ -83,7 +83,7 @@ $('#card-form').addEventListener('submit',event=>{event.preventDefault();busy(ev
   if(file){if(file.size>4*1024*1024)throw Error('Image trop lourde : 4 Mo maximum.');body.image_base64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=()=>reject(Error('Lecture de l’image impossible.'));reader.readAsDataURL(file);});}
   await api('/community/admin/site/cards'+(editing?'/'+editing:''),body,adminToken,editing?'PUT':'POST');resetEditor();await loadAdmin();adminStatus('Carte enregistrée. La vitrine est à jour.');
 },'#admin-status');});
-window.addEventListener('pagehide',()=>{adminToken=null;});
+window.addEventListener('pagehide',logout);
 
 $('#download-form').addEventListener('submit',event=>{
   event.preventDefault();busy(event.target,async()=>{

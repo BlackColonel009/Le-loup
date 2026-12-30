@@ -2,7 +2,7 @@
 from html import escape
 
 
-def reminder_html(text, base, unsubscribe, *, announcement_title=None, announcement_images=()):
+def reminder_html(text, base, unsubscribe, *, announcement_title=None, announcement_images=(), article_path=None):
     body = escape(text).replace('\n', '<br>')
     site, optout = escape(base, quote=True), escape(unsubscribe, quote=True)
     destination = site + '/#annonces' if announcement_title is not None else site
@@ -11,6 +11,10 @@ def reminder_html(text, base, unsubscribe, *, announcement_title=None, announcem
                if announcement_title is not None else '')
     followup = ('Cette annonce est également visible dans la partie Annonces de la communauté du jeu.'
                 if announcement_title is not None else 'Retrouvez vos compagnons, partagez vos soupçons et préparez votre prochaine partie. Une nouvelle histoire vous attend.')
+    if article_path:
+        destination = site + escape(article_path, quote=True)
+        button_label = 'Lire la chronique'
+        followup = 'Retrouvez les Chroniques de Mordeviel sur le site du village.'
     illustrations = ''.join(
         '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:20px 0 0;">'
         f'<img src="{escape(image["src"], quote=True)}" alt="{escape(image["alt"], quote=True)}" width="360" style="display:block;width:100%;max-width:360px;height:auto;border:1px solid #b38b4d;border-radius:10px;">'
