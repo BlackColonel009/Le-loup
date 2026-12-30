@@ -1,4 +1,5 @@
 import unittest
+import re
 from tempfile import TemporaryDirectory
 from pathlib import Path
 from io import BytesIO
@@ -14,6 +15,17 @@ from mordeviel_api.website import PUBLIC_ORIGIN, install
 
 
 class GrimoireTests(unittest.TestCase):
+    def test_home_pages_share_sections_and_controls(self):
+        app = FastAPI()
+        install(app)
+        with TestClient(app) as client:
+            fr, en = (client.get(path).text for path in ("/", "/en"))
+            for pattern in (r'<section [^>]*>', r'<main [^>]*>', r'<img src="([^"]+)"',
+                            r'data-edition="([^"]+)"', r' id="([^"]+)"'):
+                self.assertEqual(re.findall(pattern, fr), re.findall(pattern, en))
+            self.assertIn('id="gallery-cards"', en)
+            self.assertIn('id="announcements-list"', en)
+
     def test_role_pages(self):
         app = FastAPI()
         folder = TemporaryDirectory()
