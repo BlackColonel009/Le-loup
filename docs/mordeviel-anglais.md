@@ -1,5 +1,18 @@
 # Mordeviel en anglais
 
+## 23 décembre 2026 — pack anglais déployé sur Contabo
+
+La version de référence de `language-en` est **`93b7b4591f6ac474`**. Le responsable du serveur a confirmé le déploiement après les étapes de contrôle. Son relevé SHA-256 correspond à l’archive locale. Les sorties finales de contrôle de l’API et des fichiers distants ne sont pas jointes. Les versions mentionnées plus bas sont historiques.
+
+- Archive locale — `D:\Mordeviel_Unity\Mordeviel\English-Qwen\candidate\language-en-93b7b4591f6ac474.tar.gz` (92 846 341 octets).
+- SHA-256 — `a1fca68242ca3a475b025ea98b058de3aa6374c32a020049cf724f86e27b4292`.
+- 442 fichiers vérifiés dans l’archive locale, dont 438 WAV Qwen3-TTS, le dictionnaire et trois vidéos conservées. Les voix françaises et les packs de Mère-grand restent indépendants.
+- 375 prises retenues par contrôle automatique, dont 44 par équivalence de transcription. Les 63 autres ont été écoutées et sélectionnées après comparaison et corrections ciblées, notamment pour le Joueur de flûte, la Sorcière, le Maire, le Salvateur et le Grand Méchant Loup.
+
+Pour vérifier la version servie, interroger `GET /content/packs` avec l’en-tête `X-Mordeviel-Languages: 1`. Le serveur relit `language-en/active.json` à chaque requête. En cas de retour arrière, restaurer le manifeste sauvegardé avant activation en conservant les dossiers de versions. Ne pas écraser le catalogue global.
+
+**À valider sur Android** — mettre à jour le pack déjà installé, puis tester les voix en partie Classique, Intense et Horreur, ainsi que la lecture hors ligne. Aucun nouvel APK prévu pour ce seul changement audio.
+
 ## Cartes mixtes, préparation MDJ et chat des esprits
 
 Les nouveaux libellés français et anglais et les corrections de vocabulaire sont dans le client Flutter. Aucun nouveau média anglais. Le fichier ui.json de travail correspond à celui du pack dd9d2572892afd4c, dont l’archive locale a été vérifiée. Aucun besoin de régénérer le pack avant la compilation. Si Contabo sert une version antérieure, publier l’archive existante contenant les voix du Sage et la vidéo des Lunes. Vérifier GET /content/packs avec X-Mordeviel-Languages égal à 1. La version distante n’a pas été contrôlée. Les packs de Mère-grand restent indépendants.
@@ -97,4 +110,4 @@ Travail local dans D:/Mordeviel_Unity/Mordeviel/English-Qwen. Les 438 WAV du cat
 - Le processus lancé écrit plan.json, render.log, errors.log et checks.json. Contrôler worker.pid et le processus Python enfant avant une reprise. Un fichier pause dans le dossier de travail arrête la boucle après la prise courante. Ne jamais lancer deux générations dans le même dossier.
 - Pour reprendre depuis la racine du projet, utiliser le Python de .tools/audio/qwen_onnx/.venv, avec TEMP, TMP, HF_HOME sur D et les caches Python désactivés (-B). Exécuter tools/audio/english_qwen_batch.py avec le chemin du dossier English-Qwen puis le chemin de ffmpeg.exe. Deux essais maximum par réplique. Les prises brutes et normalisées sont séparées dans takes et review.
 - tools/audio/check_english_qwen.py avec le chemin du dossier English-Qwen affiche la progression et écrit pronunciation-review.json. Comparer le texte et la transcription, écouter les prises, en particulier les noms, les rôles, les rires et les chiffres. Ne pas confondre transcription correcte et qualité de diction. Corriger les écarts avant assemblage. Le contrôle automatique peut rejeter des homophones corrects.
-- L’option --build est réservée à la fin des contrôles. Elle exige 438 prises concordantes et un registre listened.json reliant chaque chemin relatif au SHA-256 de la prise écoutée et approuvée. Elle produit une archive candidate séparée sur D. Aucun remplacement ni déploiement automatique. Le pack existant reste la référence en attendant la validation.
+- L’option `--build` exige 438 prises retenues. Le registre `listened.json` associe les 63 sélections à l’écoute à leur empreinte SHA-256. Conserver aussi `edits/` pour les deux raccords du Joueur de flûte. La génération produit une archive séparée sur D: sans déploiement automatique.

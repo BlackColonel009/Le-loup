@@ -1,5 +1,6 @@
 #requires -Version 7.0
-param([switch]$Verifier,[switch]$Mordeviel,[switch]$Pack,[switch]$Oppo3)
+param([switch]$Verifier,[switch]$Mordeviel,[switch]$Pack,[switch]$Oppo3,[switch]$ReprendreApk)
+if($ReprendreApk -and !$Oppo3){throw 'Reprise réservée à OPPO 3'}
 $ErrorActionPreference='Stop'
 $Profil='1K'
 $workspace=Split-Path $PSScriptRoot -Parent
@@ -98,7 +99,7 @@ foreach($path in @($stage,$base,$run,$env:TEMP,$env:GRADLE_USER_HOME,$env:PUB_CA
     }
 }
 $free=([IO.DriveInfo]::new('D')).AvailableFreeSpace
-if($free -lt 45GB -and $Pack){throw '45 Gio libres requis sur D:'}
+if($free -lt 45GB -and $Pack -and !$ReprendreApk){throw '45 Gio libres requis sur D:'}
 if($free -lt 10GB){throw 'Espace libre insuffisant sur D:'}
 if($Pack){
 if((Get-FileHash "$stage\Assets\Resources\MereGrandChestLayout.json").Hash -ne (Get-FileHash "$workspace\backend\src\mordeviel_api\meregrand_chests.json").Hash){throw 'Catalogue des coffres différent entre Unity et le serveur'}
@@ -150,7 +151,24 @@ if($Oppo3){
         if((Get-FileHash "$stage\Assets\Resources\$src" -ErrorAction Stop).Hash -ne (Get-FileHash "$run\backend\src\mordeviel_api\$api" -ErrorAction Stop).Hash){throw "OPPO 3 divergence $src"}
     }
 }
-if($Verifier){Write-Host "Nouveau pack : $Pack";Write-Host ("Précontrôle OK. D: {0:N1} Gio. Cible $package" -f ($free/1GB));return}
+function Get-ResumePack {
+    $ready=Select-String -LiteralPath "$work\pack.log" -Pattern '^MEREGRAND_ANDROID_PACK_BATCH_OK (.+)$'
+    if(@($ready).Count -ne 1){throw 'Pack Unity réussi introuvable ou ambigu'}
+    $dir=Get-Item -LiteralPath $ready.Matches[0].Groups[1].Value.Trim()
+    $export=[IO.File]::ReadAllText("$exportRoot\current.txt").Trim()
+    if($dir.Parent.FullName -ne "$work\PacksVisite" -or $dir.Name -cnotmatch '^clairiere-\d{8}-\d{6}-\d{3}$' -or
+       (Test-Path "$delivery\$($dir.Name)") -or (Split-Path $export -Parent) -ne $exportRoot -or
+       !(Test-Path "$export\unityLibrary\build.gradle") -or
+       !(Select-String -LiteralPath "$work\export.log" -SimpleMatch "MEREGRAND_UNITY_LIBRARY_OK $export bytes=" -Quiet) -or
+       (Get-Item "$work\export.log").LastWriteTimeUtc -lt (Get-Item "$work\pack.log").LastWriteTimeUtc){
+        throw 'Reprise refusée : livraison existante ou export Unity incohérent'
+    }
+    $m=Get-Content -LiteralPath "$dir\pack.json" -Raw | ConvertFrom-Json
+    if($m.version -ne $dir.Name -or !$m.parts.Count){throw 'Pack de reprise invalide'}
+    Write-Host "Reprise APK : $($dir.Name) | $($m.parts.Count) parties | $export"
+    return $dir
+}
+if($Verifier){if($ReprendreApk){Get-ResumePack | Out-Null};Write-Host "Nouveau pack : $($Pack -and !$ReprendreApk)";Write-Host ("Précontrôle OK. D: {0:N1} Gio. Cible $package" -f ($free/1GB));return}
 New-Item -ItemType Directory -Force -Path $testRoot | Out-Null
 try {
     Write-Host "Attente du verrou de compilation partagé : $Profil"
@@ -170,6 +188,10 @@ try {
     if(!$Pack){
         New-Item -ItemType Directory -Force -Path $exportRoot | Out-Null
         [IO.File]::WriteAllText("$exportRoot\current.txt",$pinnedExport)
+    }else{
+    $packRoot="$work\PacksVisite"
+    if($ReprendreApk){
+        $packDirectory=Get-ResumePack
     }else{
     Set-ScopedFile $loader $loaderText
     Set-ScopedFile $builder $buildText
@@ -197,19 +219,21 @@ try {
         if ($proc.ExitCode -ne 0 -or !(Select-String -LiteralPath $log -SimpleMatch $marker -Quiet)) { throw "Étape Unity échouée : $log" }
     }
 
-    $packRoot="$work\PacksVisite"
     $old=@(Get-ChildItem $packRoot -Directory -ErrorAction SilentlyContinue|ForEach-Object Name)
     Invoke-TestUnity 'MereGrandPackTestTextures.Build' 'pack' 'MEREGRAND_ANDROID_PACK_BATCH_OK'
     $fresh=@(Get-ChildItem $packRoot -Directory |Where-Object {$_.Name -notin $old -and (Test-Path "$($_.FullName)\pack.json")})
     if($fresh.Count -ne 1){throw 'Nouveau pack introuvable ou ambigu'}
     $packDirectory=$fresh[0]
+    }
     $manifest = Get-Content -LiteralPath (Join-Path $packDirectory.FullName 'pack.json') -Raw | ConvertFrom-Json
     if ($manifest.version -ne $packDirectory.Name) { throw 'La version du manifeste ne correspond pas au dossier du pack.' }
     if($manifest.compatibility -cnotmatch '^[a-f0-9]{64}$'){throw 'Empreinte de compatibilité absente'}
     if($manifest.server -ne $env:MEREGRAND_PACK_SERVER -or $manifest.version -notmatch '^clairiere-\d{8}-\d{6}-\d{3}$'){throw 'Manifeste non publiable'}
     $env:MEREGRAND_UNITY_PACK_DIR = $packDirectory.FullName
+    if(!$ReprendreApk){
     Write-Host 'Export Unity de test...'
     Invoke-TestUnity 'MereGrandAndroidLibraryBuild.Export' 'export' 'MEREGRAND_UNITY_LIBRARY_OK'
+    }
     }
     Write-Host 'Copie isolée de Mordeviel sur D:...'
     & robocopy.exe (Join-Path $workspace 'apps\mordeviel') $app /E /XJ /XD build .dart_tool .git .tmp /R:1 /W:1 /NFL /NDL /NP | Out-Null
@@ -217,6 +241,26 @@ try {
     & robocopy.exe (Join-Path $workspace 'packages\local_host') (Join-Path $work 'packages\local_host') /E /XJ /XD build .dart_tool .git /R:1 /W:1 /NFL /NDL /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Copie du module local échouée : $LASTEXITCODE" }
     $appGradle = Join-Path $app 'android\app\build.gradle.kts'
+    if($Oppo3){
+        # Resolve only Flutter integration_test's dynamic selectors in the isolated copy.
+        $pins=@'
+subprojects {
+    if (name == "integration_test") {
+        configurations.configureEach {
+            resolutionStrategy.eachDependency {
+                when (requested.group + ":" + requested.name + ":" + requested.version) {
+                    "androidx.test:runner:1.2+" -> useVersion("1.3.0")
+                    "androidx.test:rules:1.2+" -> useVersion("1.2.0")
+                    "androidx.test.espresso:espresso-core:3.3+" -> useVersion("3.3.0")
+                }
+            }
+        }
+    }
+}
+'@
+        $rootGradle=[IO.File]::ReadAllText("$workspace\apps\mordeviel\android\build.gradle.kts")
+        [IO.File]::WriteAllText("$app\android\build.gradle.kts",$pins+[Environment]::NewLine+$rootGradle)
+    }
     $gradleText = $g
     $ndkSetting = 'ndkVersion = "27.2.12479018"' + "`n    " + 'ndkPath = "D:/Unity/Hub/Editor/6000.3.28f1/Editor/Data/PlaybackEngines/AndroidPlayer/NDK"'
     if ($gradleText.Contains('ndkVersion = flutter.ndkVersion')) {
