@@ -44,3 +44,19 @@ class GrimoireTests(unittest.TestCase):
                 with Image.open(BytesIO(client.get(illustration(slug)).content)) as image:
                     image.load()
             self.assertEqual(client.get('/roles/inconnu').status_code, 404)
+            for prefix in ("", "/en"):
+                home = client.get(prefix or "/").text
+                base = prefix + "/roles"
+                self.assertIn(f'class="cards-nav" href="{base}"', home)
+                self.assertIn(f'class="cards-button" href="{base}"', home)
+                for key in ("voyante", "loup-garou", "sorciere"):
+                    self.assertIn(f'href="{base}/{key}"', home)
+            english = client.get("/en/roles").text
+            for slug in ROLES:
+                path = "/en/roles/" + slug
+                self.assertIn(f'href="{path}"', english)
+                self.assertIn(PUBLIC_ORIGIN + path, urls)
+                page = client.get(path).text
+                self.assertIn('<html lang="en">', page)
+                self.assertIn(f'href="/roles/{slug}"', page)
+                self.assertIn('Classic rules', page)

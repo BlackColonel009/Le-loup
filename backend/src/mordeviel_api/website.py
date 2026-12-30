@@ -33,6 +33,21 @@ PUBLIC_PAGES = ("/", "/soiree-de-mere-grand", "/support", "/confidentialite", "/
 PUBLIC_PAGES += ("/en", "/regles", "/roles", "/actualites", *(f"/roles/{slug}" for slug in ROLES))
 
 
+PUBLIC_PAGES += ("/en/roles", *(f"/en/roles/{slug}" for slug in ROLES))
+
+
+@router.get("/en/roles")
+def english_roles():
+    return render_book(PUBLIC_ORIGIN, HEADERS, english=True)
+
+
+@router.get("/en/roles/{slug}")
+def english_role(slug: str):
+    if slug not in ROLES:
+        raise HTTPException(404, "Unknown role")
+    return render_book(PUBLIC_ORIGIN, HEADERS, slug, english=True)
+
+
 @router.get("/en")
 def english_home():
     return FileResponse(WEB / "english.html", headers=HEADERS)
