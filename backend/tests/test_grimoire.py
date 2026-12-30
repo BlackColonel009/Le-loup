@@ -56,6 +56,23 @@ class GrimoireTests(unittest.TestCase):
             sitemap = ElementTree.fromstring(client.get('/sitemap.xml').content)
             urls = [e.text for e in sitemap.findall('.//{*}loc')]
             self.assertEqual(len(urls), len(set(urls)))
+            for lang, base in (("fr", "/chroniques"), ("en", "/en/chronicles")):
+                home = "/" if lang == "fr" else "/en"
+                self.assertIn(f'href="{base}"', client.get(home).text)
+                listing = client.get(base).text
+                articles = [u for u in urls if u.startswith(PUBLIC_ORIGIN + base + "/")]
+                self.assertEqual(len(articles), 5)
+                self.assertEqual(client.get(base + "/unknown").status_code, 404)
+                for u in articles:
+                    self.assertIn(f'href="{u.removeprefix(PUBLIC_ORIGIN)}"', listing)
+                    page = client.get(u).text
+                    self.assertIn(f'rel="canonical" href="{u}"', page)
+                    data = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', page).group(1))
+                    self.assertEqual(data["@type"], "Article")
+                    self.assertEqual(data["inLanguage"], lang)
+                    self.assertIn(data["image"], client.get("/sitemap-images.xml").text)
+                    for href in re.findall(r'<a [^>]*href="([^"]+)"', page):
+                        self.assertIn(PUBLIC_ORIGIN + href.split("#")[0], urls)
             self.assertIn(PUBLIC_ORIGIN + '/roles', urls)
             for url in urls:
                 self.assertEqual(client.get(url, follow_redirects=False).status_code, 200, url)

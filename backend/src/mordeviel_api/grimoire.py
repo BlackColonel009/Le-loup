@@ -150,5 +150,6 @@ def render_book(origin, headers, slug=None, english=False, artwork_by_edition=No
     <a href="{label('/', '/en')}">← Mordeviel</a>
     <a href="{base}">{label('Le grimoire','Cards')}</a>
     <a href="{label('/en','')}{path}">{label('EN','FR')}</a></nav>{body}
-    <footer><a href="{label('/regles','/en/rules')}">{label('Règles du jeu','How to play')} →</a></footer>
+    <footer><a href="{label('/regles','/en/rules')}">{label('Règles du jeu','How to play')} →</a>
+    <a href="{label('/chroniques','/en/chronicles')}">{label('Chroniques','Chronicles')}</a></footer>
     </main></body></html>""", headers=headers)

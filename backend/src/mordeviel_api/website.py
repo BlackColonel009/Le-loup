@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from .administration import audit
 from .grimoire import ROLES, render_book, previews
+from . import chronicles
 from .news import news_paths, render_news
 from .gallery import upload_directory, public_cards, signed_preview
 from starlette.concurrency import run_in_threadpool
@@ -41,6 +42,22 @@ PUBLIC_PAGES += ("/en/roles", *(f"/en/roles/{slug}" for slug in ROLES))
 
 
 PUBLIC_PAGES += ('/en/rules', '/en/grandmothers-night', '/en/support', '/en/privacy', '/en/delete-account', '/en/news')
+
+
+for lang in (0, 1):
+    PUBLIC_PAGES += (chronicles.BASE[lang], *(chronicles.path(lang, i) for i in range(len(chronicles.GUIDES))))
+
+
+@router.get("/chroniques")
+@router.get("/chroniques/{slug}")
+def french_chronicles(slug: str | None = None):
+    return chronicles.render(PUBLIC_ORIGIN, HEADERS, 0, slug)
+
+
+@router.get("/en/chronicles")
+@router.get("/en/chronicles/{slug}")
+def english_chronicles(slug: str | None = None):
+    return chronicles.render(PUBLIC_ORIGIN, HEADERS, 1, slug)
 
 
 @router.get("/en/rules")
@@ -144,6 +161,9 @@ def image_sitemap(db: Annotated[Store, Depends(store)]):
             img = ET.SubElement(node, "image:image")
             ET.SubElement(img, "image:loc").text = PUBLIC_ORIGIN + path
 
+    for lang in (0, 1):
+        for i in range(len(chronicles.GUIDES)):
+            add(chronicles.path(lang, i), [chronicles.art(i)])
     for slug, editions in previews(db).items():
         for prefix in ("", "/en"):
             add(prefix + "/roles/" + slug, editions.values())

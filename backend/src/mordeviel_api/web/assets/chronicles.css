@@ -1,0 +1,15 @@
+.journal article{display:block}
+.journal main{max-width:860px;overflow-wrap:anywhere}
+.journal h1{font-size:clamp(36px,6vw,68px);line-height:1.09}
+.journal h2{font-size:clamp(25px,3.5vw,34px);line-height:1.16;margin:1.25em 0 .4em;color:#f3dcad}
+.journal p{margin:0 0 1em;font-size:19px}
+.journal .intro{color:#f1dfc3;font-size:21px}
+.journal .art{float:right;width:26%;margin:0 0 20px 30px;border-radius:10px;box-shadow:0 12px 32px #0006}
+.journal footer{clear:both;flex-wrap:wrap}
+.journal .entry{display:grid;grid-template-columns:16% 1fr;align-items:center;gap:5%;border-top:1px solid #dfb67555;padding:28px 0;margin-top:12px}
+.journal .entry img{border-radius:6px}
+.journal .entry h2{margin:.2em 0 .4em}
+.journal .entry p{margin:0;font-size:17px}
+.journal .entry:hover,.journal .entry:focus-visible{background:#f3dcad08;text-decoration:none}
+.journal .entry:hover h2{text-decoration:underline}
+@media(max-width:560px){.journal .entry{grid-template-columns:23% 1fr;align-items:start}.journal .entry p{font-size:16px}.journal .art{width:33%;margin-left:16px}.journal nav{gap:8px;font-size:15px}}
