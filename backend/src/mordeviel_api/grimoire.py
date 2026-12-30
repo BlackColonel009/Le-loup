@@ -69,6 +69,8 @@ def render_book(origin, headers, slug=None):
     <meta property="og:title" content="{title} | Mordeviel"><meta property="og:description" content="{desc}">
     <meta property="og:image" content="{origin}{image}">
     <link rel="stylesheet" href="/site-assets/site.css"><link rel="stylesheet" href="/site-assets/grimoire.css">
+    <script defer src="/site-assets/card-motion.js"></script>
     </head><body class="book"><main><nav aria-label="Navigation principale"><a href="/">← Mordeviel</a>
+    <a href="/regles">Règles</a>
     <a href="/roles">Le grimoire</a></nav>{body}<footer><a href="/#editions">Découvrir les trois éditions →</a></footer>
     </main></body></html>""", headers=headers)

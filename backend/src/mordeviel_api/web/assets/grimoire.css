@@ -19,6 +19,13 @@
 .book aside{border-left:2px solid #d9b578;background:#d9b5780d;padding:20px 24px;margin:24px 0}
 .book aside h2{margin:0 0 10px;font-size:25px}
 .book footer{justify-content:center;margin:24px 0}
+.book .lesson{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;text-align:center}
+.lesson img{max-width:185px;margin:auto}
+.book .lesson h3{font-size:clamp(20px,3vw,30px);margin:16px 0}
+.book details{padding:18px 0;border-top:1px solid #d9b57855}
+.book summary{cursor:pointer;color:#efd09a;font-size:1.18em}
+.book details p{margin:14px 0 0}
+.book .lesson a{min-width:0;overflow-wrap:anywhere}
 @media(max-width:720px){
  .book .shelf{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 12px}
  .book article{display:block}
