@@ -9,6 +9,20 @@ import 'package:mordeviel/village/village_map.dart';
 import 'village_test.dart' as fixtures;
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  test('Le bundle Intense contient le village et les trois maisons', () async {
+    for (final asset in ['map_v3', 'house_day', 'house_night', 'house_eliminated']) {
+      final bytes = await rootBundle.load('assets/village/intense/$asset.png');
+      final codec = await ui.instantiateImageCodec(
+        bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
+        targetWidth: 64,
+      );
+      final frame = await codec.getNextFrame();
+      expect(frame.image.height, greaterThan(0));
+      frame.image.dispose();
+      codec.dispose();
+    }
+  });
   setUpAll(() async {
     if (!const bool.fromEnvironment('CAPTURE_INTENSE_MAP')) return;
     for (final entry in {

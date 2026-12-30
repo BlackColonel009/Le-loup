@@ -90,6 +90,14 @@ flutter:
     - assets/frames/
     - assets/backgrounds/
     - assets/village/
+    - assets/village/intense/map_v3.png
+    - assets/village/intense/house_day.png
+    - assets/village/intense/house_night.png
+    - assets/village/intense/house_eliminated.png
+    - assets/village/intense/card_back.png
+    - assets/village/intense/card_clawed.png
+    - assets/village/intense/wheel.png
+    - assets/village/intense/sentences/
     - assets/audio/classic/moonlit_village.wav
     - assets/audio/classic/ending_bright.wav
     - assets/audio/classic/challenge_progress.wav

@@ -43,7 +43,7 @@ class LiveKitVoiceTransport extends VoiceTransport {
           },
         ),
         android: lk.AndroidAudioSessionConfiguration(
-          audioMode: lk.AndroidAudioMode.inCommunication,
+          audioMode: lk.AndroidAudioMode.normal,
           manageAudioFocus: false,
           streamType: lk.AndroidAudioStreamType.music,
           usageType: lk.AndroidAudioAttributesUsageType.media,
@@ -72,11 +72,7 @@ class LiveKitVoiceTransport extends VoiceTransport {
       await room.dispose();
       return;
     }
-    try {
-      await lk.AudioManager.instance.setSpeakerOutputPreferred(true);
-    } catch (_) {
-      // Platforms without manual routing retain their system audio output.
-    }
+    // Keep the media route already used by the narrator and music.
     if (!_disposed) notifyListeners();
   }
 

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mordeviel/audio/classic_audio.dart';
+import 'package:mordeviel/audio/secondary_audio_policy.dart';
 import 'package:mordeviel/audio/voice_profiles.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -425,10 +426,21 @@ void main() {
       audio.welcome();
       await audio.settled;
       expect(backend.calls.where((s) => s == 'wolf_howl.mp3').length, 1);
-      expect(backend.bed, closeTo(audio.musicLevel * .2, .001));
+      final normal = audio.musicLevel * mordevielMasterMix;
+      expect(backend.bed, closeTo(normal * .16, .001));
       backend.completed.add(null);
+      // The return fade queues its volume changes over 450 ms.
+      for (var i = 0; i < 80 && (backend.bed - normal).abs() > .001; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+      }
       await audio.settled;
-      expect(backend.bed, closeTo(audio.musicLevel, .001));
+      expect(backend.bed, closeTo(normal, .001));
+      audio.conversation(true);
+      await audio.settled;
+      expect(backend.bed, closeTo(normal * .5, .001));
+      audio.conversation(false);
+      await audio.settled;
+      expect(backend.bed, closeTo(normal, .001));
       audio.silence();
       await audio.settled;
       audio.welcome();
@@ -478,6 +490,23 @@ void main() {
       );
     },
   );
+  test('Le dialogue micro et le chat préservent la voix et la musique', () async {
+    audio.room(state('seer', 2), isHost: true);
+    await audio.settled;
+    expect(audio.narrationPlaying, isTrue);
+    final before = List.of(backend.calls);
+    final volume = backend.bed;
+    expect(volume, greaterThan(0));
+    audio.conversation(true);
+    audio.didChangeAppLifecycleState(AppLifecycleState.inactive);
+    await audio.settled;
+    audio.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    audio.conversation(false);
+    await audio.settled;
+    expect(audio.narrationPlaying, isTrue);
+    expect(backend.calls, before);
+    expect(backend.bed, volume);
+  });
   test('Arrière-plan et retour ne répètent pas une narration', () async {
     audio.room(state('seer', 2), isHost: true);
     await audio.settled;

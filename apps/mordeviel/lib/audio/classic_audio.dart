@@ -1026,6 +1026,9 @@ class ClassicAudio extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // A microphone permission dialog takes focus while the game stays visible.
+    // GameVoice independently silences capture when focus is lost.
+    if (state == AppLifecycleState.inactive) return;
     final foreground = state == AppLifecycleState.resumed;
     if (_foreground == foreground) return;
     _cancelStory();
