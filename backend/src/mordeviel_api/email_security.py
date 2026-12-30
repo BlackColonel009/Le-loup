@@ -22,6 +22,11 @@ def normalize_email(value):
     return value
 
 
+def support_email():
+    address = os.getenv("MORDEVIEL_PUBLIC_SUPPORT_EMAIL", "").strip()
+    return normalize_email(address or "mordeviel.support@gmail.com")
+
+
 def require_mailer():
     if os.getenv("SMTP_USE_TLS", "true").strip().lower() not in {
         "true",
@@ -60,6 +65,8 @@ def send_message(message):
     """Shared TLS transport for security and community emails."""
     require_mailer()
     host = os.environ["MORDEVIEL_SMTP_HOST"]
+    if "Reply-To" not in message:
+        message["Reply-To"] = support_email()
     port = int(os.getenv("MORDEVIEL_SMTP_PORT", "587"))
     context = ssl.create_default_context()
     try:

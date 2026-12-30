@@ -16,6 +16,7 @@ from .administration import audit
 from .grimoire import ROLES, render_book
 from .news import news_paths, render_news
 from .community import Store, administrator, store
+from .email_security import support_email
 
 WEB = Path(__file__).with_name("web")
 router = APIRouter(include_in_schema=False)
@@ -117,7 +118,7 @@ def site_config(*, db: Annotated[Store, Depends(store)]):
     download = download_settings(db)
     return JSONResponse(
         {
-            "support_email": os.getenv("MORDEVIEL_PUBLIC_SUPPORT_EMAIL", ""),
+            "support_email": support_email(),
             "download_url": download["download_url"]
             if download["download_enabled"]
             else "",
